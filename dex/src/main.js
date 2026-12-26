@@ -7,9 +7,9 @@
 import { sfx } from '../../src/lib/sfx.js';
 import { bgm } from '../../src/lib/bgm.js?v=43';
 import { initDevMode } from '../../src/lib/devmode.js?v=2';
-import { Stage } from './stage.js?v=43';
+import { Stage } from './stage.js?v=44';
 import { PostFX } from './post.js?v=2';
-import { UI } from './ui.js?v=43';
+import { UI } from './ui.js?v=44';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const mod = (v, n) => ((v % n) + n) % n;
@@ -116,6 +116,7 @@ export function createDexApp(opts = {}) {
     const base = Math.round(target);
     target = base + wrapDiff(mod(i, N) - base, N);
     lastInput = performance.now();
+    if (phone) stage.requestPhoneModel(mod(Math.round(target), N));
   }
 
   // ---- 滚轮：连续带动模型/信息/圆形阵列，停下后吸附到最近一只 ----
@@ -200,7 +201,8 @@ export function createDexApp(opts = {}) {
       raf = requestAnimationFrame(frame);
       return;
     }
-    const dt = Math.min(0.05, (now - last) / 1000);
+    const elapsed = Math.max(0, (now - last) / 1000);
+    const dt = Math.min(0.05, elapsed);
     last = now;
     const time = now / 1000;
 
@@ -212,7 +214,9 @@ export function createDexApp(opts = {}) {
         if (Math.abs(s - target) < 0.002) target = s;
       }
     }
-    if (phone) moveToModel(now, dt);
+    // Keep navigation responsive after a slow texture upload without
+    // advancing skeleton animation by a large step.
+    if (phone) moveToModel(now, Math.min(.12, elapsed));
     else pos += (target - pos) * (1 - Math.exp(-dt * 9.5));
     if (Math.abs(target - pos) < 0.0005) pos = target;
 
@@ -250,8 +254,10 @@ export function createDexApp(opts = {}) {
 
   // 隐藏：停掉帧循环，资源留在内存里，下次 show() 直接接着画
   function hide() {
+    const wasActive = active;
     active = false;
     if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    if (phone && wasActive && stage) stage.suspendPhone();
   }
 
   // 加载：数据 → 舞台 → 界面 → 当前与相邻两只的模型。失败不缓存：下次打开重试
@@ -282,11 +288,12 @@ export function createDexApp(opts = {}) {
 
         stage = new Stage(canvas, data);
         stage.probe = params.has('probe');
-        post = new PostFX(stage.renderer, stage.scene, stage.camera);
-        ui = new UI(data, { onPick: (i) => goTo(i), root });
-
         N = data.length;
         const start = clamp(parseInt(params.get('i') || '0', 10) || 0, 0, N - 1);
+        // Prioritize the visible model over the carousel's thumbnail requests.
+        if (phone) stage.requestPhoneModel(start);
+        post = new PostFX(stage.renderer, stage.scene, stage.camera);
+        ui = new UI(data, { onPick: (i) => goTo(i), root });
         pos = start;
         target = start;
         resize();

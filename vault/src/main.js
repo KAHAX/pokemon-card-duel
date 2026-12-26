@@ -12,11 +12,11 @@ import { bgm } from '../../src/lib/bgm.js?v=43';
 import { initDevMode } from '../../src/lib/devmode.js?v=2';
 import * as THREE from 'three';
 import { buildCards, typeInfo, defaultRank, rankList, variantTotal } from './data.js?v=2';
-import { CardAssets, CardView, SETTING_DEFS } from './card.js?v=43';
-import { loadRankIcons } from './frames.js?v=43';
+import { CardAssets, CardView, SETTING_DEFS } from './card.js?v=44';
+import { loadRankIcons } from './frames.js?v=44';
 import { BG_VERT, BG_FRAG } from './shaders.js?v=7';
-import { UI } from './ui.js?v=43';
-import { Binder, createOffRenderer } from './binder.js?v=43';
+import { UI } from './ui.js?v=44';
+import { Binder, createOffRenderer } from './binder.js?v=44';
 import { clamp, lerp, damp, smoothDamp, smoothstep, wrapDiff, mod, ease, Tweens, loadStore, saveStore, mixHex, CAPTURE_KEY, loadPack, savePack, syncSiteStamp } from './util.js?v=43';
 
 const FOV = 30;
@@ -127,7 +127,8 @@ class App {
       Math.min(window.innerWidth, window.innerHeight) <= 768
     );
     this.isMobile = isMobile;
-    this.pixelRatio = Math.min(window.devicePixelRatio || 1, isMobile ? 1.0 : 2);
+    this.phone = !!globalThis.__PK_MOBILE_LANDSCAPE;
+    this.pixelRatio = this.phone ? this.phoneRatio() : Math.min(window.devicePixelRatio || 1, isMobile ? 1.0 : 2);
     if (this.params.has('lowq')) this.pixelRatio = 1;
     this.fixedRot = this.params.has('yaw') || this.params.has('pitch');
     this.frame = this.frame.bind(this);
@@ -281,7 +282,7 @@ class App {
       await loadRankIcons();
       // 离屏渲染器：收藏页的缩略图 / 放大层用（展厅自己的渲染器等 loadGallery() 再建）
       this.offRenderer = globalThis.__PK_MOBILE_LANDSCAPE ? null : createOffRenderer();
-      this.assets = new CardAssets(this.offRenderer, globalThis.__PK_MOBILE_LANDSCAPE ? 10 : 24);
+      this.assets = new CardAssets(this.offRenderer, this.phone ? 9 : 24);
       if (globalThis.__PK_MOBILE_LANDSCAPE) await this.assets.initPhoneFrames();
       else this.assets.initFrames();
       this.updateOwned();
@@ -310,12 +311,22 @@ class App {
   async _loadGallery() {
     const { ui } = this;
     try {
-      await this.loadLight();
+      const stages = () => Promise.all([import('./post.js?v=4'), import('./model3d.js?v=44')]);
+      const early = this.phone ? await Promise.all([this.loadLight(), stages()]) : null;
+      if (!early) await this.loadLight();
       const start = this.startIndex;
       const N = this.cards.length;
       ui.progress(0.55, '搭建舞台…');
       // 后期 / 3D 模型 / 开包场景都是大块头：到这里才按需加载
-      const [{ PostFX }, { ModelStage }] = await Promise.all([import('./post.js?v=3'), import('./model3d.js?v=43')]);
+      const [{ PostFX }, { ModelStage }] = early ? early[1] : await stages();
+      const near = [];
+      if (this.phone) {
+        // Start the worker and rasterize the first label before any GPU upload.
+        // Otherwise the first text canvas can block on pending shader work.
+        const center = this.cards[start], r = this.rarityOf(center);
+        near.push(this.assets.ensureArt(center, 0).catch(() => null));
+        this.assets.ensureText(center, r, 0, this.rankOf(center, r));
+      }
       this.initStage(PostFX);
       this.model3d = new ModelStage(this);
       this.views = this.cards.map((card, i) => {
@@ -329,11 +340,10 @@ class App {
       });
 
       ui.progress(0.8, '冲印卡牌…');
-      const near = [];
       for (let i = 0; i < N; i++) {
         const ak = Math.abs(wrapDiff(i - start, N));
-        if (globalThis.__PK_MOBILE_LANDSCAPE) {
-          if (ak === 0) near.push(this.assets.ensureArt(this.cards[i], 0).catch(() => null));
+        if (this.phone) {
+          if (ak === 1) this.assets.ensureArt(this.cards[i], ak).catch(() => {});
         } else if (ak <= 4) near.push(this.assets.ensureArt(this.cards[i], ak));
       }
       // Precompile one representative card, not every entry in the catalogue.
@@ -341,8 +351,13 @@ class App {
       const target = this.renderer.getRenderTarget();
       this.renderer.setRenderTarget(this.post.scene);
       try {
-        near.push(this.renderer.compileAsync(v.holder, this.camera, this.scene));
-        if (!globalThis.__PK_MOBILE_LANDSCAPE) near.push(this.renderer.compileAsync(v.mirrorHolder, this.camera, this.scene));
+        if (this.phone && !this.renderer.extensions.has('KHR_parallel_shader_compile')) {
+          this.renderer.compile(v.holder, this.camera, this.scene);
+        } else {
+          near.push(this.renderer.compileAsync(v.holder, this.camera, this.scene));
+          if (this.phone) near.push(this.post.primePhone(this.bg.material));
+          else near.push(this.renderer.compileAsync(v.mirrorHolder, this.camera, this.scene));
+        }
       } finally {
         this.renderer.setRenderTarget(target);
       }
@@ -422,7 +437,7 @@ class App {
       stencil: true, // 3D 视差用模板缓冲把模型限制在卡牌窗口里
       powerPreference: 'high-performance',
     });
-    renderer.setPixelRatio(this.pixelRatio);
+    if (!this.phone) renderer.setPixelRatio(this.pixelRatio);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.NoToneMapping;
     renderer.setClearColor(0x050507, 1);
@@ -452,20 +467,41 @@ class App {
     this.bg = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), bgMat);
     this.bg.frustumCulled = false;
     this.bg.renderOrder = -1000;
-    this.scene.add(this.bg);
+    if (!this.phone) this.scene.add(this.bg);
     // 后期：辉光 / Halation / 色散 / 暗角 / 胶片颗粒（场景先画进线性 HDR 缓冲，再合成到画布）
     this.post = new PostFX(renderer);
     this.resize();
+  }
+
+  phoneRatio() {
+    if (this.params.has('lowq')) return 1;
+    // Size the intermediate scene independently of the visible canvas.
+    if (this.mode === 'focus' && this.focus >= .76) return globalThis.__PK_PHONE_RATIO(2.2, 2580000);
+    if (this.slowPhone) return globalThis.__PK_PHONE_RATIO(1.36, 1150000);
+    if (this.mode === 'pack') return globalThis.__PK_PHONE_RATIO(1.7, 1780000);
+    return globalThis.__PK_PHONE_RATIO(1.50, 1420000);
   }
 
   resize() {
     const w = window.innerWidth;
     const h = window.innerHeight;
     // 记下已经适配过的尺寸：frame() 用它判断缓冲区是不是过期了
+    if (this._w !== w || this._h !== h) this.endInspection();
     this._w = w;
     this._h = h;
-    this.renderer.setPixelRatio(this.pixelRatio);
-    this.renderer.setSize(w, h, false);
+    if (this.phone) {
+      this.pixelRatio = this.phoneRatio();
+      // Resizing the visible canvas flushes Android's GPU queue. Keep this
+      // surface fixed across gallery/pack/focus, right up to the device limit.
+      const scale = this.params.has('lowq') ? 1 : globalThis.__PK_PHONE_RATIO(2.2, 2580000);
+      if (this.canvas.width !== Math.floor(w * scale) || this.canvas.height !== Math.floor(h * scale)
+          || this.renderer.getPixelRatio() !== scale) {
+        this.renderer.setDrawingBufferSize(w, h, scale);
+      }
+    } else {
+      this.renderer.setPixelRatio(this.pixelRatio);
+      this.renderer.setSize(w, h, false);
+    }
     this.camera.aspect = w / h;
     this.camZ = {
       gallery: Math.max(9.6, 4.6 / this.camera.aspect / (2 * TAN)),
@@ -669,13 +705,17 @@ class App {
       this.assets.prioritize(this.cards, i);
       // For the local edition only, prepare one model if the user stops on a card.
       clearTimeout(this.phoneWarm);
-      if (navigator.serviceWorker?.controller && this.mode3d) {
+      if (globalThis.__PK_NATIVE || navigator.serviceWorker?.controller) {
         this.phoneWarm = setTimeout(() => {
-          if (this.active && this.mode === 'gallery' && this.mode3d && this.index === i
-            && !this.binderOpen && !document.hidden && !this.model3d?.pending.size) {
-            this.model3d?.preload(this.cards, i, 0);
+          if (!this.active || this.mode !== 'gallery' || this.index !== i || this.binderOpen || document.hidden) return;
+          if (this.mode3d && !this.model3d?.pending.size) this.model3d?.preload(this.cards, i, 0);
+          // A single card beyond each edge is enough. These jobs use the art
+          // worker, and prioritize() drops them as soon as the user scrolls away.
+          for (const delta of [3, -3]) {
+            const next = this.cards[mod(i + delta, this.cards.length)];
+            this.assets.ensureArt(next, 7).catch(() => {});
           }
-        }, 360);
+        }, 480);
       }
     }
     const rarity = this.rarityOf(card);
@@ -719,6 +759,7 @@ class App {
 
   exitFocus() {
     if (this.mode !== 'focus') return;
+    this.endInspection();
     this.discardDraft();
     this.mode = 'gallery';
     // 退出聚焦时清除临时闪光预览，保证主页展厅卡牌保持普通原样
@@ -797,12 +838,13 @@ class App {
     try {
       if (!this.pack) {
         // 开包场景按需加载
-        const { PackScene } = await import('./pack.js?v=43');
+        const { PackScene } = await import('./pack.js?v=44');
         this.pack = new PackScene(this);
       }
       if (this.binderOpen || (!this.active && !force)) return;
       if (this.mode === 'focus') this.exitFocus();
       this.mode = 'pack';
+      if (this.phone) this.model3d?.suspendPhone();
       if (this.active) setCardViewing(false);
       this.ui.setMode('pack', this.panelOpen);
       await this.pack.enter();
@@ -829,14 +871,48 @@ class App {
   }
 
   // ---------- 输入 ----------
+  // A two-finger hold magnifies real geometry around the fingers. Only the
+  // camera frustum changes: no CSS scaling of the existing WebGL bitmap.
+  endInspection() {
+    if (!this.inspect) return;
+    this.inspect = null;
+    this.drag = null;
+    this.camera.clearViewOffset();
+  }
+
+  inspectMove(e) {
+    const g = this.inspect;
+    const point = g.a.id === e.pointerId ? g.a : g.b.id === e.pointerId ? g.b : null;
+    if (!point) return;
+    point.x = e.clientX;
+    point.y = e.clientY;
+    const distance = Math.hypot(g.b.x - g.a.x, g.b.y - g.a.y);
+    const scale = clamp(distance / g.distance, 1, 2.4);
+    const w = this._w, h = this._h;
+    const x = clamp(g.x * scale - (g.a.x + g.b.x) / 2, 0, w * (scale - 1));
+    const y = clamp(g.y * scale - (g.a.y + g.b.y) / 2, 0, h * (scale - 1));
+    this.camera.setViewOffset(w * scale, h * scale, x, y, w, h);
+  }
+
   onPointerDown(e) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     if (this.mode === 'pack') {
       this.pack.onPointerDown(e);
       return;
     }
+    if (this.inspect) return;
     try { this.canvas.setPointerCapture(e.pointerId); } catch { /* 忽略 */ }
+    if (this.phone && this.mode === 'focus' && e.pointerType === 'touch' &&
+        this.drag?.touch && this.drag.id !== e.pointerId) {
+      const a = this.drag, b = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      this.inspect = { a, b, distance: Math.max(12, Math.hypot(b.x-a.x, b.y-a.y)),
+        x: (a.x+b.x)/2, y: (a.y+b.y)/2 };
+      this.drag = null;
+      this.rot.tyaw = this.rot.tpitch = 0;
+      return;
+    }
     this.drag = {
+      touch: e.pointerType === 'touch',
       id: e.pointerId,
       x: e.clientX,
       y: e.clientY,
@@ -847,6 +923,7 @@ class App {
   }
 
   onPointerMove(e) {
+    if (this.inspect) return this.inspectMove(e);
     this.pointer.tx = (e.clientX / window.innerWidth) * 2 - 1;
     this.pointer.ty = -((e.clientY / window.innerHeight) * 2 - 1);
     if (this.mode === 'pack') {
@@ -877,6 +954,10 @@ class App {
   }
 
   onPointerUp(e, cancelled = false) {
+    if (this.inspect) {
+      if (this.inspect.a.id === e.pointerId || this.inspect.b.id === e.pointerId) this.endInspection();
+      return;
+    }
     if (this.mode === 'pack') {
       this.pack.onPointerUp(e, cancelled);
       return;
@@ -1085,7 +1166,7 @@ class App {
     const shiftY = fit ? 2 * dist * TAN * mixPanel('y') * f : 0;
     this.focusCenter = fit ? [0.5 + shiftX/visW, 0.52 + shiftY/(2*dist*TAN)] : null;
 
-    const maxVis = this.isMobile ? (f > 0.85 ? 1.05 : 2.65) : 6.4;
+    const maxVis = this.phone && f > .995 ? .999 : this.isMobile ? (f > 0.85 ? 1.05 : 2.65) : 6.4;
     const preArt = this.isMobile ? 2.0 : 5.0;
     for (let i = 0; i < N; i++) {
       const view = this.views[i];
@@ -1234,10 +1315,16 @@ class App {
   // 隐藏：停掉帧循环，资源留在内存里，下次 show() 直接接着画
   hide() {
     if (this.active) setCardViewing(false);
+    if (this.phone && this.active && this.galleryReady) {
+      clearTimeout(this.phoneWarm);
+      this.model3d?.suspendPhone();
+      this.post.suspendPhone();
+    }
     this.active = false;
     this.drag = null;
     if (this.pack) this.pack.drag = null;
     if (this.raf) { cancelAnimationFrame(this.raf); this.raf = 0; }
+    this.endInspection();
     this.binder.pause();
   }
 
@@ -1257,7 +1344,10 @@ class App {
       // CSS 却已经铺满新尺寸，卡牌就会被拉伸。每帧对一下窗口尺寸，变了就重新适配。
       if (window.innerWidth !== this._w || window.innerHeight !== this._h) this.resize();
       const rawDt = (now - this.last) / 1000;
-      const dt = Math.min(0.05, Math.max(0, rawDt));
+      // A delayed Android frame should not make the deal run in slow motion.
+      // Cap resume jumps so a single long pause cannot skip a whole card.
+      const inPack = this.phone && this.mode === 'pack';
+      const dt = Math.min(inPack ? .18 : .05, Math.max(0, rawDt));
       this.last = now;
       this.time += dt;
       this.env.time = this.time;
@@ -1276,7 +1366,25 @@ class App {
       }
 
       if (this.mode === 'pack') this.pack.update(dt, this.time);
-      else this.updateGallery(dt);
+      else this.updateGallery(this.phone ? Math.max(dt, Math.min(.10, rawDt)) : dt);
+      // Resize before the silhouette pass, otherwise the first focused frame
+      // combines a full-resolution card and a mask from the gallery.
+      if (this.phone) {
+        // Only trim moving scene intermediates after sustained low frame rate.
+        // The visible canvas, inspected card, text and art always keep full detail.
+        if (this.mode !== 'focus') {
+          const slow = rawDt > .047;
+          this.slowFrames = slow ? (this.slowFrames || 0) + 1 : Math.max(0, (this.slowFrames || 0) - 2);
+          this.fastFrames = rawDt < .023 ? (this.fastFrames || 0) + 1 : 0;
+          if (this.slowFrames >= 24) { this.slowPhone = true; this.slowFrames = 0; }
+          if (this.fastFrames >= 150) { this.slowPhone = false; this.fastFrames = 0; }
+        }
+        const scale = this.phoneRatio();
+        if (Math.abs(this.pixelRatio - scale) > .01) {
+          this.pixelRatio = scale;
+          this.post.setSize(this._w, this._h, scale);
+        }
+      }
 
       // 3D 视差：把模型挂到当前卡牌上（只在聚焦模式下）
       if (this.model3d) {
@@ -1292,9 +1400,13 @@ class App {
       }
 
       this.updateBackground(dt);
+      if (this.phone) {
+        this.post.phoneBackdrop(this.scene, this.bg.material, this.time);
+      }
       this.post.render(this.scene, this.camera, this.time);
+      if (this.phone) return;
 
-      // 帧率过低时自动降低渲染分辨率（手机端最低可降至 0.75 保流畅）
+      // 非手机布局保留原来的帧率自适应。
       this.fpsAcc += rawDt;
       this.fpsN++;
       if (this.fpsN >= (this.isMobile ? 45 : 90)) {

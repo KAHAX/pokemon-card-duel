@@ -4,7 +4,15 @@
 
 [在线体验](https://pokemon-card-duel.pages.dev/) · [下载源码 ZIP](https://github.com/KAHAX/pokemon-card-duel/archive/refs/heads/main.zip)
 
-## 手机安装与离线使用
+## 安卓离线安装包
+
+[下载 Android APK](https://github.com/KAHAX/pokemon-card-duel/releases/latest/download/PokeDuel-Offline.apk) · [版本说明和校验值](https://github.com/KAHAX/pokemon-card-duel/releases/latest) · [自行构建 APK](android/README.md)
+
+安卓手机打开上方链接，下载后打开安装包。需要 Android 8.0 或更新系统、支持 WebGL 2 和 import map 的系统 WebView。牌桌、图鉴、卡牌藏馆、51 个带动画的 3D 模型、立绘、字体和音乐都随安装包提供。首次启动也可以断网游戏。切换角色时手机仍需解码模型并渲染。
+
+应用和浏览器分别保存对局记录与藏品，安装 APK 不会导入网页存档。更新时用同一来源的新包直接覆盖安装，卸载或清除应用数据会删除本机存档。查看卡牌时单指拖动可转动卡面，双指张开可放大细节，松手恢复。
+
+## 手机网页安装与离线使用
 
 用手机打开[离线资源页](https://pokemon-card-duel.pages.dev/install/)。移动版完整资源约占 60 MB。支持流式解压的浏览器首次下载预计约 42 MB，包含 51 个可动画的 3D 模型、立绘、头像、牌面、音乐、字体以及三个页面所需的程序。正式站点使用 HTTPS。可在浏览器用 `localhost` 或 `127.0.0.1` 测试离线功能，手机用普通 HTTP 局域网地址访问时不能注册 Service Worker。
 
@@ -29,7 +37,7 @@ python serve.py 8127
 
 这是静态站点，**无需构建命令**。仓库根目录即发布目录，无需安装前端依赖、配置 API 密钥或启动后端。Three.js r187 通过 HTML 中的 import map 从 `vendor/three/` 加载。
 
-如已安装 Node.js 22 或更新版本，可以在根目录运行以下命令。
+如已安装 Node.js 22.15 或更新的 LTS 版本，可以在根目录运行以下命令。
 
 ```sh
 npm ci
@@ -37,6 +45,8 @@ npm run offline:build
 npm test
 npm run serve
 ```
+
+修改手机模型、待机动画或卡牌构图的采样方式后，先执行 `npm run mobile:fit` 重新生成 `mobile/placements.js`。用 `npm run mobile:fit -- --check` 可核对结果。
 
 更改网页或资源后运行 `npm run offline:build`，将生成的 `mobile/resources.json`、`mobile/parts/` 和 `mobile/bundles/` 与改动一起提交。清单包含各文件的路径、大小、类型与 SHA-256。超过 192 KiB 的文件按内容分段，适合压缩的数据先做无损 gzip 压缩。首次安装优先使用 20 个合并包，减少网络往返和临时写入。中断或校验失败时，保留已验证的文件和分段，仅补齐缺少的内容。浏览器不支持流式解压或分段地址不可用时可以取回原文件。进度条显示还原后的资源大小，下载按钮和网速旁显示预计剩余传输量。
 

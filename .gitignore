@@ -25,3 +25,12 @@ coverage/
 .idea/
 .DS_Store
 Thumbs.db
+*.apk
+*.apks
+*.aab
+*.idsig
+*.keystore
+*.dpapi
+android/build/
+android/local.properties
+android/.gradle/

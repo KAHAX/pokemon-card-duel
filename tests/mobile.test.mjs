@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { phoneGLTF, phoneImage, releaseModel } from '../mobile/runtime.js';
+import { phoneGLTF, phoneImage, releaseModel, skipIdleTracks } from '../mobile/runtime.js';
+
+import { placements } from '../mobile/placements.js';
 
 const file = path => readFileSync(new URL('../' + path, import.meta.url));
 const dex = JSON.parse(file('assets/data/pokedex.json'));
@@ -33,6 +35,47 @@ test('手机模型保留每个角色的场景、网格、骨骼和动作，贴�
       assert.ok(['image/png', 'image/jpeg'].includes(img.mimeType), d.model);
       assert.ok(opt.bufferViews[img.bufferView]?.byteLength > 0, d.model);
     }
+  }
+});
+
+test('只跳过全部动作都未改变的静止通道，保留最长轨道和每段动作的时长', () => {
+  let skipped = 0;
+  for (const {model} of dex) {
+    const path = model.replace('assets/', 'mobile/');
+    const doc = glb(path), data = file(path);
+    const pose = doc.animations.map(clip => {
+      const end = () => Math.max(...clip.channels.map(c => doc.accessors[clip.samplers[c.sampler].input].max[0]));
+      return {end, duration:end(), count:clip.channels.length};
+    });
+    const at = data.byteOffset + 28 + data.readUInt32LE(12);
+    skipIdleTracks(doc, data.buffer.slice(at, data.byteOffset + data.length));
+    for (const [i, clip] of doc.animations.entries()) {
+      assert.equal(pose[i].end(), pose[i].duration, clip.name);
+      assert.ok(clip.channels.length > 0 && clip.channels.length <= pose[i].count);
+      skipped += pose[i].count - clip.channels.length;
+    }
+  }
+  assert.ok(skipped > 0);
+});
+
+test('每张卡的预计算轮廓、动作和空间尺寸对应实际的手机 GLB', () => {
+  assert.equal(Object.keys(placements).length, dex.length);
+  for (const {num, model} of dex) {
+    const path = model.replace('assets/', 'mobile/');
+    const fit = placements[num];
+    assert.equal(fit.bytes, file(path).length, path);
+    assert.equal(fit.box.length, 6);
+    assert.equal(fit.cen.length, 3);
+    assert.ok([...fit.box, ...fit.cen, fit.yaw].every(Number.isFinite));
+    for (let k = 0; k < 3; k++) assert.ok(fit.box[k + 3] > fit.box[k], path);
+    if (num === 249 || num === 250) {
+      assert.equal(fit.clip, JSON.parse(file(model.replace('.glb', '.fly.json'))).name);
+    } else {
+      assert.ok(glb(path).animations.some(clip => clip.name === fit.clip), path);
+    }
+    const hull = Buffer.from(fit.hull, 'base64');
+    assert.ok(hull.length >= 36 && hull.length % 12 === 0);
+    for (let i = 0; i < hull.length; i += 4) assert.ok(Number.isFinite(hull.readFloatLE(i)), path);
   }
 });
 

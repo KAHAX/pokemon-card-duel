@@ -2414,6 +2414,13 @@ html.ml-land .turn-timer b { font-size: 16px; }
    外层样式会盖过子页的 :host 规则。 */
 .page-app { position: fixed; inset: 0; z-index: 1; display: block; background: #050508; outline: none; }
 .page-app[hidden] { display: none; }
+/* Keep layout coordinates available while the opaque subpage is open, but
+   release the underlying hand's GPU layers, shadows and animations. */
+html.ml-land body.subpage-open > :is(#stage, #hud, #crt, .topbar, #lootLayer, #capture) {
+  visibility: hidden;
+  content-visibility: hidden;
+  pointer-events: none;
+}
 .page-loading {
   position: absolute;
   inset: 0;

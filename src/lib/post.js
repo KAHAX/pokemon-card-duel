@@ -335,9 +335,15 @@ export class PostFX {
     this.glitch = Math.max(this.glitch, amount);
   }
 
+  suspendPhone() {
+    for (const rt of [this.scene, this.bright, this.bloomA, this.bloomB]) rt.dispose();
+    this.renderer.renderLists.dispose();
+  }
+
   setSize(w, h, pixelRatio = 1) {
-    const W = Math.max(2, Math.round(w * pixelRatio));
-    const H = Math.max(2, Math.round(h * pixelRatio));
+    const round = globalThis.__PK_MOBILE_LANDSCAPE ? Math.floor : Math.round;
+    const W = Math.max(2, round(w * pixelRatio));
+    const H = Math.max(2, round(h * pixelRatio));
     if (W === this._W && H === this._H) return;
     this._W = W;
     this._H = H;

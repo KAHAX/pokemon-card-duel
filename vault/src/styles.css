@@ -34,6 +34,7 @@ html, body {
   outline: none;
 }
 
+html.ml-land #stage { touch-action: none; }
 button { font-family: inherit; }
 
 /* ---------- 全屏 CRT 叠层：规整扫描线 + 点阵 + 暗角（盖在画布与 UI 之上） ----------

@@ -7,7 +7,8 @@
 //   uPass = 0 卡面主体：背景 → 纹章 → 卡框 → 角色 → 前景特效 / 覆膜反光
 //   uPass = 1 文字层（预乘 alpha，叠在角色或 3D 模型之上）
 import { COMMON } from './shaders.js';
-import { ART_SIZE } from './art.js?v=43';
+// Keep the distance-field texel size identical to the generator in card.js.
+import { ART_SIZE } from '../../src/lib/art.js?v=44';
 
 export const CARD_VERT = /* glsl */ `
 varying vec2 vUv;
@@ -146,7 +147,12 @@ vec3 jokerMetal(vec2 uv, vec3 c, float jk, vec3 Rf, vec3 Hh){
 
 // 文字层：烫金部分跟随环境反射；大小王徽记另有一套专属质感
 vec4 cardText(vec2 uv, vec3 Rf, vec3 Hh){
+  #ifdef MOBILE_TEXT
+  // Preserve small strokes without disabling mipmaps on tilted cards.
+  vec4 tx = texture(tText, uv, -0.45);
+  #else
   vec4 tx = texture(tText, uv);
+  #endif
   float goldness = clamp((tx.r - tx.b) / max(tx.r, 0.001) - 0.30, 0.0, 1.0) / 0.30;
   vec3 c = mix(tx.rgb, tx.rgb * (0.9 + 1.1 * env(Rf) * uReflect), goldness * uFoil);
   float jk = texture(tTextMask, uv).r;

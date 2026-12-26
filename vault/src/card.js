@@ -1,9 +1,9 @@
 // 卡牌视图：网格、材质、纹理调度
 import * as THREE from 'three';
-import { buildCharArtAsync, makeCharTextures, loadImage, ART_SIZE } from '../../src/lib/art.js?v=43';
-import { buildFrameBase, makeFrameTextures, buildCardBack, drawCardTextLayers, makeTextTexture, JOKER_BOX, FRAME_W, FRAME_H } from './frames.js?v=43';
+import { buildCharArtAsync, makeCharTextures, loadImage, ART_SIZE } from '../../src/lib/art.js?v=44';
+import { buildFrameBase, makeFrameTextures, buildCardBack, drawCardTextLayers, makeTextTexture, JOKER_BOX, FRAME_W, FRAME_H } from './frames.js?v=44';
 import { defaultRank } from './data.js?v=2';
-import { CARD_VERT, CARD_FRAG } from './cardgl.js?v=43';
+import { CARD_VERT, CARD_FRAG } from './cardgl.js?v=44';
 import { lerp, clamp } from './util.js?v=43';
 
 export const CARD_W = 2.5;
@@ -147,7 +147,9 @@ function makeMaterial(pass, mirror) {
     vertexShader: CARD_VERT,
     fragmentShader: CARD_FRAG,
     // These variants never switch passes. Let the compiler discard unused branches.
-    defines: { CARD_PASS: pass, CARD_MIRROR: mirror ? 1 : 0 },
+    defines: { CARD_PASS: pass, CARD_MIRROR: mirror ? 1 : 0, MOBILE_TEXT: globalThis.__PK_MOBILE_LANDSCAPE ? 1 : false },
+    // A plane can only show one side per pixel. One double-sided pass suffices.
+    forceSinglePass: !!globalThis.__PK_MOBILE_LANDSCAPE,
     uniforms,
     transparent: true,
     depthWrite: false,
@@ -166,7 +168,7 @@ let phoneFrames;
 
 export class CardAssets {
   constructor(renderer, limit = 24) {
-    this.maxAniso = globalThis.__PK_MOBILE_LANDSCAPE ? 1 : Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    this.maxAniso = globalThis.__PK_MOBILE_LANDSCAPE ? 2 : Math.min(8, renderer.capabilities.getMaxAnisotropy());
     this.limit = limit;
     this.frames = [];
     this.back = null;

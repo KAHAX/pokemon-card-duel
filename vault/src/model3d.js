@@ -7,7 +7,7 @@
 // 描边断断续续；遮罩只认剪影，和网格拓扑无关，所以每一只都能连成一圈。
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { PORTAL_LAYOUT, CARD_W, CARD_H } from './card.js?v=43';
+import { PORTAL_LAYOUT, CARD_W, CARD_H } from './card.js?v=44';
 import { lerp, clamp, ease, smoothstep } from './util.js?v=43';
 
 // 遮罩通道专用图层：只有模型网格和窗口模板在这一层，主通道照常画全部图层
@@ -427,6 +427,9 @@ function sampleSkinned(root, mixer, clip, yaw) {
   return { hull: out, cen };
 }
 
+// The build script uses this same sampler for the packaged mobile GLBs.
+export { buildFlyClip, sampleSkinned, TUNE, YAW };
+
 function stencilOn(material) {
   material.stencilWrite = true;
   material.stencilRef = 1;
@@ -597,7 +600,9 @@ export class ModelStage {
         }`,
     });
     envScene.add(new THREE.Mesh(geo, mat));
-    const rt = pmrem.fromScene(envScene, 0.04);
+    const rt = globalThis.__PK_MOBILE_LANDSCAPE
+      ? pmrem.fromScene(envScene, 0, .1, 100, { size: 64 })
+      : pmrem.fromScene(envScene, 0.04);
     scene.environment = rt.texture;
     pmrem.dispose();
     geo.dispose();
@@ -641,18 +646,18 @@ export class ModelStage {
     }
   }
 
-  _evict() {
-    if (this.cache.size <= CACHE_MAX) return;
+  _evict(limit = CACHE_MAX) {
+    if (this.cache.size <= limit) return;
     const keep = new Set();
     for (const s of this.slots) if (s.entry) keep.add(s.cardId);
     const old = [...this.cache.entries()].sort((a, b) => a[1].used - b[1].used);
     for (const [id, entry] of old) {
-      if (this.cache.size <= CACHE_MAX) break;
+      if (this.cache.size <= limit) break;
       if (keep.has(id)) continue;
       this.cache.delete(id);
       if (globalThis.__PK_MOBILE_LANDSCAPE) {
         entry.mixer?.stopAllAction();
-        import('../../mobile/runtime.js?v=43').then(m => m.releaseModel(entry.holder));
+        import('../../mobile/runtime.js?v=44').then(m => m.releaseModel(entry.holder));
         continue;
       }
       entry.holder.traverse((o) => {
@@ -671,11 +676,11 @@ export class ModelStage {
         .catch(() => null)
       : Promise.resolve(null);
     const model = globalThis.__PK_MOBILE_LANDSCAPE
-      ? import('../../mobile/runtime.js?v=43').then(m => m.phoneGLTF(this.loader, card.model, signal))
+      ? import('../../mobile/runtime.js?v=44').then(m => m.phoneGLTF(this.loader, card.model, signal))
       : this.loader.loadAsync(card.model);
     const [gltf, fly] = await Promise.all([model, flyP]);
     if (signal?.aborted) {
-      (await import('../../mobile/runtime.js?v=43')).releaseModel(gltf.scene);
+      (await import('../../mobile/runtime.js?v=44')).releaseModel(gltf.scene);
       throw new DOMException('Cancelled', 'AbortError');
     }
     const root = gltf.scene;
@@ -700,7 +705,11 @@ export class ModelStage {
 
     // 轮廓极值点 + 身体中心（模型空间）：动画多个时间点上蒙皮后顶点的凸包
     const th = tune.yaw ?? YAW;
-    const raw = sampleSkinned(root, mixer, clip, th);
+    const fit = gltf.phoneFit;
+    // Keep the live skeleton and parallax. Only its fitting calculation is static.
+    const raw = fit && fit.yaw === th && fit.clip === (clip?.name || '')
+      ? { hull: fit.hull, cen: fit.cen } : sampleSkinned(root, mixer, clip, th);
+    if (fit && mixer) mixer.setTime(0);
     const box = new THREE.Box3();
     if (raw) {
       const p = new THREE.Vector3();
@@ -771,6 +780,7 @@ export class ModelStage {
       const list = Array.isArray(o.material) ? o.material : [o.material];
       list.forEach((m) => {
         m.transparent = true;
+        if (globalThis.__PK_MOBILE_LANDSCAPE) m.forceSinglePass = true;
         stencilOn(m);
         // 双面绘制：这些模型的面片之间有 T 型接缝 / 没焊接的边，光栅化会留下单像素的缝。
         // 描边平面先于模型绘制，缝里会透出下面的描边（脸上那条点状细线）。
@@ -895,8 +905,18 @@ export class ModelStage {
     this._applyScale(next);
   }
 
+  suspendPhone() {
+    this.maskRT?.dispose();
+    this.maskRT = null;
+    for (const slot of this.slots) slot.quad.material.uniforms.tMask.value = null;
+    this._evict(1);
+  }
+
   detach() {
-    if (globalThis.__PK_MOBILE_LANDSCAPE) for (const task of this.pending.values()) task.cancel?.();
+    if (globalThis.__PK_MOBILE_LANDSCAPE) {
+      for (const task of this.pending.values()) task.cancel?.();
+      this.suspendPhone();
+    }
     for (const s of this.slots) this._clear(s);
   }
 
@@ -1120,7 +1140,7 @@ export class ModelStage {
     if (!live.length) return;
     const rt = this._renderMask(live);
     if (!rt) return;
-    const pr = (this.app.renderer && this.app.renderer.getPixelRatio && this.app.renderer.getPixelRatio()) || 1;
+    const pr = this.app.phone ? this.app.pixelRatio : (this.app.renderer?.getPixelRatio?.() || 1);
     for (const s of live) {
       const u = s.quad.material.uniforms;
       u.tMask.value = rt.texture;
@@ -1148,6 +1168,9 @@ export class ModelStage {
     if (!this.maskRT || this.maskRT.width !== W || this.maskRT.height !== H) {
       if (this.maskRT) this.maskRT.dispose();
       this.maskRT = new THREE.WebGLRenderTarget(W, H, {
+        // The outline shader samples red only. R8 keeps the full pixel grid
+        // and uses one quarter of the colour storage, including the mip chain.
+        format: globalThis.__PK_MOBILE_LANDSCAPE ? THREE.RedFormat : THREE.RGBAFormat,
         depthBuffer: true, // 模板附件要靠深度 + 模板的 renderbuffer 一起挂
         stencilBuffer: true,
         samples: globalThis.__PK_MOBILE_LANDSCAPE ? 0 : 4, // 遮罩边缘抗锯齿：描边外沿才不会发锯齿

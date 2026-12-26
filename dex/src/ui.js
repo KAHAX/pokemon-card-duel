@@ -48,13 +48,14 @@ export class UI {
     this.hudIndex = $('hudIndex');
     this.hudTier = $('hudTier');
     this.hudGen = $('hudGen');
-    this.panels = [];
+    this.phone = !!globalThis.__PK_MOBILE_LANDSCAPE;
+    this.panels = new Array(data.length);
     this.items = [];
     this.typer = null;
     this.active = -1;
     this.dialPos = null;
 
-    this._buildPanels();
+    if (!this.phone) this.data.forEach((_, index) => this._buildPanel(index));
     this._buildDial();
     this._buildRuler();
     this.layout();
@@ -73,8 +74,8 @@ export class UI {
     this.ruler.append(el('span', 'ruler-label', 'ARCHIVE INDEX'));
   }
 
-  _buildPanels() {
-    this.data.forEach((d, i) => {
+  _buildPanel(i) {
+      const d = this.data[i];
       const p = el('section', 'panel');
 
       // ---- 左：名称 ----
@@ -157,8 +158,8 @@ export class UI {
 
       p.append(left, right, sub, hint);
       this.deck.append(p);
-      this.panels.push({ root: p, subText, fills, data: d });
-    });
+      if (this.geom) p.style.height = this.geom.H + 'px';
+      this.panels[i] = { root: p, subText, fills, data: d };
   }
 
   _buildDial() {
@@ -181,6 +182,7 @@ export class UI {
       // 立绘地址必须换成绝对地址：写在自定义属性里的相对 url() 会按样式表所在目录解析（/src/），会 404
       const icon = globalThis.__PK_MOBILE_LANDSCAPE && d.image
         ? '/mobile/thumbs/' + String(d.num).padStart(4, '0') + '.webp' : d.image;
+      if (!this.phone) {
       const imgUrl = icon ? `url("${new URL(icon, document.baseURI).href}")` : null;
       const wide = el('i', 'dial-glow');
       const tight = el('i', 'dial-glow dial-glow-tight');
@@ -191,6 +193,7 @@ export class UI {
         if (!globalThis.__PK_MOBILE_LANDSCAPE || g === wide) this.glowLayer.append(g);
       }
       this.glows.push({ wide, tight });
+      } else b.classList.add('is-off');
       if (d.image) {
         const img = new Image();
         img.loading = 'lazy';
@@ -243,7 +246,7 @@ export class UI {
   // 圆形阵列：绕圆心滚动，最上面那格 = 当前宝可梦；首尾相接（#50 旁边就是 #1）
   updateDial(pos, dt = 0.016) {
     if (globalThis.__PK_MOBILE_LANDSCAPE && this.lastGeometry === this.geom &&
-        this.dialPos != null && Math.abs(this.dialPos - pos) < 0.0001) return;
+        this.dialPos != null && Math.abs(wrapDiff(this.dialPos - pos, this.items.length)) < 0.0001) return;
     this.lastGeometry = this.geom;
     const { R, step, centerY, span } = this.geom;
     const N = this.items.length;
@@ -263,6 +266,7 @@ export class UI {
         b.style.pointerEvents = 'none';
         b.classList.add('is-off');
         b.classList.remove('is-current');
+        if (!g) continue;
         g.wide.classList.add('is-off');
         g.tight.classList.add('is-off');
         g.wide.classList.remove('is-current');
@@ -282,6 +286,7 @@ export class UI {
       b.classList.remove('is-off');
       b.classList.toggle('is-current', cur);
       // 辉光层跟着格子一起转、一起淡出
+      if (!g) continue;
       for (const gl of [g.wide, g.tight]) {
         gl.style.transform = tf;
         gl.style.opacity = op;
@@ -295,6 +300,17 @@ export class UI {
   updateDeck(pos) {
     const N = this.panels.length;
     const H = this.geom.H;
+    if (this.phone) {
+      // Only the active panel has content on screen. Avoid retaining 51 full
+      // viewports of text, grids and transforms behind the foreground.
+      if (this.panelPos === pos && this.panelHeight === H && this.panelId === this.active) return;
+      this.panelPos = pos;
+      this.panelHeight = H;
+      this.panelId = this.active;
+      const p = this.panels[this.active];
+      if (p) p.root.style.transform = 'translateY(' + (wrapDiff(this.active - pos, N) * H).toFixed(2) + 'px)';
+      return;
+    }
     for (let i = 0; i < N; i++) {
       const p = this.panels[i];
       const d = wrapDiff(i - pos, N);
@@ -309,6 +325,13 @@ export class UI {
 
   activate(index) {
     if (index === this.active) return;
+    if (this.phone) {
+      if (this.active >= 0) {
+        this.panels[this.active]?.root.remove();
+        delete this.panels[this.active];
+      }
+      this._buildPanel(index);
+    }
     this.active = index;
     const d = this.data[index];
     this.panels.forEach((p, i) => p.root.classList.toggle('is-active', i === index));

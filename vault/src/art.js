@@ -12,7 +12,7 @@ const imageCache = new Map();
 
 export function loadImage(url) {
   if (globalThis.__PK_MOBILE_LANDSCAPE) {
-    return import('../../mobile/runtime.js?v=43').then(({ phoneImage }) => phoneImage(url));
+    return import('../../mobile/runtime.js?v=44').then(({ phoneImage }) => phoneImage(url));
   }
   let p = imageCache.get(url);
   if (!p) {

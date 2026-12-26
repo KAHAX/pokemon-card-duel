@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">宝可梦斗地主</string>
+    <style name="GameTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:colorAccent">#FFD484</item>
+        <item name="android:windowBackground">#070910</item>
+        <item name="android:windowSplashScreenBackground">#070910</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/icon</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:statusBarColor">#070910</item>
+        <item name="android:navigationBarColor">#070910</item>
+    </style>
+</resources>

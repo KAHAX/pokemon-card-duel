@@ -885,3 +885,16 @@ html.ml-land .to-cards {
 html.ml-land .to-cards-px { width: 17px; height: 17px; }
 html.ml-land .dial-name { font-size: 12.5px; }
 html.ml-land .dial-hint { font-size: 10px; }
+html.ml-land .deck, html.ml-land .dial-arc { will-change: auto; }
+html.ml-land .dial-item.is-off, html.ml-land .dial-glows { display: none; }
+html.ml-land .dial-item img { filter: none; }
+html.ml-land .dial-item .dial-tile {
+  box-shadow: 0 0 14px color-mix(in srgb, var(--c) 54%, transparent),
+              0 2px 9px #0009, inset 0 1px 2px #fff4;
+}
+html.ml-land .dial-item.is-current .dial-tile {
+  box-shadow: 0 0 17px color-mix(in srgb, var(--c) 75%, transparent), inset 0 1px 2px #fffa;
+}
+html.ml-land .panel.is-active :is(.col-left, .col-right) > *,
+html.ml-land .panel.is-active .subtitle { animation: none; }
+html.ml-land .panel { transition: none; }

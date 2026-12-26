@@ -9,11 +9,11 @@ import {
   PACK_BEAM_VERT, PACK_BEAM_FRAG, PACK_STAR_VERT, PACK_STAR_FRAG,
   SHINY_RING_VERT, SHINY_RING_FRAG,
 } from './shaders.js?v=7';
-import { drawPackArt, drawPackBackArt } from './frames.js?v=43';
-import { loadImage } from './art.js?v=43';
-import { CardView } from './card.js?v=43';
+import { drawPackArt, drawPackBackArt } from './frames.js?v=44';
+import { loadImage } from './art.js?v=44';
+import { CardView } from './card.js?v=44';
 import { rollPack, PACK_FEATURED, RARITY } from './data.js?v=2';
-import { rarityBadgeSvg } from './ui.js?v=43';
+import { rarityBadgeSvg } from './ui.js?v=44';
 import { clamp, lerp, damp, wrapDiff, mod, ease, hexToRgb, smoothstep } from './util.js?v=43';
 
 const PACK_W = 2.0;
@@ -1254,6 +1254,9 @@ export class PackScene {
       : rollPack(app.cards);
     this._forceNextDraws = null;
     this._pendingDraws = preDraws;
+    // The draw is fixed as soon as the seal breaks. Let the art worker use
+    // the tear animation to prepare these exact cards, including duplicates.
+    if (app.phone) for (const draw of preDraws) app.assets.ensureArt(draw.card, 0).catch(() => {});
     const hasShiny = preDraws.some((d) => d.rarity === 3 && d.shiny);
     const hasUr = hasShiny || preDraws.some((d) => d.rarity === 3);
     this.packHasShiny = hasShiny;
@@ -1397,8 +1400,14 @@ export class PackScene {
     } catch { /* 某张立绘失败时仍然继续，卡牌会保持隐藏 */ }
     if (token !== this._sessionToken || this.state !== 'loading') return;
     // 先把 8 张卡的文字层备好、把贴图全部送上显存：切卡时不再「卡一下」
-    this.cards.forEach((c, i) => app.assets.ensureText(c, this.rarities[i], 0, this.ranks[i], this.shinies[i]));
-    this._warmTextures();
+    if (app.phone) {
+      // Upload the first face, then work one card ahead while it is displayed.
+      this._warmTextures(0);
+      this.warmedIndex = 0;
+    } else {
+      this.cards.forEach((c, i) => app.assets.ensureText(c, this.rarities[i], 0, this.ranks[i], this.shinies[i]));
+      this._warmTextures();
+    }
     this.state = 'reveal';
     this.auto = false;
     this.revealBtn = false;
@@ -1407,7 +1416,7 @@ export class PackScene {
   }
 
   // 预热：把这一包卡牌要用到的贴图提前交给 GPU 上传
-  _warmTextures() {
+  _warmTextures(index = null) {
     const { app } = this;
     const r = app.renderer;
     if (!r || typeof r.initTexture !== 'function') return;
@@ -1417,15 +1426,20 @@ export class PackScene {
       seen.add(tex);
       try { r.initTexture(tex); } catch { /* 忽略 */ }
     };
-    for (let i = 0; i < this.cards.length; i++) {
+    const end = index === null ? this.cards.length : index + 1;
+    for (let i = index ?? 0; i < end; i++) {
       const c = this.cards[i];
+      if (index !== null) app.assets.ensureText(c, this.rarities[i], 0, this.ranks[i], this.shinies[i]);
       const art = app.assets.getArt(c.id);
       if (art) {
         warm(art.color);
         warm(art.sdf);
       }
       const text = app.assets.getText(c.id, this.rarities[i], this.ranks[i], this.shinies[i]);
-      if (text) warm(text.tex);
+      if (text) {
+        warm(text.tex);
+        if (index !== null) warm(text.mask);
+      }
       const fr = app.assets.getFrame(this.rarities[i], this.shinies[i]);
       if (fr) {
         warm(fr.color);
@@ -1737,6 +1751,11 @@ export class PackScene {
 
   // ---------- 每帧 ----------
   update(dt, time) {
+    if (this.app.phone && this.state === 'reveal' && this.stage?.t > .07 &&
+        this.cursor + 1 < this.cards.length && this.warmedIndex < this.cursor + 1) {
+      this.warmedIndex = this.cursor + 1;
+      this._warmTextures(this.warmedIndex);
+    }
     const { app } = this;
     if (this.state === 'idle' || !this.nodes.length) return;
     const env = app.env;
@@ -2162,7 +2181,7 @@ export class PackScene {
     }
     if (this.sparkT >= 0 || this.sparkT2 >= 0) {
       app.renderer.getDrawingBufferSize(_size);
-      const sc = _size.y / (2 * TAN);
+      const sc = (app.phone ? app.post._H : _size.y) / (2 * TAN);
       if (this.sparkT >= 0) {
         this.sparkT += dt;
         const u = this.sparks.material.uniforms;
@@ -2204,7 +2223,7 @@ export class PackScene {
           this.packStars.visible = false;
         } else {
           app.renderer.getDrawingBufferSize(_size);
-          const sc = _size.y / (2 * TAN);
+          const sc = (app.phone ? app.post._H : _size.y) / (2 * TAN);
           this.packStars.material.uniforms.uT.value = pT;
           this.packStars.material.uniforms.uTime.value = time;
           this.packStars.material.uniforms.uScale.value = sc;
@@ -2245,7 +2264,7 @@ export class PackScene {
           this.urVortex.visible = false;
         } else {
           app.renderer.getDrawingBufferSize(_size);
-          const sc = _size.y / (2 * TAN);
+          const sc = (app.phone ? app.post._H : _size.y) / (2 * TAN);
           this.urVortex.material.uniforms.uT.value = pT;
           this.urVortex.material.uniforms.uTime.value = time;
           this.urVortex.material.uniforms.uScale.value = sc;

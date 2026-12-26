@@ -1,0 +1,23 @@
+# Android 离线版
+
+横屏应用使用系统 WebView 打开 APK 中的本地游戏，包名为 `io.kahax.pokeduel`。程序将本地域名的请求映射到 `assets/game/`，包括模型、立绘、音乐分段和三个游戏页面，不申请网络或存储权限。应用使用独立的本地存档。安装需要 Android 8.0 及以上和支持 WebGL 2、import map 的 WebView。
+
+## Windows 构建
+
+安装 JDK 17、Android SDK Platform 35、Build-Tools 35.0.0、Python 3.10 或更新版本和 Node.js 24 LTS。设置 `JAVA_HOME`、`ANDROID_HOME`，确保 PowerShell 能调用 `python.exe` 和 `npm`。在仓库根目录执行以下命令。
+
+```powershell
+npm ci
+npm run mobile:fit -- --check
+npm run offline:build
+npm test
+.\android\build.ps1 -Site (Get-Location).Path -Sdk $env:ANDROID_HOME -OutputFile "$env:USERPROFILE\Downloads\PokeDuel-Offline.apk"
+```
+
+修改过手机模型或构图算法时，请在检查前运行 `npm run mobile:fit`。构建脚本比对离线清单内的文件校验值，加入原尺寸立绘，跳过网页下载器与网络分包，编译、对齐并签名 APK。最后核对签名、资源和权限，输出安装包 SHA-256。验证时可在飞行模式下首次启动，进入牌局、连续切换图鉴角色、打开藏馆并查看卡牌。
+
+## 签名与版本
+
+`build.ps1` 首次在 `$env:USERPROFILE\.android\pokeduel-offline-signing` 创建本机签名密钥和受 Windows DPAPI 保护的口令文件。请保护好签名材料，不要提交到仓库。口令文件与当前 Windows 用户及设备相关。其他用户自行构建会使用不同的签名，不能直接覆盖本仓库的发布包。
+
+发布覆盖更新时，保持应用包名及原有签名，递增 `app/AndroidManifest.xml` 的 `versionCode` 并更新 `versionName`。同时检查 `__site_stamp.json`，除非有意重置存档，请保留原值。

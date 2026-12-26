@@ -13,20 +13,23 @@
   const coarse = !!window.matchMedia?.('(pointer: coarse)').matches;
   const realShort = Math.min(window.innerWidth, window.innerHeight);
   const standalone = navigator.standalone || window.matchMedia?.('(display-mode: standalone)').matches;
-  const isMobile = ((coarse || uaMobile) && realShort <= 768) || standalone && (coarse || uaMobile);
+  const native = location.hostname === 'appassets.androidplatform.net' &&
+    /PokeDuelOffline\//.test(navigator.userAgent || '');
+  const isMobile = native || ((coarse || uaMobile) && realShort <= 768) || standalone && (coarse || uaMobile);
   if (!isMobile) return; // 桌面网页端零干预
 
   window.__PK_MOBILE_LANDSCAPE = true;
+  window.__PK_NATIVE = native;
 
   // Some iOS versions reopen the saved URL instead of the manifest's start_url.
-  if (standalone && location.pathname === '/' && !navigator.serviceWorker?.controller &&
+  if (!native && standalone && location.pathname === '/' && !navigator.serviceWorker?.controller &&
       !new URLSearchParams(location.search).has('online')) {
     location.replace('/install/?launch=1');
     return;
   }
   document.addEventListener('DOMContentLoaded', () => {
     const rules = document.querySelector('#modalRules .rules-body');
-    if (!rules) return;
+    if (native || !rules) return;
     const section = document.createElement('section');
     const link = document.createElement('a');
     link.href = '/install/?manage=1';
@@ -68,6 +71,14 @@
     lw: MIN_W,
     lh: BASE_H,
     scale: 1,
+  };
+
+  // The landscape layout is scaled in CSS. Match the physical pixels of that
+  // layout, not CSS pixels or the raw DPR, with a cap for high-density phones.
+  window.__PK_PHONE_RATIO = (limit, pixels) => {
+    const nativeScale = st.scale * (window.devicePixelRatio || 1);
+    const budget = Math.sqrt(pixels / (st.lw * st.lh));
+    return Math.min(limit, Math.max(1, nativeScale), budget);
   };
 
   function compute() {

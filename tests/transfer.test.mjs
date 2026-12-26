@@ -196,8 +196,9 @@ test('合并下载有一段损坏，仅补该段，不重传其他模型', async
 test('旧版 215 个文件和三个模型分段可续传，跳过已经保存的内容', async t => {
   const cache = fakeCache();
   const pending = [];
-  const done = pack.files.filter(f => !f.parts || f.url.startsWith('/assets/') ||
-    f.url.startsWith('/mobile/bgm/') || f.url.endsWith('.glb') && f.url < '/mobile/models/0026.glb');
+  // This checkpoint predates the optional mobile pose table.
+  const done = pack.files.filter(f => f.url !== '/mobile/placements.js' && (!f.parts || f.url.startsWith('/assets/') ||
+    f.url.startsWith('/mobile/bgm/') || f.url.endsWith('.glb') && f.url < '/mobile/models/0026.glb'));
   assert.equal(done.length,215);
   const installed = new Set();
   for (const f of done) {

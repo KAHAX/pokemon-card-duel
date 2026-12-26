@@ -19,7 +19,7 @@ test('离线清单与静态站点一致，包含三个页面和每一个手机�
   assert.equal(lib.valid(manifest), true);
   assert.equal(files.size, manifest.files.length);
   for (const url of ['/', '/dex/', '/vault/', '/install/', '/install/main.js', '/install/resources.js',
-    '/app.webmanifest', '/assets/data/pokedex.json', '/vendor/three/build/three.module.js',
+    '/mobile/placements.js', '/app.webmanifest', '/assets/data/pokedex.json', '/vendor/three/build/three.module.js',
     '/assets/models/0249.fly.json', '/assets/models/0250.fly.json']) assert.ok(files.has(url), url);
   for (const d of dex) {
     const num = String(d.num).padStart(4, '0');

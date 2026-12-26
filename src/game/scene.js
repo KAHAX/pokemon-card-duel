@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { sfx } from '../lib/sfx.js';
 const seatPan = side => side === 'left' ? -.5 : side === 'right' ? .5 : 0;
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { PostFX } from '../lib/post.js?v=43';
+import { PostFX } from '../lib/post.js?v=44';
 import { COMMON } from '../lib/shaders.js';
 import { clamp, lerp, damp, ease } from '../lib/util.js?v=43';
 import {
@@ -935,7 +935,7 @@ export class GameScene {
     this.isMobile = isMobile;
     this.pixelRatio = Math.min(window.devicePixelRatio || 1, isMobile ? 1.1 : 1.6);
     if (globalThis.__PK_MOBILE_LANDSCAPE) {
-      this.pixelRatio = Math.min(0.95, Math.sqrt(540000 / (innerWidth * innerHeight)));
+      this.pixelRatio = globalThis.__PK_PHONE_RATIO(1.25, 990000);
       this.phoneFrames = this.phoneSeconds = 0;
     }
     this.tweens = [];
@@ -975,11 +975,16 @@ export class GameScene {
 
   // ------------------------------------------------------------------ 基础
   tunePhone(dt) {
-    if (dt <= 0 || dt > 0.16 || this.pixelRatio <= 0.66) return;
+    if (dt <= 0 || dt > 0.16) return;
     this.phoneSeconds += dt;
-    if (++this.phoneFrames < 42) return;
-    if (this.phoneSeconds / this.phoneFrames > 0.028) {
-      this.pixelRatio = Math.max(0.66, this.pixelRatio - 0.10);
+    if (++this.phoneFrames < 80) return;
+    const avg = this.phoneSeconds / this.phoneFrames;
+    const max = globalThis.__PK_PHONE_RATIO(1.25, 990000);
+    const min = Math.min(max, 1);
+    const next = avg > .038 ? Math.max(min, this.pixelRatio - .125)
+      : avg < .020 ? Math.min(max, this.pixelRatio + .125) : this.pixelRatio;
+    if (Math.abs(next - this.pixelRatio) > .01) {
+      this.pixelRatio = next;
       this.resize(this.width, this.height);
     }
     this.phoneFrames = this.phoneSeconds = 0;
@@ -1502,9 +1507,12 @@ export class GameScene {
     this.width = Math.max(2, w);
     this.height = Math.max(2, h);
     const aspect = this.width / this.height;
-    this.renderer.setPixelRatio(this.pixelRatio);
-    // 必须同步画布绘制缓冲尺寸：否则 WebGL 画布会停在默认 300×150 被 CSS 拉满全屏，画面会严重发糊
-    this.renderer.setSize(this.width, this.height, false);
+    if (globalThis.__PK_MOBILE_LANDSCAPE) {
+      this.renderer.setDrawingBufferSize(this.width, this.height, this.pixelRatio);
+    } else {
+      this.renderer.setPixelRatio(this.pixelRatio);
+      this.renderer.setSize(this.width, this.height, false);
+    }
     this.camera.aspect = aspect;
     const narrow = Math.max(0, 1.62 - aspect);
     this.camera.fov = aspect < 1.42 ? 49 : 44;
@@ -1570,7 +1578,7 @@ export class GameScene {
   // Decode the next pair once, while the current round is still playable.
   // The two instances stay outside the scene until the new game starts.
   async prepareOpponent(pokemon, signal) {
-    const { phoneGLTF } = await import('../../mobile/runtime.js?v=43');
+    const { phoneGLTF } = await import('../../mobile/runtime.js?v=44');
     const motion = pokemon.fly
       ? fetch(pokemon.fly, { signal }).then(r => r.ok ? r.json() : null).catch(() => null) : null;
     const gltf = await phoneGLTF(new GLTFLoader(), pokemon.model, signal);
@@ -1594,7 +1602,7 @@ export class GameScene {
 
   releasePrepared(model) {
     model.mixer?.stopAllAction();
-    import('../../mobile/runtime.js?v=43').then(m => m.releaseModel(model.root));
+    import('../../mobile/runtime.js?v=44').then(m => m.releaseModel(model.root));
   }
 
   placePrepared(side, pokemon, prepared) {
@@ -2133,7 +2141,7 @@ export class GameScene {
     // 模型自身的网格和材质
     if (globalThis.__PK_MOBILE_LANDSCAPE && seat.root) {
       seat.mixer?.stopAllAction();
-      import('../../mobile/runtime.js?v=43').then(m => m.releaseModel(seat.root));
+      import('../../mobile/runtime.js?v=44').then(m => m.releaseModel(seat.root));
     } else seat.root?.traverse((o) => {
       if (o.isMesh) {
         o.geometry?.dispose?.();

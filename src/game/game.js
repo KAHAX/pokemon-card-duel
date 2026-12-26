@@ -1,8 +1,8 @@
 // POKÉ CARD DUEL —— 第一人称 3D 三人斗地主主流程
 import * as THREE from 'three';
-import { GameScene, TIER_CFG } from './scene.js?v=43';
-import { loadDeck, resolveFaceDefs } from './card-baker.js?v=43';
-import { CaptureStage } from './capture-stage.js?v=43';
+import { GameScene, TIER_CFG } from './scene.js?v=44';
+import { loadDeck, resolveFaceDefs } from './card-baker.js?v=44';
+import { CaptureStage } from './capture-stage.js?v=44';
 import { buildCards, typeInfo, RARITY } from '../lib/data.js';
 import { CAPTURE_KEY, syncSiteStamp, loadMatches, addMatch, patchMatch, loadMode, saveMode, loadPack, savePack, loadStore, saveStore } from '../lib/util.js?v=43';
 import { strengthOf, strengthLabel, starsText, modeInfo, modeWeights, pickByStars, isDivine, MODES, DEFAULT_MODE, MODE_KEYS, fateProgress, FATE_RAMP } from '../lib/strength.js';
@@ -15,7 +15,7 @@ import { skillOf } from './skills.js?v=3';
 import { quoteFor } from './quotes.js?v=2';
 import { sfx, startWithSound, setCardViewing } from '../lib/sfx.js';
 import { bgm } from '../lib/bgm.js?v=43';
-import { Pages } from './pages.js?v=43';
+import { Pages } from './pages.js?v=44';
 import {
   createDeck, shuffle, dealDeck, sortHand, sortAsc, parseCombo, canBeat, chooseAIMove, aiBid, hintMove,
   springMultiplier, COMBO_NAMES, RANK_LABELS,

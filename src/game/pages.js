@@ -21,8 +21,8 @@ const painted = () => Promise.race([
 const PAGE_DEFS = {
   dex: {
     hostId: 'dexApp',
-    html: '../../dex/index.html?v=11',
-    module: '../../dex/src/main.js?v=43',
+    html: '../../dex/index.html?v=12',
+    module: '../../dex/src/main.js?v=44',
     factory: 'createDexApp',
     // 图鉴页的资源地址按「页面所在目录」写的（../）；嵌在牌局页里时改成站点根
     opts: () => ({
@@ -32,8 +32,8 @@ const PAGE_DEFS = {
   },
   vault: {
     hostId: 'vaultApp',
-    html: '../../vault/index.html?v=23',
-    module: '../../vault/src/main.js?v=43',
+    html: '../../vault/index.html?v=24',
+    module: '../../vault/src/main.js?v=44',
     factory: 'createVaultApp',
     opts: () => ({}),
   },
@@ -91,14 +91,19 @@ class Page {
     const res = await fetch(pageUrl);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
-    const shadow = this.el.attachShadow({ mode: 'open' });
-    // 外链样式表逐个取回，内联 <style> 原样带上
-    const sheets = [];
-    for (const link of doc.querySelectorAll('link[rel="stylesheet"]')) {
+    const shadow = this.el.shadowRoot || this.el.attachShadow({ mode: 'open' });
+    if (shadow.childNodes.length) shadow.replaceChildren();
+    // Keep the cascade order even when fetching a phone page in parallel.
+    const links = [...doc.querySelectorAll('link[rel="stylesheet"]')];
+    const readStyle = async link => {
       const url = new URL(link.getAttribute('href'), pageUrl).href;
-      const css = await (await fetch(url)).text();
-      sheets.push([url, css]);
-    }
+      const result = await fetch(url);
+      if (!result.ok) throw new Error('HTTP ' + result.status + ': ' + url);
+      return [url, await result.text()];
+    };
+    const mobile = globalThis.__PK_MOBILE_LANDSCAPE;
+    const sheets = mobile ? await Promise.all(links.map(readStyle)) : [];
+    if (!mobile) for (const link of links) sheets.push(await readStyle(link));
     for (const style of doc.querySelectorAll('style')) sheets.push([pageUrl, style.textContent]);
     for (const [url, css] of sheets) {
       const el = document.createElement('style');
@@ -120,8 +125,11 @@ class Page {
   ensureApp() {
     if (!this.appPromise) {
       this.appPromise = (async () => {
-        await this.mount();
-        const mod = await import(new URL(this.def.module, import.meta.url).href);
+        const moduleURL = new URL(this.def.module, import.meta.url).href;
+        const loadPage = this.mount();
+        const mod = globalThis.__PK_MOBILE_LANDSCAPE
+          ? (await Promise.all([loadPage, import(moduleURL)]))[1]
+          : await loadPage.then(() => import(moduleURL));
         const app = mod[this.def.factory]({
           root: this.shadow,
           host: this.el,
@@ -179,6 +187,10 @@ export class Pages {
     this.current = name;
     game.pageMode = name;
     game.paused = true;
+    if (globalThis.__PK_MOBILE_LANDSCAPE) {
+      if (!document.body.classList.contains('subpage-open')) game.scene?.post?.suspendPhone();
+      document.body.classList.add('subpage-open');
+    }
     setCardViewing(name === 'vault');
     const nextScene = name === 'dex' ? 'dex' : (opts.binder ? 'binder' : 'vault');
     bgm.setScene(nextScene);
@@ -188,8 +200,10 @@ export class Pages {
     this.loadingText.textContent = name === 'dex' ? '正在打开宝可梦图鉴…' : (opts.binder ? '正在打开卡包…' : '正在打开卡牌藏馆…');
     this.loading.classList.remove('ready');
     try {
-      await page.mount();
-      if (token !== this.token) return;
+      if (!globalThis.__PK_MOBILE_LANDSCAPE) {
+        await page.mount();
+        if (token !== this.token) return;
+      }
       const app = await page.ensureApp();
       if (token !== this.token) return;
       // 只显示这一个子页，其余的收起来（帧循环也停掉）
@@ -240,6 +254,7 @@ export class Pages {
       if (p.app) p.app.hide();
     }
     this.current = null;
+    if (globalThis.__PK_MOBILE_LANDSCAPE) document.body.classList.remove('subpage-open');
     setCardViewing(false);
     this.layer.classList.add('hidden');
     this.layer.setAttribute('aria-hidden', 'true');

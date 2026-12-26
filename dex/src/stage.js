@@ -397,7 +397,7 @@ export class Stage {
     const renderer = new THREE.WebGLRenderer({
       canvas, antialias: !isMobile, powerPreference: 'high-performance',
     });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, globalThis.__PK_MOBILE_LANDSCAPE ? 0.94 : isMobile ? 1.1 : 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, globalThis.__PK_MOBILE_LANDSCAPE ? globalThis.__PK_PHONE_RATIO(1.55, 1540000) : isMobile ? 1.1 : 2));
     renderer.shadowMap.enabled = !isMobile;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -509,6 +509,24 @@ export class Stage {
   // 环境光照：自己搭一个暖上冷下的渐变穹顶，烘成 PMREM。
   // 没有环境贴图时模型暗部是死黑，金属/高光也完全没有反射
   _buildEnv() {
+    if (globalThis.__PK_MOBILE_LANDSCAPE) {
+      // Project the sky gradient below onto the nine real SH basis functions.
+      // This keeps the warm/cool indirect light without rendering a cube map
+      // and convolving all its roughness levels on each first open.
+      const sh = new THREE.SphericalHarmonics3().fromArray([
+        2.191578, 1.996502, 2.169664,
+        1.530805, 1.132077, 0.713398,
+        0.350207, 0.192242, -0.028047,
+        -0.323844, -0.172734, 0.040701,
+        -0.22923, -0.129303, 0.008186,
+        0.247316, 0.142687, 0.000495,
+        0.018707, 0.137754, 0.369384,
+        -0.539661, -0.477632, -0.488517,
+        -0.022714, 0.197811, 0.613335,
+      ]);
+      this.scene.add(new THREE.LightProbe(sh, 1));
+      return;
+    }
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     const envScene = new THREE.Scene();
     const geo = new THREE.SphereGeometry(10, 48, 24);
@@ -956,6 +974,10 @@ export class Stage {
   }
 
   requestPhoneModel(index) {
+    if (this.requested !== index && this.phoneIndex != null) {
+      const delta = wrapDiff(index - this.phoneIndex, this.data.length);
+      if (delta) this.direction = Math.sign(delta);
+    }
     this.requested = index;
     const stage = this.stages.get(index);
     if (stage?.ready) return true;
@@ -968,7 +990,7 @@ export class Stage {
   _releaseHolder(holder) {
     holder.removeFromParent();
     holder.userData.mixer?.stopAllAction();
-    import('../../mobile/runtime.js?v=43').then(m => m.releaseModel(holder));
+    import('../../mobile/runtime.js?v=44').then(m => m.releaseModel(holder));
   }
 
   async ensure(index) {
@@ -1105,8 +1127,14 @@ export class Stage {
               if (c > ceilS[q]) ceilS[q] = c;
             }
           }
-          if (probes.length < 160) probes.push({ m, i: p });
+          if (globalThis.__PK_MOBILE_LANDSCAPE) probes.push({ m, i: p, y: v.y });
+          else if (probes.length < 160) probes.push({ m, i: p });
         }
+      }
+      if (globalThis.__PK_MOBILE_LANDSCAPE) {
+        // Use the lowest samples across all meshes (feet, tail and wings).
+        probes.sort((a, b) => a.y - b.y);
+        probes.length = Math.min(48, probes.length);
       }
       const centroid = sw > 0
         ? new THREE.Vector3(sx / sw, sy / sw, sz / sw)
@@ -1275,7 +1303,7 @@ export class Stage {
 
   async _loadModel(item, signal) {
     const gltf = globalThis.__PK_MOBILE_LANDSCAPE
-      ? await (await import('../../mobile/runtime.js?v=43')).phoneGLTF(this.loader, item.model, signal)
+      ? await (await import('../../mobile/runtime.js?v=44')).phoneGLTF(this.loader, item.model, signal)
       : await this.loader.loadAsync(item.model);
     const root = gltf.scene;
     // 只保留默认睁眼状态，隐藏叠放的闭眼 / 眨眼 / 眼睑网格（如呱呱泡蛙 #656 等带有 eye_a/eye_b/eye_c/eyelid 多态网格的模型）
@@ -1288,7 +1316,9 @@ export class Stage {
     const isGlowMat = (m) => !!glowCfg && glowCfg.some((g) => g.mat.test(m.name || ''));
     const eyeFix = EYE_FIX[padNum(item.num)];
 
-    const box = new THREE.Box3().setFromObject(root);
+    const bind = gltf.phoneFit?.box;
+    const box = bind ? new THREE.Box3(new THREE.Vector3().fromArray(bind),
+      new THREE.Vector3().fromArray(bind, 3)) : new THREE.Box3().setFromObject(root);
     const size = box.getSize(new THREE.Vector3());
     const center = box.getCenter(new THREE.Vector3());
     const s = 1 / Math.max(size.y, size.x, size.z, 1e-4);
@@ -1398,7 +1428,7 @@ export class Stage {
       holder.add(body, head, earL, earR);
     } else if (item.image) {
       const tex = globalThis.__PK_MOBILE_LANDSCAPE
-        ? new THREE.Texture(await (await import('../../mobile/runtime.js?v=43')).phoneImage(item.image))
+        ? new THREE.Texture(await (await import('../../mobile/runtime.js?v=44')).phoneImage(item.image))
         : await this.texLoader.loadAsync(item.image);
       if (globalThis.__PK_MOBILE_LANDSCAPE) tex.needsUpdate = true;
       tex.colorSpace = THREE.SRGBColorSpace;
@@ -1418,9 +1448,16 @@ export class Stage {
   }
 
   // 只保留当前附近的舞台，释放远处的显存（手机端仅保留当前及紧邻各 1 只，显著降低内存与切换卡顿）
-  _cull(center) {
+  suspendPhone() {
+    // Keep the current model for the return trip, drop its invisible neighbours.
+    const center = mod(Math.round(this.pos), this.data.length);
+    this.requested = center;
+    this._cull(center, 0);
+    this.renderer.renderLists.dispose();
+  }
+
+  _cull(center, keepRange = this.isMobile ? 1.35 : 2.2) {
     const N = this.data.length;
-    const keepRange = this.isMobile ? 1.35 : 2.2;
     for (const [i, st] of this.stages) {
       if (globalThis.__PK_MOBILE_LANDSCAPE && i === this.requested) continue;
       const far = Math.abs(wrapDiff(i - center, N)) > keepRange;
@@ -1447,6 +1484,8 @@ export class Stage {
         const mats = Array.isArray(o.material) ? o.material : [o.material];
         mats.forEach((m) => {
           for (const k of ['map', 'normalMap', 'aoMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'alphaMap']) {
+            if (globalThis.__PK_MOBILE_LANDSCAPE &&
+                (m[k] === this.floorAlpha || m[k] === this.glowTex || m[k] === this.goboTex)) continue;
             m[k]?.dispose?.();
           }
           m.dispose?.();
@@ -1456,10 +1495,16 @@ export class Stage {
   }
 
   resize(w, h) {
-    this.renderer.setSize(w, h, false);
+    if (globalThis.__PK_MOBILE_LANDSCAPE) {
+      const ratio = globalThis.__PK_PHONE_RATIO(1.55, 1540000);
+      const canvas = this.renderer.domElement;
+      if (canvas.width !== Math.floor(w * ratio) || canvas.height !== Math.floor(h * ratio)) {
+        this.renderer.setDrawingBufferSize(w, h, ratio);
+      }
+    } else this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    if (this.reflRT) {
+    if (this.reflRT && !globalThis.__PK_MOBILE_LANDSCAPE) {
       const buf = this.renderer.getDrawingBufferSize(new THREE.Vector2());
       this.reflRT.setSize(Math.max(2, Math.round(buf.x * 0.5)), Math.max(2, Math.round(buf.y * 0.5)));
     }
@@ -1481,7 +1526,8 @@ export class Stage {
       }
       // Avoid a burst of full GLB decodes during a long flick.
       if (time - this.stationarySince > 0.16 && this.requested === center && st?.ready && !this.loading.size) {
-        for (const k of [1, -1]) {
+        const dir = this.direction || 1;
+        for (const k of [dir, -dir]) {
           const i = mod(center + k, N);
           if (!this.stages.has(i)) { this.ensure(i); break; }
           if (this.loading.has(i)) break;
@@ -1558,11 +1604,16 @@ export class Stage {
       const d = wrapDiff(i - pos, N);
       st.group.position.y = d * spacing;
       st.group.visible = Math.abs(d) < 1.7 && (!globalThis.__PK_MOBILE_LANDSCAPE || st.ready);
-      if (!st.ready || !st.holder) continue;
-      if (globalThis.__PK_MOBILE_LANDSCAPE && Math.abs(d) > 0.92) {
-        st.group.visible = false;
-        continue;
+      if (globalThis.__PK_MOBILE_LANDSCAPE) {
+        // Three updates bones even for invisible children. Keep adjacent
+        // decoded models in memory but outside the render tree until needed.
+        if (!st.ready || !st.holder || Math.abs(d) > .92) {
+          if (st.group.parent) st.group.removeFromParent();
+          continue;
+        }
+        if (!st.group.parent) this.scroll.add(st.group);
       }
+      if (!st.ready || !st.holder) continue;
       const ud = st.holder.userData;
       // 刚切到这一只：到位后马上做一次动作（快速连滚时只保留最后一只）
       if (i === this.pendingAction) {

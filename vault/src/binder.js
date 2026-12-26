@@ -1,7 +1,7 @@
 // 「卡包」收藏页：从卡包开出来的卡牌阵列（排序 / 数量角标 / 放大展示）
 // 卡面统一用主界面的 CardView 着色器离屏渲染：阵列是正视静态图，放大层是实时可交互卡牌（视差 + 动效）
 import * as THREE from 'three';
-import { CardAssets, CardView } from './card.js?v=43';
+import { CardAssets, CardView } from './card.js?v=44';
 import { RARITY, defaultRank } from './data.js?v=2';
 import { strengthOf, isDivine } from '../../src/lib/strength.js';
 import { sfx } from '../../src/lib/sfx.js';
@@ -69,10 +69,10 @@ const IS_MOBILE = typeof window !== 'undefined' && (
   Math.min(window.innerWidth, window.innerHeight) <= 768
 );
 const CARD_RATIO = 2.5 / 3.5; // 卡面宽高比
-const THUMB_W = IS_MOBILE ? 240 : 440;
-const THUMB_H = Math.round(THUMB_W / CARD_RATIO); // 桌面 616 / 手机 336
-const VIEW_W = IS_MOBILE ? 480 : 760;
-const VIEW_H = Math.round(VIEW_W / CARD_RATIO); // 桌面 1064 / 手机 672
+const THUMB_W = globalThis.__PK_MOBILE_LANDSCAPE ? 300 : IS_MOBILE ? 240 : 440;
+const THUMB_H = Math.round(THUMB_W / CARD_RATIO); // 桌面 616 / 手机 420
+const VIEW_W = globalThis.__PK_MOBILE_LANDSCAPE ? 800 : IS_MOBILE ? 480 : 760;
+const VIEW_H = Math.round(VIEW_W / CARD_RATIO); // 桌面 1064 / 手机 1120
 const CAM_DIST = 7.26; // 30° 视角下卡面约占画面 90%，四周留一点描边辉光的余量
 
 // 离屏 WebGL 渲染器：静态缩略图与放大层共用一个上下文（透明底、保留绘制缓冲以便导出图片）。
@@ -650,7 +650,8 @@ export class Binder {
       const target = gl.getRenderTarget();
       gl.setRenderTarget(this._collectionPass().buffer);
       try {
-        this.programsReady = gl.compileAsync(glScene, glCam);
+        this.programsReady = globalThis.__PK_MOBILE_LANDSCAPE && !gl.extensions.has('KHR_parallel_shader_compile')
+          ? Promise.resolve(gl.compile(glScene, glCam)) : gl.compileAsync(glScene, glCam);
       } finally { gl.setRenderTarget(target); }
     }
     try {

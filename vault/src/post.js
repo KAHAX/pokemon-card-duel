@@ -91,7 +91,11 @@ void main(){
   col *= 1. + mix(lift, foreground, clamp(mid.a, 0., 1.));
   // 辉光：紧的一圈 + 宽而暖的一圈（Halation）
   vec3 bloom = texture(tBloom, uv).rgb;
+  #ifdef PHONE_BLOOM
+  vec3 halo = bloom;
+  #else
   vec3 halo = texture(tHalo, uv).rgb;
+  #endif
   col += bloom * uBloom;
   col += halo * uHalo * vec3(1.0, 0.58, 0.40);
 
@@ -185,6 +189,7 @@ export class PostFX {
       uAberr: { value: 0.007 },
       uVignette: { value: 0.42 },
     });
+    if (globalThis.__PK_MOBILE_LANDSCAPE) this.mCompose.defines.PHONE_BLOOM = 1;
   }
 
   get uniforms() {
@@ -192,8 +197,10 @@ export class PostFX {
   }
 
   setSize(w, h, pixelRatio = 1) {
-    const W = Math.max(2, Math.round(w * pixelRatio));
-    const H = Math.max(2, Math.round(h * pixelRatio));
+    // Use the canvas's rounding convention to avoid resampling focused text.
+    const round = globalThis.__PK_MOBILE_LANDSCAPE ? Math.floor : Math.round;
+    const W = Math.max(2, round(w * pixelRatio));
+    const H = Math.max(2, round(h * pixelRatio));
     if (W === this._W && H === this._H) return;
     this._W = W;
     this._H = H;
@@ -207,13 +214,52 @@ export class PostFX {
     const qh = Math.max(2, H >> 2);
     this.haloA.setSize(qw, qh);
     this.haloB.setSize(qw, qh);
-    this.mCompose.uniforms.uRes.value.set(W, H);
+    if (globalThis.__PK_MOBILE_LANDSCAPE) this.renderer.getDrawingBufferSize(this.mCompose.uniforms.uRes.value);
+    else this.mCompose.uniforms.uRes.value.set(W, H);
   }
 
   _pass(material, target) {
     this.quad.material = material;
     this.renderer.setRenderTarget(target);
     this.renderer.render(this.qScene, this.qCam);
+  }
+
+  suspendPhone() {
+    // Discard only intermediate pixels. Three recreates these targets on draw.
+    for (const rt of [this.scene, this.bright, this.bloomA, this.bloomB, this.sky]) rt?.dispose();
+    this.skyTime = undefined;
+    this.renderer.renderLists.dispose();
+  }
+
+  primePhone(background) {
+    // Submit the fullscreen programs together with the card, behind the loader.
+    const quad = mat => new THREE.Mesh(this.quad.geometry, mat);
+    const passes = new THREE.Scene();
+    passes.add(quad(background), quad(this.mBright), quad(this.mBlur));
+    const linear = this.renderer.compileAsync(passes, this.qCam);
+    const output = new THREE.Scene();
+    output.add(quad(this.mCompose));
+    this.renderer.setRenderTarget(null);
+    return Promise.all([linear, this.renderer.compileAsync(output, this.qCam)]);
+  }
+
+  // The dust and colour falloff move slowly. Cache just this layer; cards,
+  // type, parallax, model silhouettes and the CRT pass stay at full detail.
+  phoneBackdrop(scene, material, time) {
+    const h = Math.min(480, this._H);
+    const w = Math.round(h * this._W / this._H);
+    if (!this.sky) {
+      this.sky = new THREE.WebGLRenderTarget(w, h, {
+        type: this.type, depthBuffer: false, stencilBuffer: false, generateMipmaps: false,
+      });
+      scene.background = this.sky.texture;
+    }
+    const resized = w !== this.sky.width || h !== this.sky.height;
+    if (resized) this.sky.setSize(w, h);
+    if (resized || this.skyTime === undefined || time - this.skyTime >= 1 / 21 || time < this.skyTime) {
+      this._pass(material, this.sky);
+      this.skyTime = time;
+    }
   }
 
   render(scene, camera, time = 0) {

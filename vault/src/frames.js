@@ -5,7 +5,7 @@ import { mixHex } from './util.js?v=43';
 
 export const FRAME_W = 800;
 export const FRAME_H = 1120;
-export const TEXT_W = globalThis.__PK_MOBILE_LANDSCAPE ? 480 : 720;
+export const TEXT_W = globalThis.__PK_MOBILE_LANDSCAPE ? 800 : 720;
 export const TEXT_H = TEXT_W * 7 / 5;
 const W = FRAME_W;
 const H = FRAME_H;
@@ -257,8 +257,8 @@ export function buildFrameBase(rarity) {
 export function makeFrameTextures(base, maxAniso = 4) {
   const mk = (canvas, srgb) => {
     if (globalThis.__PK_MOBILE_LANDSCAPE) {
-      const small = makeCanvas(480, 672);
-      small.getContext('2d').drawImage(canvas, 0, 0, 480, 672);
+      const small = makeCanvas(640, 896);
+      small.getContext('2d').drawImage(canvas, 0, 0, 640, 896);
       canvas.width = canvas.height = 1;
       canvas = small;
     }
@@ -786,7 +786,7 @@ function jokerSprite(rank, px) {
 
   // 二值剪影：边缘的半透明像素先压成实心，描边才不会是毛的
   const sil = makeCanvas(dw, dh);
-  const sg = sil.getContext('2d');
+  const sg = sil.getContext('2d', globalThis.__PK_MOBILE_LANDSCAPE ? { willReadFrequently: true } : undefined);
   sg.drawImage(img, 0, 0, dw, dh);
   const id = sg.getImageData(0, 0, dw, dh);
   const d = id.data;

@@ -1,13 +1,13 @@
 // 收复 UR 卡展示台：粒子汇聚 → 能量凝聚轮廓 → 星爆铸造 UR / 闪光 UR 传说卡 + 完整视差 + 内嵌 3D 模型
 import * as THREE from 'three';
-import { CardAssets, CardView, CARD_W, CARD_H } from '../../vault/src/card.js?v=43';
-import { loadRankIcons } from '../../vault/src/frames.js?v=43';
-import { ModelStage } from '../lib/model3d.js?v=43';
+import { CardAssets, CardView, CARD_W, CARD_H } from '../../vault/src/card.js?v=44';
+import { loadRankIcons } from '../../vault/src/frames.js?v=44';
+import { ModelStage } from '../lib/model3d.js?v=44';
 import { BG_VERT, BG_FRAG } from '../lib/shaders.js';
-import { PostFX } from '../lib/post.js?v=43';
+import { PostFX } from '../lib/post.js?v=44';
 import { clamp, damp, ease } from '../lib/util.js?v=43';
 import { sfx } from '../lib/sfx.js';
-import { FULL_VALUES } from './card-baker.js?v=43';
+import { FULL_VALUES } from './card-baker.js?v=44';
 
 const FOV = 30;
 const TAN = Math.tan((FOV * Math.PI) / 360);
@@ -448,7 +448,8 @@ export class CaptureStage {
     renderer.setRenderTarget(this.post.scene);
     let compiled;
     try {
-      compiled = renderer.compileAsync(this.scene, this.camera);
+      compiled = globalThis.__PK_MOBILE_LANDSCAPE && !renderer.extensions.has('KHR_parallel_shader_compile')
+        ? renderer.compile(this.scene, this.camera) : renderer.compileAsync(this.scene, this.camera);
     } finally { renderer.setRenderTarget(null); }
     await compiled;
     this.ready = true;
@@ -465,10 +466,13 @@ export class CaptureStage {
       window.matchMedia?.('(pointer: coarse)').matches ||
       Math.min(window.innerWidth, window.innerHeight) <= 768
     );
-    const pr = Math.min(window.devicePixelRatio || 1, globalThis.__PK_MOBILE_LANDSCAPE ? 0.9 : isMobile ? 1.25 : 1.6);
+    const pr = Math.min(window.devicePixelRatio || 1, globalThis.__PK_MOBILE_LANDSCAPE ? globalThis.__PK_PHONE_RATIO(2, 2430000) : isMobile ? 1.25 : 1.6);
     this.pixelRatio = pr;
-    this.renderer.setPixelRatio(pr);
-    this.renderer.setSize(w, h, false);
+    if (globalThis.__PK_MOBILE_LANDSCAPE) this.renderer.setDrawingBufferSize(w, h, pr);
+    else {
+      this.renderer.setPixelRatio(pr);
+      this.renderer.setSize(w, h, false);
+    }
     this.camera.aspect = aspect;
     const camZ = Math.max(9.3, 3.3 / aspect / (2 * TAN) + 0.5);
     this.camera.position.set(0, 0, camZ);
