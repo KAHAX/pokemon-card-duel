@@ -2,6 +2,8 @@
 
 进入牌桌与两位电脑对手对局，浏览 51 个图鉴条目，或到卡牌藏馆开包和查看卡牌。网页使用原生 HTML、CSS、JavaScript 与 Three.js，模型、图片、字体和音频均随项目提供。
 
+[在线体验](https://pokemon-card-duel.pages.dev/) · [下载源码 ZIP](https://github.com/KAHAX/pokemon-card-duel/archive/refs/heads/main.zip)
+
 ## 本地运行
 
 从 GitHub 的 **Code → Download ZIP** 下载并解压，或克隆仓库。在包含 `index.html` 的目录里运行以下命令。需要 Python 3.9 或更新版本。
