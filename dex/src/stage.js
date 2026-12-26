@@ -397,7 +397,7 @@ export class Stage {
     const renderer = new THREE.WebGLRenderer({
       canvas, antialias: !isMobile, powerPreference: 'high-performance',
     });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.1 : 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, globalThis.__PK_MOBILE_LANDSCAPE ? 0.94 : isMobile ? 1.1 : 2));
     renderer.shadowMap.enabled = !isMobile;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -923,8 +923,66 @@ export class Stage {
     };
   }
 
+  // Each phone stage has an independent lifetime. Never mount a late result
+  // from a previous swipe, even when the dial wraps to the same index.
+  _ensurePhone(index) {
+    if (this.loading.has(index)) return this.loading.get(index);
+    const st = this.stages.get(index) || this._buildStage(index);
+    if ((st.ready && !st.retryAt) || performance.now() < st.retryAt) return Promise.resolve(st);
+    this.stages.set(index, st);
+    const ctrl = st.request = new AbortController();
+    const live = () => !ctrl.signal.aborted && this.stages.get(index) === st;
+    const item = st.item;
+    let first;
+    const shown = new Promise(resolve => { first = resolve; });
+    const display = (holder, preview) => {
+      if (!live() || (preview && st.holder)) {
+        this._releaseHolder(holder);
+        return;
+      }
+      if (st.holder) this._releaseHolder(st.holder);
+      this._adopt(st, holder);
+      st.preview = preview;
+      first(st);
+    };
+    const load = async () => {
+      // Give a cached model a head start, then show a portrait on slow networks.
+      const model = item.model ? this._loadModel(item, ctrl.signal).then(h => {
+        display(h, false);
+        st.retryAt = 0;
+      }).catch(err => {
+        if (!live()) return;
+        st.retryAt = performance.now() + 12000;
+        console.warn('[stage] model unavailable', item.num, err);
+      }) : null;
+      if (model) await Promise.race([model, new Promise(r => setTimeout(r, 120))]);
+      if (live() && !st.holder && item.image) {
+        try { display(await this._fallback(item), true); }
+        catch { if (live() && !st.holder) st.retryAt = performance.now() + 2500; }
+      }
+      await model;
+      if (live() && !st.holder) st.retryAt = performance.now() + 2500;
+    };
+    this.loading.set(index, shown);
+    load().catch(err => {
+      st.retryAt = performance.now() + 2500;
+      console.warn('[stage] load interrupted', err);
+    }).finally(() => {
+      first(live() ? st : null);
+      if (this.loading.get(index) === shown) this.loading.delete(index);
+    });
+    return shown;
+  }
+
+  _releaseHolder(holder) {
+    holder.removeFromParent();
+    holder.userData.mixer?.stopAllAction();
+    import('../../mobile/runtime.js?v=42').then(m => m.releaseModel(holder));
+  }
+
   async ensure(index) {
     if (index < 0 || index >= this.data.length) return null;
+    if (globalThis.__PK_MOBILE_LANDSCAPE) return this._ensurePhone(index);
     if (this.loading.has(index)) return this.loading.get(index);
     const st0 = this.stages.get(index);
     if (st0 && st0.ready) return st0;
@@ -1224,8 +1282,10 @@ export class Stage {
     return { box, centroid, halfW, ceilSamples, probes };
   }
 
-  async _loadModel(item) {
-    const gltf = await this.loader.loadAsync(item.model);
+  async _loadModel(item, signal) {
+    const gltf = globalThis.__PK_MOBILE_LANDSCAPE
+      ? await (await import('../../mobile/runtime.js?v=42')).phoneGLTF(this.loader, item.model, signal)
+      : await this.loader.loadAsync(item.model);
     const root = gltf.scene;
     // 只保留默认睁眼状态，隐藏叠放的闭眼 / 眨眼 / 眼睑网格（如呱呱泡蛙 #656 等带有 eye_a/eye_b/eye_c/eyelid 多态网格的模型）
     let hasEyeA = false;
@@ -1346,7 +1406,10 @@ export class Stage {
       [body, head, earL, earR].forEach((m) => { m.castShadow = true; m.receiveShadow = true; });
       holder.add(body, head, earL, earR);
     } else if (item.image) {
-      const tex = await this.texLoader.loadAsync(item.image);
+      const tex = globalThis.__PK_MOBILE_LANDSCAPE
+        ? new THREE.Texture(await (await import('../../mobile/runtime.js?v=42')).phoneImage(item.image))
+        : await this.texLoader.loadAsync(item.image);
+      if (globalThis.__PK_MOBILE_LANDSCAPE) tex.needsUpdate = true;
       tex.colorSpace = THREE.SRGBColorSpace;
       const mat = new THREE.MeshBasicMaterial({
         map: tex, transparent: true, depthWrite: false, fog: false,
@@ -1370,7 +1433,12 @@ export class Stage {
     for (const [i, st] of this.stages) {
       const far = Math.abs(wrapDiff(i - center, N)) > keepRange;
       // 还在加载的舞台先不剔：模型马上就到，剔了会把刚加载好的模型挂到已释放的舞台上
-      if (far && (st.ready || !this.loading.has(i))) {
+      if (far && (globalThis.__PK_MOBILE_LANDSCAPE || st.ready || !this.loading.has(i))) {
+        if (globalThis.__PK_MOBILE_LANDSCAPE) {
+          st.request?.abort();
+          this.loading.delete(i);
+          if (st.holder) this._releaseHolder(st.holder);
+        }
         this._dispose(st);
         this.stages.delete(i);
       }
@@ -1409,8 +1477,28 @@ export class Stage {
     this.pos = pos;
     const N = this.data.length;
     const center = mod(Math.round(pos), N);
-    for (let k = -1; k <= 1; k++) this.ensure(mod(center + k, N));
-    this._cull(center);
+    if (globalThis.__PK_MOBILE_LANDSCAPE) {
+      this._cull(center);
+      if (center !== this.phoneIndex) {
+        this.phoneIndex = center;
+        this.stationarySince = time;
+      }
+      const st = this.stages.get(center);
+      if (!this.loading.has(center) && (!st || st.retryAt && performance.now() >= st.retryAt)) {
+        this.ensure(center);
+      }
+      // Avoid a burst of full GLB decodes during a long flick.
+      if (time - this.stationarySince > 0.24 && st?.ready && !this.loading.has(center)) {
+        for (const k of [1, -1]) {
+          const i = mod(center + k, N);
+          if (!this.stages.has(i)) { this.ensure(i); break; }
+          if (this.loading.has(i)) break;
+        }
+      }
+    } else {
+      for (let k = -1; k <= 1; k++) this.ensure(mod(center + k, N));
+      this._cull(center);
+    }
 
     // ---- 相机：按当前模型在画面里的宽高自动拉近/拉远，让模型成为画面主角 ----
     const i0 = Math.floor(pos);
@@ -1479,6 +1567,10 @@ export class Stage {
       st.group.position.y = d * spacing;
       st.group.visible = Math.abs(d) < 1.7;
       if (!st.ready || !st.holder) continue;
+      if (globalThis.__PK_MOBILE_LANDSCAPE && Math.abs(d) > 0.92) {
+        st.group.visible = false;
+        continue;
+      }
       const ud = st.holder.userData;
       // 刚切到这一只：到位后马上做一次动作（快速连滚时只保留最后一只）
       if (i === this.pendingAction) {

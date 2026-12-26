@@ -7,7 +7,7 @@
 //   uPass = 0 卡面主体：背景 → 纹章 → 卡框 → 角色 → 前景特效 / 覆膜反光
 //   uPass = 1 文字层（预乘 alpha，叠在角色或 3D 模型之上）
 import { COMMON } from './shaders.js';
-import { ART_SIZE } from './art.js';
+import { ART_SIZE } from './art.js?v=42';
 
 export const CARD_VERT = /* glsl */ `
 varying vec2 vUv;

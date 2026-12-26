@@ -2,9 +2,9 @@
 // 牌局阶段只使用这些平面贴图：没有倾角、没有视差位移；
 // 收复后的 UR 卡则在专门的「收复展示台 / 卡牌藏馆」里使用完整的视差 + 3D 内嵌模型。
 import * as THREE from 'three';
-import { CardAssets, CardView } from '../lib/card.js';
-import { SETTING_DEFS } from '../lib/card.js';
-import { loadRankIcons } from '../lib/frames.js';
+import { CardAssets, CardView } from '../lib/card.js?v=42';
+import { SETTING_DEFS } from '../lib/card.js?v=42';
+import { loadRankIcons } from '../lib/frames.js?v=42';
 
 const IS_MOBILE = typeof window !== 'undefined' && (
   window.matchMedia?.('(pointer: coarse)').matches ||
@@ -54,6 +54,14 @@ async function encodeFace(canvas) {
 }
 
 export async function loadDeck(defs, sample, progress) {
+  if (globalThis.__PK_MOBILE_LANDSCAPE) {
+    try {
+      const { phoneDeck } = await import('../../mobile/runtime.js?v=42');
+      return await phoneDeck(defs, progress, THREE);
+    } catch (e) {
+      console.warn('[deck] 手机牌面不可用，改用本地生成', e);
+    }
+  }
   const keys = [...defs.map(d => d.key), 'back'];
   let cache, stamp;
   const key = k => new URL('./deck/' + encodeURIComponent(k), import.meta.url).href;

@@ -1,7 +1,7 @@
 // 开包场景：环形卡包 → 单独观察 → 横向滑动撕开封口 → 逐张展示 8 张卡牌 → 汇总
 import { sfx } from '../../src/lib/sfx.js';
 import { loadCrystal, spendCrystalOrb, hasCrystalOrb, ORB_THRESHOLD } from '../../src/lib/crystal.js';
-import { mountCrystalOrb } from '../../src/lib/crystal-orb.js';
+import { mountCrystalOrb } from '../../src/lib/crystal-orb.js?v=42';
 import * as THREE from 'three';
 import {
   PACK_VERT, PACK_FRAG, BURST_VERT, BURST_FRAG, SPARK_VERT, SPARK_FRAG,
@@ -9,12 +9,12 @@ import {
   PACK_BEAM_VERT, PACK_BEAM_FRAG, PACK_STAR_VERT, PACK_STAR_FRAG,
   SHINY_RING_VERT, SHINY_RING_FRAG,
 } from './shaders.js?v=7';
-import { drawPackArt, drawPackBackArt } from './frames.js?v=8';
-import { loadImage } from './art.js';
-import { CardView } from './card.js?v=9';
+import { drawPackArt, drawPackBackArt } from './frames.js?v=42';
+import { loadImage } from './art.js?v=42';
+import { CardView } from './card.js?v=42';
 import { rollPack, PACK_FEATURED, RARITY } from './data.js?v=2';
-import { rarityBadgeSvg } from './ui.js?v=4';
-import { clamp, lerp, damp, wrapDiff, mod, ease, hexToRgb, smoothstep } from './util.js';
+import { rarityBadgeSvg } from './ui.js?v=42';
+import { clamp, lerp, damp, wrapDiff, mod, ease, hexToRgb, smoothstep } from './util.js?v=42';
 
 const PACK_W = 2.0;
 const PACK_H = 3.0;
@@ -438,8 +438,17 @@ export class PackScene {
     const featured = PACK_FEATURED.map((id) => app.cards.find((c) => c.id === id)).filter(Boolean);
     const list = featured.length >= PACK_COUNT ? featured.slice(0, PACK_COUNT) : app.cards.slice(0, PACK_COUNT);
     const imgs = await Promise.all(list.map((c) => loadImage(c.image).catch(() => null)));
-    list.forEach((card, i) => {
+    for (const [i, card] of list.entries()) {
+      if (globalThis.__PK_MOBILE_LANDSCAPE && i > 0) await new Promise(r => setTimeout(r, 0));
       const mkTex = (cv) => {
+        if (globalThis.__PK_MOBILE_LANDSCAPE) {
+          const small = document.createElement('canvas');
+          small.width = 320;
+          small.height = 480;
+          small.getContext('2d').drawImage(cv, 0, 0, 320, 480);
+          cv.width = cv.height = 1;
+          cv = small;
+        }
         const t = new THREE.CanvasTexture(cv);
         t.colorSpace = THREE.SRGBColorSpace;
         t.anisotropy = app.assets.maxAniso;
@@ -455,7 +464,7 @@ export class PackScene {
       this.nodes.push(node);
       this.group.add(node.group);
       this.group.add(node.mirrorHolder);
-    });
+    }
 
     // 登场光效：两组（主光 + 传说卡的延迟回波）
     this.burst = this._makeBurstMesh(-1); // 画在卡牌后面：光束从卡牌背后放射出来

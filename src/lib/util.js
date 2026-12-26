@@ -195,7 +195,11 @@ export async function syncSiteStamp() {
   if (!stamp) return false;
   let saved = null;
   try { saved = localStorage.getItem(STAMP_KEY); } catch { /* 忽略 */ }
-  const changed = !!saved && saved !== stamp;
+  // The local development server hashes mtimes. This phone-only release is
+  // compatible with existing 8127 saves, even after editing the shared modules.
+  const compatible = location.hostname === '127.0.0.1' && location.port === '8127'
+    && saved === '189:1aeb78e313f8401beed7';
+  const changed = !!saved && saved !== stamp && !compatible;
   if (changed) clearCollection();
   try { localStorage.setItem(STAMP_KEY, stamp); } catch { /* 忽略 */ }
   return changed;

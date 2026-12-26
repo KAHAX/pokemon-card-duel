@@ -1,10 +1,10 @@
 // 卡牌视图：网格、材质、纹理调度
 import * as THREE from 'three';
-import { buildCharArtAsync, makeCharTextures, loadImage, ART_SIZE } from '../../src/lib/art.js';
-import { buildFrameBase, makeFrameTextures, buildCardBack, drawCardTextLayers, makeTextTexture, JOKER_BOX, FRAME_W, FRAME_H } from './frames.js?v=8';
+import { buildCharArtAsync, makeCharTextures, loadImage, ART_SIZE } from '../../src/lib/art.js?v=42';
+import { buildFrameBase, makeFrameTextures, buildCardBack, drawCardTextLayers, makeTextTexture, JOKER_BOX, FRAME_W, FRAME_H } from './frames.js?v=42';
 import { defaultRank } from './data.js?v=2';
-import { CARD_VERT, CARD_FRAG } from './cardgl.js?v=9';
-import { lerp, clamp } from './util.js';
+import { CARD_VERT, CARD_FRAG } from './cardgl.js?v=42';
+import { lerp, clamp } from './util.js?v=42';
 
 export const CARD_W = 2.5;
 export const CARD_H = 3.5;
@@ -160,9 +160,13 @@ function makeMaterial(pass, mirror) {
 }
 
 // 纹理调度：按需生成、LRU 回收
+// Canvas data is shared between the gallery, capture reward and binder.
+// Three.js tracks the GPU resources separately for each renderer.
+let phoneFrames;
+
 export class CardAssets {
   constructor(renderer, limit = 24) {
-    this.maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    this.maxAniso = globalThis.__PK_MOBILE_LANDSCAPE ? 1 : Math.min(8, renderer.capabilities.getMaxAnisotropy());
     this.limit = limit;
     this.frames = [];
     this.back = null;
@@ -173,6 +177,20 @@ export class CardAssets {
     this.running = false;
     this.tick = 0;
     this.protect = new Set(); // 本帧正在显示的纹理键，回收时跳过
+  }
+
+  async initPhoneFrames() {
+    if (!phoneFrames) {
+      phoneFrames = (async () => {
+        const frames = [];
+        for (let r = 0; r < 5; r++) {
+          frames.push(makeFrameTextures(buildFrameBase(r), 1));
+          await new Promise(resolve => setTimeout(resolve, 0));
+        }
+        return { frames, back: makeFrameTextures(buildCardBack(), 1) };
+      })().catch(err => { phoneFrames = null; throw err; });
+    }
+    this.initFrames(await phoneFrames);
   }
 
   initFrames(source) {
@@ -202,6 +220,24 @@ export class CardAssets {
     this.queue.push(entry);
     this._pump();
     return promise;
+  }
+
+  prioritize(cards, index) {
+    const near = new Map();
+    for (let k = -3; k <= 3; k++) {
+      const card = cards[(index + k + cards.length) % cards.length];
+      if (card) near.set('art:' + card.id, Math.abs(k));
+    }
+    this.queue = this.queue.filter(entry => {
+      if (near.has(entry.key)) {
+        entry.priority = near.get(entry.key);
+        return true;
+      }
+      if (!entry.key.startsWith('art:')) return true;
+      this.pending.delete(entry.key);
+      entry.resolve(null);
+      return false;
+    });
   }
 
   _pump() {
@@ -237,8 +273,12 @@ export class CardAssets {
       have.used = this.tick;
       return Promise.resolve(have);
     }
+    // Begin network I/O in parallel; only the expensive canvas/SDF jobs are serialized.
+    const preview = globalThis.__PK_MOBILE_LANDSCAPE && !this.pending.has('art:' + card.id)
+      ? loadImage(card.image) : null;
+    preview?.catch(() => {});
     return this._enqueue(`art:${card.id}`, priority, async () => {
-      const img = await loadImage(card.image);
+      const img = await (preview || loadImage(card.image));
       const built = await buildCharArtAsync(img);
       const tex = makeCharTextures(built, this.maxAniso);
       const entry = { color: tex.color, sdf: tex.sdf, fit: built.fit, used: this.tick };
@@ -315,6 +355,9 @@ export class CardAssets {
         if (this.protect.has(`text:${key}`)) continue;
         e.tex.dispose();
         if (e.mask) e.mask.dispose();
+        if (globalThis.__PK_MOBILE_LANDSCAPE) {
+          for (const t of [e.tex, e.mask]) if (t?.image) t.image.width = t.image.height = 1;
+        }
         this.text.delete(key);
       }
     }
@@ -389,6 +432,14 @@ export class CardView {
   setVisible(v) {
     this.holder.visible = v;
     this.mirrorHolder.visible = v && this.mirrorOn;
+    if (globalThis.__PK_MOBILE_LANDSCAPE && !v) {
+      // Disposed texels must not stay alive through the other 50 hidden cards.
+      for (const mat of [this.material, this.overlayMaterial, this.mirrorMaterial]) {
+        const u = mat.uniforms;
+        u.tChar.value = u.tSdf.value = u.tText.value = null;
+        u.tTextMask.value = BLANK_MASK;
+      }
+    }
   }
 
   // 展厅里的绘制顺序：越靠前的卡牌越晚画；同一张卡的文字层紧跟在自己的卡面之后，
@@ -463,15 +514,16 @@ export class CardView {
   }
 
   _request(priority) {
-    if (this._pending) return;
+    if (this._pending || (this._retryAfter && performance.now() < this._retryAfter)) return;
     this._pending = true;
     const card = this.card;
-    this.assets.ensureArt(card, priority).then(() => {
+    this.assets.ensureArt(card, priority).then(art => {
       this._pending = false;
-      if (this.card !== card) return;
+      if (this.card !== card || (globalThis.__PK_MOBILE_LANDSCAPE && (!art || !this.holder.visible))) return;
       this.ready = true;
       this._applyTextures();
     }).catch(() => {
+      if (globalThis.__PK_MOBILE_LANDSCAPE) this._retryAfter = performance.now() + 1600;
       this._pending = false;
     });
   }

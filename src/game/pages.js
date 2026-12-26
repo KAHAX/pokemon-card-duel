@@ -6,7 +6,7 @@
 
 // 已经加载过再打开时，进度条重播的时长（毫秒）
 import { sfx, setCardViewing } from '../lib/sfx.js';
-import { bgm } from '../lib/bgm.js';
+import { bgm } from '../lib/bgm.js?v=42';
 const REPLAY_MS = 280;
 // 后台预加载各阶段要求的「多久没有操作」（毫秒）：越重的阶段越要多等一会儿。
 // 卡包（轻量段）不在表里：牌局一能玩就开始在后台加载，点「卡包」总是一步打开。
@@ -22,7 +22,7 @@ const PAGE_DEFS = {
   dex: {
     hostId: 'dexApp',
     html: '../../dex/index.html?v=11',
-    module: '../../dex/src/main.js?v=11',
+    module: '../../dex/src/main.js?v=42',
     factory: 'createDexApp',
     // 图鉴页的资源地址按「页面所在目录」写的（../）；嵌在牌局页里时改成站点根
     opts: () => ({
@@ -33,7 +33,7 @@ const PAGE_DEFS = {
   vault: {
     hostId: 'vaultApp',
     html: '../../vault/index.html?v=23',
-    module: '../../vault/src/main.js?v=23',
+    module: '../../vault/src/main.js?v=42',
     factory: 'createVaultApp',
     opts: () => ({}),
   },

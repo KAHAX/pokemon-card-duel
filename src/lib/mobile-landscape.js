@@ -17,6 +17,18 @@
 
   window.__PK_MOBILE_LANDSCAPE = true;
 
+  // DOM portraits use smaller variants. Fall back only once per failed URL.
+  window.addEventListener('error', event => {
+    const img = event.target;
+    if (!(img instanceof HTMLImageElement) || !img.isConnected) return;
+    const url = img.getAttribute('src') || '';
+    const match = url.match(/\/mobile\/(art|thumbs)\/(\d+)\.webp$/);
+    if (!match) return;
+    img.onerror = null;
+    img.src = match[1] === 'thumbs'
+      ? '/mobile/art/' + match[2] + '.webp' : '/assets/official/' + match[2] + '.png';
+  }, true);
+
   // 手机端自适应全屏横屏（不再强锁 16:9 留黑边，彻底消除边缘重绘闪烁；桌面网页端零干预）：
   // 基准逻辑高度 540px，宽度按手机实际横屏宽高比铺满全屏（16:9→960×540，20:9→1200×540）。
   const BASE_H = 540;

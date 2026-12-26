@@ -7,8 +7,8 @@
 // 描边断断续续；遮罩只认剪影，和网格拓扑无关，所以每一只都能连成一圈。
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { PORTAL_LAYOUT, CARD_W, CARD_H } from './card.js';
-import { lerp, clamp, ease, smoothstep } from './util.js';
+import { PORTAL_LAYOUT, CARD_W, CARD_H } from './card.js?v=42';
+import { lerp, clamp, ease, smoothstep } from './util.js?v=42';
 
 // 遮罩通道专用图层：只有模型网格和窗口模板在这一层，主通道照常画全部图层
 const MASK_LAYER = 7;
@@ -194,7 +194,7 @@ void main(){
 // 适配本身已经按「投影到卡面之后的范围」把模型收进安全区，所以体型再小的宝可梦也会撑满卡面；
 // 这里只是给一个兜底，防止极端参数下模型大到离谱。
 const MAX_STAGE = 3.4;
-const CACHE_MAX = 8; // 缓存的模型数：当前卡 ± 2 张 + 正在退场的那张
+const CACHE_MAX = globalThis.__PK_MOBILE_LANDSCAPE ? 3 : 8; // 缓存的模型数：当前卡 ± 2 张 + 正在退场的那张
 const SWAP_HOLD = 1.2; // 换卡后，旧模型在它自己那张卡上最多再留多久（秒）
 const YAW = -0.32; // 模型绕 y 轴的朝向（弧度）
 const Z0 = -0.46; // 模型在卡内的深度
@@ -342,7 +342,7 @@ function sampleSkinned(root, mixer, clip, yaw) {
   const ws = [];
   const cs = Math.cos(yaw);
   const sn = Math.sin(yaw);
-  const steps = clip ? 8 : 1;
+  const steps = clip ? (globalThis.__PK_MOBILE_LANDSCAPE ? 4 : 8) : 1;
   const dur = clip ? Math.max(clip.duration, 0.01) : 0;
   // 顶点数特别多的模型按步长抽稀：现有模型只有 2~5 千顶点，步长恒为 1
   let total = 0;
@@ -613,12 +613,14 @@ export class ModelStage {
     }
     let p = this.pending.get(card.id);
     if (!p) {
-      p = this._build(card).then((entry) => {
+      const controller = globalThis.__PK_MOBILE_LANDSCAPE ? new AbortController() : null;
+      p = this._build(card, controller?.signal).then((entry) => {
         this.cache.set(card.id, entry);
         this._evict();
         return entry;
       });
       p.catch(() => {}); // 没人接的 rejection 不该冒到控制台
+      if (controller) p.cancel = () => controller.abort();
       this.pending.set(card.id, p);
       p.then(
         () => this.pending.delete(card.id),
@@ -648,22 +650,34 @@ export class ModelStage {
       if (this.cache.size <= CACHE_MAX) break;
       if (keep.has(id)) continue;
       this.cache.delete(id);
+      if (globalThis.__PK_MOBILE_LANDSCAPE) {
+        entry.mixer?.stopAllAction();
+        import('../../mobile/runtime.js?v=42').then(m => m.releaseModel(entry.holder));
+        continue;
+      }
       entry.holder.traverse((o) => {
         if (o.isMesh && o.geometry) o.geometry.dispose();
       });
     }
   }
 
-  async _build(card) {
+  async _build(card, signal) {
     this._ensureLights();
     const tune = TUNE[card.id] || NO_TUNE;
     // 额外的动画（飞行循环）和模型一起加载
     const flyP = card.fly
-      ? fetch(card.fly)
+      ? fetch(card.fly, signal ? { signal } : undefined)
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null)
       : Promise.resolve(null);
-    const [gltf, fly] = await Promise.all([this.loader.loadAsync(card.model), flyP]);
+    const model = globalThis.__PK_MOBILE_LANDSCAPE
+      ? import('../../mobile/runtime.js?v=42').then(m => m.phoneGLTF(this.loader, card.model, signal))
+      : this.loader.loadAsync(card.model);
+    const [gltf, fly] = await Promise.all([model, flyP]);
+    if (signal?.aborted) {
+      (await import('../../mobile/runtime.js?v=42')).releaseModel(gltf.scene);
+      throw new DOMException('Cancelled', 'AbortError');
+    }
     const root = gltf.scene;
 
     // 先建好动画并播放：采样轮廓必须用「蒙皮后」的顶点，所以要在动画的若干时间点上求值
@@ -817,6 +831,7 @@ export class ModelStage {
     slot.entry = null;
     slot.view = null;
     slot.cardId = -1;
+    slot.retryAt = 0;
     slot.ready = false;
     slot.pop = 0;
     slot.swapK = 1;
@@ -841,6 +856,10 @@ export class ModelStage {
   attach(view, card) {
     const cur = this.slots[this.cur];
     if (cur.cardId === card.id) {
+      if (cur.retryAt && performance.now() >= cur.retryAt) {
+        cur.retryAt = 0;
+        this._load(cur, card);
+      }
       if (cur.view !== view) {
         cur.view = view;
         this._reparent(cur, view);
@@ -849,6 +868,9 @@ export class ModelStage {
       return;
     }
     // 换卡：当前槽位留在原来的卡牌上继续显示（跟着它滑走），另一个槽位接手新卡
+    if (globalThis.__PK_MOBILE_LANDSCAPE) {
+      for (const [id, task] of this.pending) if (id !== card.id) task.cancel?.();
+    }
     cur.ttl = SWAP_HOLD;
     const next = this.slots[1 - this.cur];
     this.cur = 1 - this.cur;
@@ -874,6 +896,7 @@ export class ModelStage {
   }
 
   detach() {
+    if (globalThis.__PK_MOBILE_LANDSCAPE) for (const task of this.pending.values()) task.cancel?.();
     for (const s of this.slots) this._clear(s);
   }
 
@@ -888,6 +911,11 @@ export class ModelStage {
       this._layout(slot);
       this._applyScale(slot);
     } catch (err) {
+      if (globalThis.__PK_MOBILE_LANDSCAPE) {
+        if (slot.cardId !== card.id) return;
+        slot.retryAt = performance.now() + (err?.name === 'AbortError' ? 200 : 12000);
+        if (err?.name === 'AbortError') return;
+      }
       console.warn('[card-vault] 3D 模型加载失败', card.id, err);
       slot.ready = false;
     }
@@ -1047,7 +1075,7 @@ export class ModelStage {
     const on = this.app.mode3d && this.app.mode === 'focus';
     // 当前卡
     cur.group.visible = on && cur.ready;
-    cur.portal.visible = on;
+    cur.portal.visible = on && (!globalThis.__PK_MOBILE_LANDSCAPE || cur.ready);
     cur.quad.visible = on && cur.ready && !!cur.entry;
     if (on) {
       cur.pop = Math.min(1, cur.pop + dt * 2.4);
@@ -1122,7 +1150,7 @@ export class ModelStage {
       this.maskRT = new THREE.WebGLRenderTarget(W, H, {
         depthBuffer: true, // 模板附件要靠深度 + 模板的 renderbuffer 一起挂
         stencilBuffer: true,
-        samples: 4, // 遮罩边缘抗锯齿：描边外沿才不会发锯齿
+        samples: globalThis.__PK_MOBILE_LANDSCAPE ? 0 : 4, // 遮罩边缘抗锯齿：描边外沿才不会发锯齿
         generateMipmaps: true, // mip 层 = 免费的模糊，辉光直接用
         minFilter: THREE.LinearMipmapLinearFilter,
         magFilter: THREE.LinearFilter,

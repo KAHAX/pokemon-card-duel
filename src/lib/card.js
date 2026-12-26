@@ -1,10 +1,10 @@
 // 卡牌视图：网格、材质、纹理调度
 import * as THREE from 'three';
-import { buildCharArtAsync, makeCharTextures, loadImage, ART_SIZE } from './art.js';
-import { buildFrameBase, makeFrameTextures, buildCardBack, drawCardTextLayers, makeTextTexture, JOKER_BOX, FRAME_W, FRAME_H } from './frames.js';
+import { buildCharArtAsync, makeCharTextures, loadImage, ART_SIZE } from './art.js?v=42';
+import { buildFrameBase, makeFrameTextures, buildCardBack, drawCardTextLayers, makeTextTexture, JOKER_BOX, FRAME_W, FRAME_H } from './frames.js?v=42';
 import { defaultRank } from './data.js';
-import { CARD_VERT, CARD_FRAG } from './cardgl.js';
-import { lerp, clamp } from './util.js';
+import { CARD_VERT, CARD_FRAG } from './cardgl.js?v=42';
+import { lerp, clamp } from './util.js?v=42';
 
 export const CARD_W = 2.5;
 export const CARD_H = 3.5;
@@ -160,7 +160,7 @@ function makeMaterial(pass, mirror) {
 // 纹理调度：按需生成、LRU 回收
 export class CardAssets {
   constructor(renderer, limit = 24) {
-    this.maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    this.maxAniso = globalThis.__PK_MOBILE_LANDSCAPE ? 1 : Math.min(8, renderer.capabilities.getMaxAnisotropy());
     this.limit = limit;
     this.frames = [];
     this.back = null;
@@ -308,6 +308,9 @@ export class CardAssets {
         if (this.protect.has(`text:${key}`)) continue;
         e.tex.dispose();
         if (e.mask) e.mask.dispose();
+        if (globalThis.__PK_MOBILE_LANDSCAPE) {
+          for (const t of [e.tex, e.mask]) if (t?.image) t.image.width = t.image.height = 1;
+        }
         this.text.delete(key);
       }
     }
@@ -445,7 +448,7 @@ export class CardView {
   }
 
   _request(priority) {
-    if (this._pending) return;
+    if (this._pending || (this._retryAfter && performance.now() < this._retryAfter)) return;
     this._pending = true;
     const card = this.card;
     this.assets.ensureArt(card, priority).then(() => {
@@ -454,6 +457,7 @@ export class CardView {
       this.ready = true;
       this._applyTextures();
     }).catch(() => {
+      if (globalThis.__PK_MOBILE_LANDSCAPE) this._retryAfter = performance.now() + 1600;
       this._pending = false;
     });
   }

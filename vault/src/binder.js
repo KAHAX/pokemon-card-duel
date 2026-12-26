@@ -1,11 +1,11 @@
 // 「卡包」收藏页：从卡包开出来的卡牌阵列（排序 / 数量角标 / 放大展示）
 // 卡面统一用主界面的 CardView 着色器离屏渲染：阵列是正视静态图，放大层是实时可交互卡牌（视差 + 动效）
 import * as THREE from 'three';
-import { CardAssets, CardView } from './card.js?v=9';
+import { CardAssets, CardView } from './card.js?v=42';
 import { RARITY, defaultRank } from './data.js?v=2';
 import { strengthOf, isDivine } from '../../src/lib/strength.js';
 import { sfx } from '../../src/lib/sfx.js';
-import { clamp } from './util.js';
+import { clamp } from './util.js?v=42';
 
 const BINDER_STACK_KEY = 'cardvault.binder.stacks.v1';
 const RANK_ORDER = ['3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A', '2', '月', '日'];
@@ -259,6 +259,7 @@ export class Binder {
   }
 
   close() {
+    this.phoneObserver?.disconnect();
     this.closeView();
     this.root.classList.remove('show');
     this.root.setAttribute('aria-hidden', 'true');
@@ -381,6 +382,7 @@ export class Binder {
   }
 
   render() {
+    this.phoneObserver?.disconnect();
     const tiles = this.buildTiles();
     this.tileData = new Map();
     this.grid.innerHTML = '';
@@ -436,7 +438,49 @@ export class Binder {
       this.grid.appendChild(el);
       t.img = img;
     }
-    this._fillThumbs(tiles, token);
+    if (globalThis.__PK_MOBILE_LANDSCAPE && typeof IntersectionObserver !== 'undefined') {
+      this._observeThumbs(tiles, token);
+    } else this._fillThumbs(tiles, token);
+  }
+
+  // Generate only the screens worth of cards the user can actually see.
+  // This includes the rotated phone layout, where logical and client axes differ.
+  _observeThumbs(tiles, token) {
+    const entries = new Map(tiles.map(t => [t.img.parentElement, t]));
+    const pending = new Set();
+    let running = false;
+    const drain = async () => {
+      if (running) return;
+      running = true;
+      try {
+        while (pending.size && token === this.genToken) {
+          const tile = pending.values().next().value;
+          pending.delete(tile);
+          try { await this._fillThumbs([tile], token); } catch { /* use portrait below */ }
+          if (token !== this.genToken) return;
+          if (!tile.img.getAttribute('src')) {
+            tile.img.src = '/mobile/art/' + String(tile.card.id).padStart(4, '0') + '.webp';
+            tile.img.classList.add('on');
+          }
+          if (this.thumbs.size > 56) this.thumbs.delete(this.thumbs.keys().next().value);
+        }
+      } finally { running = false; }
+    };
+    this.phoneObserver = new IntersectionObserver(changes => {
+      if (token !== this.genToken) return;
+      for (const change of changes) {
+        const tile = entries.get(change.target);
+        if (change.isIntersecting) {
+          pending.add(tile);
+        } else {
+          pending.delete(tile);
+          tile.img.removeAttribute('src');
+          tile.img.classList.remove('on');
+        }
+      }
+      drain();
+    }, { rootMargin: '160px' });
+    for (const el of entries.keys()) this.phoneObserver.observe(el);
   }
 
   // 预热：不打开收藏页，只把缩略图先渲染进缓存（卡包按钮点开时直接出图）
@@ -624,7 +668,8 @@ export class Binder {
     glEnv.values = this.app.values;
     cardView.update(0, glEnv);
 
-    gl.setSize(W, H, false);
+    if (!globalThis.__PK_MOBILE_LANDSCAPE || gl.domElement.width !== W || gl.domElement.height !== H)
+      gl.setSize(W, H, false);
     glCam.aspect = W / H;
     glCam.updateProjectionMatrix();
     this._renderCollection(glScene, glCam);

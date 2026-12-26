@@ -436,7 +436,7 @@ export class PostFX {
     const c = this.mCompose.uniforms;
     c.tScene.value = this.scene.texture;
     c.tBloom.value = this.bloomB.texture;
-    c.tHalo.value = this.haloB.texture;
+    c.tHalo.value = globalThis.__PK_MOBILE_LANDSCAPE ? this.bloomB.texture : this.haloB.texture;
     c.tDof.value = this.dofA.texture;
     c.uTime.value = time;
     c.uGlitch.value = this.glitch;

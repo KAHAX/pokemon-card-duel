@@ -48,6 +48,7 @@ const TRACKS = {
 function trackUrl(key) {
   const t = TRACKS[key];
   if (!t) return '';
+  if (globalThis.__PK_MOBILE_LANDSCAPE) return new URL('/mobile/bgm/' + t.file, location.origin).href;
   return new URL(`../../assets/bgm/${t.file}`, import.meta.url).href;
 }
 
@@ -393,7 +394,7 @@ function createBgmManager() {
       for (let i = 0; i < 2; i++) {
         const audio = new Audio();
         audio.loop = true;
-        audio.preload = 'auto';
+        audio.preload = globalThis.__PK_MOBILE_LANDSCAPE ? 'metadata' : 'auto';
         audio.crossOrigin = 'anonymous';
         audio.volume = 1;
         const src = ctx.createMediaElementSource(audio);

@@ -179,21 +179,30 @@ export class UI {
       b.append(tile);
       // 辉光层：内容就是这格自己在发光（同样的配色 + 同一张立绘），整体模糊后垫在所有格子下面。
       // 立绘地址必须换成绝对地址：写在自定义属性里的相对 url() 会按样式表所在目录解析（/src/），会 404
-      const imgUrl = d.image ? `url("${new URL(d.image, document.baseURI).href}")` : null;
+      const icon = globalThis.__PK_MOBILE_LANDSCAPE && d.image
+        ? '/mobile/thumbs/' + String(d.num).padStart(4, '0') + '.webp' : d.image;
+      const imgUrl = icon ? `url("${new URL(icon, document.baseURI).href}")` : null;
       const wide = el('i', 'dial-glow');
       const tight = el('i', 'dial-glow dial-glow-tight');
       for (const g of [wide, tight]) {
         g.style.setProperty('--c', c);
         g.style.setProperty('--c2', c2);
         if (imgUrl) g.style.setProperty('--img', imgUrl);
-        this.glowLayer.append(g);
+        if (!globalThis.__PK_MOBILE_LANDSCAPE || g === wide) this.glowLayer.append(g);
       }
       this.glows.push({ wide, tight });
       if (d.image) {
         const img = new Image();
         img.loading = 'lazy';
         img.alt = '';
-        img.src = d.image;
+        if (globalThis.__PK_MOBILE_LANDSCAPE) {
+          img.decoding = 'async';
+          img.onerror = () => {
+            img.onerror = null;
+            img.src = '/mobile/art/' + String(d.num).padStart(4, '0') + '.webp';
+          };
+        }
+        img.src = icon;
         tile.append(img);
       }
       b.addEventListener('click', () => this.onPick(i));
@@ -233,6 +242,9 @@ export class UI {
 
   // 圆形阵列：绕圆心滚动，最上面那格 = 当前宝可梦；首尾相接（#50 旁边就是 #1）
   updateDial(pos, dt = 0.016) {
+    if (globalThis.__PK_MOBILE_LANDSCAPE && this.lastGeometry === this.geom &&
+        this.dialPos != null && Math.abs(this.dialPos - pos) < 0.0001) return;
+    this.lastGeometry = this.geom;
     const { R, step, centerY, span } = this.geom;
     const N = this.items.length;
     // 阵列自己带一点惯性：比模型慢半拍才停，转起来更顺、不会一格一格地跳
@@ -246,6 +258,7 @@ export class UI {
       const th = wrapDiff(i - p, N) * step;
       const ad = Math.abs(th);
       if (ad > span) {
+        if (globalThis.__PK_MOBILE_LANDSCAPE && b.style.opacity === '0') continue;
         if (b.style.opacity !== '0') b.style.opacity = '0';
         b.style.pointerEvents = 'none';
         b.classList.add('is-off');

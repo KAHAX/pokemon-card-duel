@@ -5,11 +5,11 @@
 //      root 是子页的 ShadowRoot，host 是宿主元素（输入事件挂在它上面，子页不可见时收不到输入），
 //      加载完成后由宿主调用 show() / hide() 控制显示与帧循环。
 import { sfx } from '../../src/lib/sfx.js';
-import { bgm } from '../../src/lib/bgm.js';
+import { bgm } from '../../src/lib/bgm.js?v=42';
 import { initDevMode } from '../../src/lib/devmode.js?v=2';
-import { Stage } from './stage.js?v=10';
+import { Stage } from './stage.js?v=42';
 import { PostFX } from './post.js?v=2';
-import { UI } from './ui.js';
+import { UI } from './ui.js?v=42';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const mod = (v, n) => ((v % n) + n) % n;
@@ -168,6 +168,10 @@ export function createDexApp(opts = {}) {
   function frame(now) {
     raf = 0;
     if (!active) return;
+    if (globalThis.__PK_MOBILE_LANDSCAPE && (document.hidden || now - last < 14)) {
+      raf = requestAnimationFrame(frame);
+      return;
+    }
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     const time = now / 1000;
@@ -261,8 +265,10 @@ export function createDexApp(opts = {}) {
         progress(0.55, '正在加载模型…');
         try {
           await stage.ensure(start);
-          await stage.ensure(mod(start + 1, N));
-          await stage.ensure(mod(start - 1, N));
+          if (!globalThis.__PK_MOBILE_LANDSCAPE) {
+            await stage.ensure(mod(start + 1, N));
+            await stage.ensure(mod(start - 1, N));
+          }
         } catch (err) {
           console.warn('preload failed', err);
         }

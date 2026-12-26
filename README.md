@@ -28,7 +28,7 @@ npm test
 npm run serve
 ```
 
-`npm test` 运行牌型、对手决策和星级测试。`npm run serve` 与上面的 Python 命令任选其一。
+`npm test` 运行牌型、对手决策、星级、手机资源完整性与加载恢复测试。`npm run serve` 与上面的 Python 命令任选其一。
 
 ## Cloudflare Pages
 
@@ -41,7 +41,7 @@ npm run serve
 | 构建命令 | 留空 |
 | 输出目录 | `.` |
 
-请将站点部署到域名根路径，保留 `assets/`、`src/`、`vendor/`、`dex/`、`vault/` 和 `__site_stamp.json`。不要把本地密钥或环境变量文件加入静态目录。
+请将站点部署到域名根路径，保留 `assets/`、`mobile/`、`src/`、`vendor/`、`dex/`、`vault/` 和 `__site_stamp.json`。不要把本地密钥或环境变量文件加入静态目录。
 
 ## 目录与存档
 
@@ -49,6 +49,7 @@ npm run serve
 - `src/lib/` 包含卡牌、存档与音效等共用模块。
 - `dex/` 和 `vault/` 分别是图鉴和卡牌藏馆。
 - `assets/data/pokedex.json` 记录每个条目的图片与模型路径。
+- `mobile/` 保存手机专用模型、立绘、转盘缩略图、固定牌面与音频。手机端用原有触屏和短边检测启用这组资源，桌面端继续使用 `assets/`。新增角色时，按图鉴编号补齐四位数字命名的 `models/*.glb`、`art/*.webp` 和 `thumbs/*.webp`。如果修改牌局固定牌面，记得同步更新 `mobile/deck/`。
 
 进度按浏览器和站点地址保存在本机。本地与线上存档相互独立。开发服务器会根据网页文件自动生成版本标记。静态部署读取仓库中的 `__site_stamp.json`。**更改其中的 stamp 会触发已有的存档重置逻辑**，常规发布请保持不变。
 

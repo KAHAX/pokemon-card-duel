@@ -4,13 +4,16 @@
 // 这样无论描边还是卡面合成，边缘都是干净的角色本色。
 import * as THREE from '../../vendor/three/build/three.module.js';
 
-export const ART_SIZE = 640;
-const PAD = 88; // 给描边留出的边距（像素）。视差位移较大，角色会滑到贴图边缘附近，需要足够的余量
+export const ART_SIZE = globalThis.__PK_MOBILE_LANDSCAPE ? 384 : 640;
+const PAD = Math.round(ART_SIZE * 88 / 640); // 给描边留出的边距（像素）。视差位移较大，角色会滑到贴图边缘附近，需要足够的余量
 const SOLID = 200; // alpha ≥ 该值的像素才算「实心」，参与轮廓
 
 const imageCache = new Map();
 
 export function loadImage(url) {
+  if (globalThis.__PK_MOBILE_LANDSCAPE) {
+    return import('../../mobile/runtime.js?v=42').then(({ phoneImage }) => phoneImage(url));
+  }
   let p = imageCache.get(url);
   if (!p) {
     p = new Promise((resolve, reject) => {
@@ -178,11 +181,13 @@ function prepareImage(img, opt = {}) {
   cctx.imageSmoothingQuality = 'high';
   cctx.drawImage(src, x0, y0, bw, bh, dx, dy, dw, dh);
   const data = cctx.getImageData(0, 0, S, S).data;
-  return { data, dx, dy, dw, dh, sdfBlur };
+  if (globalThis.__PK_MOBILE_LANDSCAPE) {
+    src.width = src.height = scaled.width = scaled.height = 1;
+  }
+  return { data, dx, dy, dw, dh, sdfBlur, size: S };
 }
 
-function processImage({ data, dx, dy, dw, dh, sdfBlur }) {
-  const S = ART_SIZE;
+function processImage({ data, dx, dy, dw, dh, sdfBlur, size: S }) {
   const n = S * S;
 
   // 3) 实心遮罩：只有实心像素参与取色（颜色外溢），半透明的黑色抗锯齿边被排除在外
@@ -284,7 +289,10 @@ export async function buildCharArtAsync(img) {
       const pixels = prepareImage(img);
       const art = await new Promise(resolve => {
         const id = ++serial;
-        jobs.set(id, resolve);
+        if (globalThis.__PK_MOBILE_LANDSCAPE) {
+          const timer = setTimeout(stopWorker, 3500);
+          jobs.set(id, value => { clearTimeout(timer); resolve(value); });
+        } else jobs.set(id, resolve);
         worker.postMessage({ id, pixels }, [pixels.data.buffer]);
       });
       if (art) return art;

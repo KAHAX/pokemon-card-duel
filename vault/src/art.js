@@ -4,13 +4,16 @@
 // 这样无论描边还是卡面合成，边缘都是干净的角色本色。
 import * as THREE from 'three';
 
-export const ART_SIZE = 640;
-const PAD = 88; // 给描边留出的边距（像素）。视差位移较大，角色会滑到贴图边缘附近，需要足够的余量
+export const ART_SIZE = globalThis.__PK_MOBILE_LANDSCAPE ? 384 : 640;
+const PAD = Math.round(ART_SIZE * 88 / 640); // 给描边留出的边距（像素）。视差位移较大，角色会滑到贴图边缘附近，需要足够的余量
 const SOLID = 200; // alpha ≥ 该值的像素才算「实心」，参与轮廓
 
 const imageCache = new Map();
 
 export function loadImage(url) {
+  if (globalThis.__PK_MOBILE_LANDSCAPE) {
+    return import('../../mobile/runtime.js?v=42').then(({ phoneImage }) => phoneImage(url));
+  }
   let p = imageCache.get(url);
   if (!p) {
     p = new Promise((resolve, reject) => {

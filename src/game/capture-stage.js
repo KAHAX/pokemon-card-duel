@@ -1,13 +1,13 @@
 // 收复 UR 卡展示台：粒子汇聚 → 能量凝聚轮廓 → 星爆铸造 UR / 闪光 UR 传说卡 + 完整视差 + 内嵌 3D 模型
 import * as THREE from 'three';
-import { CardAssets, CardView, CARD_W, CARD_H } from '../../vault/src/card.js?v=9';
-import { loadRankIcons } from '../../vault/src/frames.js?v=8';
-import { ModelStage } from '../lib/model3d.js?v=2';
+import { CardAssets, CardView, CARD_W, CARD_H } from '../../vault/src/card.js?v=42';
+import { loadRankIcons } from '../../vault/src/frames.js?v=42';
+import { ModelStage } from '../lib/model3d.js?v=42';
 import { BG_VERT, BG_FRAG } from '../lib/shaders.js';
-import { PostFX } from '../lib/post.js?v=10';
-import { clamp, damp, ease } from '../lib/util.js';
+import { PostFX } from '../lib/post.js?v=42';
+import { clamp, damp, ease } from '../lib/util.js?v=42';
 import { sfx } from '../lib/sfx.js';
-import { FULL_VALUES } from './card-baker.js';
+import { FULL_VALUES } from './card-baker.js?v=42';
 
 const FOV = 30;
 const TAN = Math.tan((FOV * Math.PI) / 360);
@@ -378,7 +378,7 @@ export class CaptureStage {
     const canvas = this.canvas;
     const renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: true,
+      antialias: !globalThis.__PK_MOBILE_LANDSCAPE,
       alpha: false,
       stencil: true,
       powerPreference: 'high-performance',
@@ -429,8 +429,9 @@ export class CaptureStage {
     if (pu.uFocusNear) pu.uFocusNear.value = 1e5;
     if (pu.uFocusFar) pu.uFocusFar.value = 1e6;
 
-    this.assets = new CardAssets(renderer, 24);
-    this.assets.initFrames(shared);
+    this.assets = new CardAssets(renderer, globalThis.__PK_MOBILE_LANDSCAPE ? 3 : 24);
+    if (globalThis.__PK_MOBILE_LANDSCAPE) await this.assets.initPhoneFrames();
+    else this.assets.initFrames(shared);
     this.model3d = new ModelStage(this);
     this.view = new CardView(this.assets);
     this.view.setVisible(false);
@@ -464,7 +465,7 @@ export class CaptureStage {
       window.matchMedia?.('(pointer: coarse)').matches ||
       Math.min(window.innerWidth, window.innerHeight) <= 768
     );
-    const pr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 1.6);
+    const pr = Math.min(window.devicePixelRatio || 1, globalThis.__PK_MOBILE_LANDSCAPE ? 0.9 : isMobile ? 1.25 : 1.6);
     this.pixelRatio = pr;
     this.renderer.setPixelRatio(pr);
     this.renderer.setSize(w, h, false);
@@ -524,6 +525,11 @@ export class CaptureStage {
   async warm(card, rank, shiny = false) {
     await this.init();
     try {
+      if (globalThis.__PK_MOBILE_LANDSCAPE) {
+        await this.assets.ensureArt(card, 0);
+        this.assets.ensureText(card, 3, 0, rank, !!shiny);
+        return;
+      }
       const [, entry] = await Promise.all([this.assets.ensureArt(card, 0), this.model3d._ensure(card)]);
       if (!entry.programsReady) {
         const renderer = this.renderer;
@@ -606,6 +612,10 @@ export class CaptureStage {
 
   _frame(now) {
     if (!this.visible) { this.running = false; return; }
+    if (globalThis.__PK_MOBILE_LANDSCAPE && (document.hidden || now - this.last < 14)) {
+      requestAnimationFrame(this._frame);
+      return;
+    }
     const rawDt = (now - this.last) / 1000;
     const dt = Math.min(0.05, Math.max(0, rawDt));
     this.last = now;

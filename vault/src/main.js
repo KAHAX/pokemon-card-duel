@@ -8,16 +8,16 @@
 //        loadGallery() 展厅舞台 / 830 张卡牌 / 3D 模型 / 后期 / 帧循环 —— 点「卡牌藏馆」或空闲时再加载。
 //      两段都只跑一次，结果常驻内存；失败会清掉缓存的 Promise，下次点击重试。
 import { setCardViewing } from '../../src/lib/sfx.js';
-import { bgm } from '../../src/lib/bgm.js';
+import { bgm } from '../../src/lib/bgm.js?v=42';
 import { initDevMode } from '../../src/lib/devmode.js?v=2';
 import * as THREE from 'three';
 import { buildCards, typeInfo, defaultRank, rankList, variantTotal } from './data.js?v=2';
-import { CardAssets, CardView, SETTING_DEFS } from './card.js?v=9';
-import { loadRankIcons } from './frames.js?v=8';
+import { CardAssets, CardView, SETTING_DEFS } from './card.js?v=42';
+import { loadRankIcons } from './frames.js?v=42';
 import { BG_VERT, BG_FRAG } from './shaders.js?v=7';
-import { UI } from './ui.js?v=4';
-import { Binder, createOffRenderer } from './binder.js?v=9';
-import { clamp, lerp, damp, smoothDamp, smoothstep, wrapDiff, mod, ease, Tweens, loadStore, saveStore, mixHex, CAPTURE_KEY, loadPack, savePack, syncSiteStamp } from './util.js';
+import { UI } from './ui.js?v=42';
+import { Binder, createOffRenderer } from './binder.js?v=42';
+import { clamp, lerp, damp, smoothDamp, smoothstep, wrapDiff, mod, ease, Tweens, loadStore, saveStore, mixHex, CAPTURE_KEY, loadPack, savePack, syncSiteStamp } from './util.js?v=42';
 
 const FOV = 30;
 const TAN = Math.tan((FOV * Math.PI) / 360);
@@ -280,14 +280,15 @@ class App {
       // 「日」「月」编号图标要在任何卡面文字绘制之前就绪
       await loadRankIcons();
       // 离屏渲染器：收藏页的缩略图 / 放大层用（展厅自己的渲染器等 loadGallery() 再建）
-      this.offRenderer = createOffRenderer();
-      this.assets = new CardAssets(this.offRenderer);
-      this.assets.initFrames();
+      this.offRenderer = globalThis.__PK_MOBILE_LANDSCAPE ? null : createOffRenderer();
+      this.assets = new CardAssets(this.offRenderer, globalThis.__PK_MOBILE_LANDSCAPE ? 10 : 24);
+      if (globalThis.__PK_MOBILE_LANDSCAPE) await this.assets.initPhoneFrames();
+      else this.assets.initFrames();
       this.updateOwned();
       this.lightReady = true;
       ui.progress(0.4, '冲印卡牌…');
       // 收藏页缩略图在后台预热，不阻塞：卡包按钮不等它；点开时已经出好的直接用，没出完的接着出
-      this.binder.prewarm().catch((err) => console.warn('[card-vault] 缩略图预热失败', err));
+      if (!globalThis.__PK_MOBILE_LANDSCAPE) this.binder.prewarm().catch((err) => console.warn('[card-vault] 缩略图预热失败', err));
     } catch (err) {
       console.error(err);
       ui.bootError(`启动失败：${err.message}`);
@@ -314,7 +315,7 @@ class App {
       const N = this.cards.length;
       ui.progress(0.55, '搭建舞台…');
       // 后期 / 3D 模型 / 开包场景都是大块头：到这里才按需加载
-      const [{ PostFX }, { ModelStage }] = await Promise.all([import('./post.js?v=3'), import('./model3d.js?v=2')]);
+      const [{ PostFX }, { ModelStage }] = await Promise.all([import('./post.js?v=3'), import('./model3d.js?v=42')]);
       this.initStage(PostFX);
       this.model3d = new ModelStage(this);
       this.views = this.cards.map((card, i) => {
@@ -331,7 +332,9 @@ class App {
       const near = [];
       for (let i = 0; i < N; i++) {
         const ak = Math.abs(wrapDiff(i - start, N));
-        if (ak <= 4) near.push(this.assets.ensureArt(this.cards[i], ak));
+        if (globalThis.__PK_MOBILE_LANDSCAPE) {
+          if (ak === 0) near.push(this.assets.ensureArt(this.cards[i], 0).catch(() => null));
+        } else if (ak <= 4) near.push(this.assets.ensureArt(this.cards[i], ak));
       }
       // Precompile one representative card, not every entry in the catalogue.
       const v = this.views[start];
@@ -339,7 +342,7 @@ class App {
       this.renderer.setRenderTarget(this.post.scene);
       try {
         near.push(this.renderer.compileAsync(v.holder, this.camera, this.scene));
-        near.push(this.renderer.compileAsync(v.mirrorHolder, this.camera, this.scene));
+        if (!globalThis.__PK_MOBILE_LANDSCAPE) near.push(this.renderer.compileAsync(v.mirrorHolder, this.camera, this.scene));
       } finally {
         this.renderer.setRenderTarget(target);
       }
@@ -661,6 +664,10 @@ class App {
     }
     this.index = i;
     const card = this.cards[i];
+    if (globalThis.__PK_MOBILE_LANDSCAPE && this.assets) {
+      // Reprioritize pending art as a flick crosses multiple cards.
+      this.assets.prioritize(this.cards, i);
+    }
     const rarity = this.rarityOf(card);
     const rank = this.rankOf(card, rarity);
     const isShiny = this.mode === 'focus' && rarity === 3 && this.focusShiny;
@@ -780,7 +787,7 @@ class App {
     try {
       if (!this.pack) {
         // 开包场景按需加载
-        const { PackScene } = await import('./pack.js?v=19');
+        const { PackScene } = await import('./pack.js?v=42');
         this.pack = new PackScene(this);
       }
       if (this.binderOpen || (!this.active && !force)) return;
@@ -1079,7 +1086,7 @@ class App {
         continue;
       }
       // 远处的卡牌提前申请立绘：滚到跟前时纹理已经就绪，不会突然冒出来
-      if (ak > preArt) this.assets.ensureArt(this.cards[i], 8 + ak);
+      if (!globalThis.__PK_MOBILE_LANDSCAPE && ak > preArt) this.assets.ensureArt(this.cards[i], 8 + ak);
       view.setVisible(true);
       view.setOrder(ak);
       view.activate(ak);
@@ -1116,7 +1123,11 @@ class App {
       const isMain = i === mod(Math.round(this.pos), N);
       const want3d = this.mode3d && this.mode === 'focus' && isMain;
       const m3 = this.model3d;
-      if (want3d && m3 && m3.cached(view.card.id)) {
+      if (globalThis.__PK_MOBILE_LANDSCAPE) {
+        // Keep the illustration visible while downloading, decoding or retrying.
+        const mounted = want3d && m3?.view === view && m3.ready;
+        view.mode3d = mounted || m3?.holds(view) ? 1 : 0;
+      } else if (want3d && m3 && m3.cached(view.card.id)) {
         // 模型已经在缓存里：这一帧就上 3D，不经过「先平面再 3D」
         view.mode3d = 1;
       } else {
@@ -1231,6 +1242,7 @@ class App {
     this.raf = 0;
     if (!this.active) return;
     try {
+      if (globalThis.__PK_MOBILE_LANDSCAPE && (document.hidden || now - this.last < 14)) return;
       // 有些嵌入环境（内置浏览器面板）改变窗口尺寸时不派发 resize 事件：画布缓冲区停在旧尺寸，
       // CSS 却已经铺满新尺寸，卡牌就会被拉伸。每帧对一下窗口尺寸，变了就重新适配。
       if (window.innerWidth !== this._w || window.innerHeight !== this._h) this.resize();

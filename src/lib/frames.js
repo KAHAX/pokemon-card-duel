@@ -1,12 +1,12 @@
 // 卡框 / 卡面文字 / 属性图标 / 卡包封面 的 Canvas 绘制
 import * as THREE from 'three';
 import { RARITY, typeInfo, defaultRank } from './data.js';
-import { mixHex } from './util.js';
+import { mixHex } from './util.js?v=42';
 
 export const FRAME_W = 800;
 export const FRAME_H = 1120;
-export const TEXT_W = 720;
-export const TEXT_H = 1008;
+export const TEXT_W = globalThis.__PK_MOBILE_LANDSCAPE ? 480 : 720;
+export const TEXT_H = TEXT_W * 7 / 5;
 const W = FRAME_W;
 const H = FRAME_H;
 
@@ -218,6 +218,12 @@ export function buildFrameBase(rarity) {
 
 export function makeFrameTextures(base, maxAniso = 4) {
   const mk = (canvas, srgb) => {
+    if (globalThis.__PK_MOBILE_LANDSCAPE) {
+      const small = makeCanvas(480, 672);
+      small.getContext('2d').drawImage(canvas, 0, 0, 480, 672);
+      canvas.width = canvas.height = 1;
+      canvas = small;
+    }
     const t = new THREE.CanvasTexture(canvas);
     t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     t.anisotropy = maxAniso;

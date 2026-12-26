@@ -1,21 +1,21 @@
 // POKÉ CARD DUEL —— 第一人称 3D 三人斗地主主流程
 import * as THREE from 'three';
-import { GameScene, TIER_CFG } from './scene.js?v=36';
-import { loadDeck, resolveFaceDefs } from './card-baker.js';
-import { CaptureStage } from './capture-stage.js?v=7';
+import { GameScene, TIER_CFG } from './scene.js?v=42';
+import { loadDeck, resolveFaceDefs } from './card-baker.js?v=42';
+import { CaptureStage } from './capture-stage.js?v=42';
 import { buildCards, typeInfo, RARITY } from '../lib/data.js';
-import { CAPTURE_KEY, syncSiteStamp, loadMatches, addMatch, patchMatch, loadMode, saveMode, loadPack, savePack, loadStore, saveStore } from '../lib/util.js';
+import { CAPTURE_KEY, syncSiteStamp, loadMatches, addMatch, patchMatch, loadMode, saveMode, loadPack, savePack, loadStore, saveStore } from '../lib/util.js?v=42';
 import { strengthOf, strengthLabel, starsText, modeInfo, modeWeights, pickByStars, isDivine, MODES, DEFAULT_MODE, MODE_KEYS, fateProgress, FATE_RAMP } from '../lib/strength.js';
 import { loadTrainer, applyRoundXp } from '../lib/trainer.js';
 import { loadCrystal, addCapturePoints, deductLossPoints, hasCrystalOrb, ORB_THRESHOLD } from '../lib/crystal.js';
-import { mountCrystalOrb } from '../lib/crystal-orb.js?v=2';
+import { mountCrystalOrb } from '../lib/crystal-orb.js?v=42';
 import { initDevMode } from '../lib/devmode.js?v=2';
 import { rollShinyPokemon } from '../lib/shiny.js';
 import { skillOf } from './skills.js?v=3';
 import { quoteFor } from './quotes.js?v=2';
 import { sfx, startWithSound, setCardViewing } from '../lib/sfx.js';
-import { bgm } from '../lib/bgm.js';
-import { Pages } from './pages.js?v=12';
+import { bgm } from '../lib/bgm.js?v=42';
+import { Pages } from './pages.js?v=42';
 import {
   createDeck, shuffle, dealDeck, sortHand, sortAsc, parseCombo, canBeat, chooseAIMove, aiBid, hintMove,
   springMultiplier, COMBO_NAMES, RANK_LABELS,
@@ -164,12 +164,12 @@ class Game {
       this.bindZoneLimits();
       this.updateOppPanelScale();
 
-      this.setBoot(0.18, '烘焙卡牌贴图（牌局阶段关闭视差）…');
+      this.setBoot(0.18, globalThis.__PK_MOBILE_LANDSCAPE ? '正在读取手牌…' : '烘焙卡牌贴图（牌局阶段关闭视差）…');
       const defs = resolveFaceDefs(this.cards);
       this.faceCardByKey = new Map(defs.map((d) => [d.key, d.card]));
       const deck = await loadDeck(defs, this.cards[0], (i, n, f) => {
         const nm = f.card ? f.card.name : f.key;
-        this.setBoot(0.18 + 0.5 * (i / n), `烘焙牌面 ${Math.min(i + 1, n)} / ${n} · ${nm}`);
+        this.setBoot(0.18 + 0.5 * (i / n), `${globalThis.__PK_MOBILE_LANDSCAPE ? '读取牌面' : '烘焙牌面'} ${Math.min(i + 1, n)} / ${n} · ${nm}`);
       });
       this.faces = deck.faces;
       this.back = deck.back;
@@ -203,10 +203,12 @@ class Game {
       boot.classList.add('hidden');
       // 牌局可以玩了：开始盯着空闲时间，到点在后台预加载图鉴 / 卡牌藏馆
       this.pages.gameReady();
-      const prepare = () => this.captureStage.init(this.sharedFrames)
-        .catch(err => console.warn('[capture] 预编译失败', err));
-      if (window.requestIdleCallback) requestIdleCallback(prepare, { timeout: 3000 });
-      else setTimeout(prepare, 500);
+      if (!globalThis.__PK_MOBILE_LANDSCAPE) {
+        const prepare = () => this.captureStage.init(this.sharedFrames)
+          .catch(err => console.warn('[capture] 预编译失败', err));
+        if (window.requestIdleCallback) requestIdleCallback(prepare, { timeout: 3000 });
+        else setTimeout(prepare, 500);
+      }
       // 网站更新提示：遮罩收起后立刻弹出来
       if (this.pendingSiteNotice) {
         this.pendingSiteNotice = false;
@@ -525,6 +527,10 @@ class Game {
   startLoop() {
     this.clockLast = performance.now();
     const frame = (now) => {
+      if (globalThis.__PK_MOBILE_LANDSCAPE && (document.hidden || now - this.clockLast < 14)) {
+        requestAnimationFrame(frame);
+        return;
+      }
       const rawDt = (now - this.clockLast) / 1000;
       this.clockLast = now;
       if (!this.paused && this.scene) {
@@ -532,6 +538,7 @@ class Game {
         this.time += dt;
         this.scene.pointer.x = this.pointer.x;
         this.scene.pointer.y = this.pointer.y;
+        if (globalThis.__PK_MOBILE_LANDSCAPE) this.scene.tunePhone(rawDt);
         this.scene.update(dt, this.time);
         this.updateFanBadges();
         this.updateBubblePositions();
@@ -1599,7 +1606,7 @@ class Game {
     art.className = 'lc-art';
     if (mon?.image) {
       const img = new Image();
-      img.src = mon.image;
+      img.src = globalThis.__PK_MOBILE_LANDSCAPE ? '/mobile/art/' + String(mon.id).padStart(4, '0') + '.webp' : mon.image;
       img.alt = '';
       img.draggable = false;
       art.appendChild(img);
@@ -2826,7 +2833,7 @@ class Game {
     el.innerHTML = `
       <div class="op-head">
         <div class="op-avatar" style="--mc:${color}">
-          <img src="${m.image}" alt="${m.name}" draggable="false">
+          <img src="${globalThis.__PK_MOBILE_LANDSCAPE ? '/mobile/thumbs/' + String(m.id).padStart(4, '0') + '.webp' : m.image}" alt="${m.name}" draggable="false">
         </div>
         <div class="op-title">
           <div class="op-no"><i></i><span>NO.${pad3(m.id)}</span><em>${tierCode}</em></div>
@@ -3023,7 +3030,7 @@ class Game {
     const ens = bossMons.map((m) => (m.nameEn || '').toUpperCase()).filter(Boolean).join(' · ');
     const avatars = bossMons.map((m) => `
       <span class="bb-crest" style="--bc:${m.shiny ? '#94f4ff' : (m.color || '#ffb84d')}">
-        <img src="${m.image}" alt="${m.name}" draggable="false">
+        <img src="${globalThis.__PK_MOBILE_LANDSCAPE ? '/mobile/thumbs/' + String(m.id).padStart(4, '0') + '.webp' : m.image}" alt="${m.name}" draggable="false">
       </span>`).join('');
     const kicker = shiny
       ? (divine ? '✦ SHINY DIVINE · 闪光神兽降临 ✦' : '✦ SHINY ENCOUNTER · 闪光宝可梦降临 ✦')

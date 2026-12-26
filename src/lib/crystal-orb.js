@@ -182,12 +182,44 @@ function buildKeyStoneSymbol3D() {
   return group;
 }
 
+// A tiny status badge should not reserve a dedicated GPU context on a phone.
+// Rasterize the same keystone silhouette once and animate only a reward pulse.
+function phoneOrb(canvas, size) {
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  ctx.translate(size / 2, size / 2);
+  ctx.scale(size * .43, -size * .43);
+  const glass = ctx.createRadialGradient(-.4, .55, .04, 0, 0, 1);
+  ['#fff', '#92faff', '#afb4ff', '#ffabe2', '#753dda', '#c8fbff']
+    .forEach((color, i) => glass.addColorStop([0, .3, .5, .76, .94, 1][i], color));
+  ctx.fillStyle = glass;
+  ctx.beginPath();
+  ctx.arc(0, 0, 1, 0, 2 * Math.PI);
+  ctx.fill();
+  ctx.fillStyle = '#141020';
+  ctx.fill(new Path2D('M.08 .64C-.46 .44-.58 .08-.34-.18C-.18-.36-.14-.48-.08-.64C.46-.44.58-.08.34 .18C.18 .36.14 .48.08 .64ZM.04 .47C-.32 .31-.4 .06-.22-.14C-.11-.26-.08-.35-.04-.47C.32-.31.4-.06.22 .14C.11 .26.08 .35.04 .47Z'), 'evenodd');
+  ctx.rotate(-.36);
+  for (const y of [-.15, .04]) ctx.fillRect(-.33, y, .66, .11);
+  let pulse;
+  return {
+    setActive(on) { canvas.style.filter = on ? 'brightness(1.22)' : ''; },
+    triggerPulse() {
+      pulse?.cancel();
+      pulse = canvas.animate?.([{ scale: 1 }, { scale: 1.2 }, { scale: 1 }], 420);
+    },
+    setPaused(on) { if (on) pulse?.cancel(); },
+    dispose() { pulse?.cancel(); canvas.width = 1; },
+  };
+}
+
 /**
  * 在指定 <canvas> 上挂载实时 3D 立体炫彩水晶球渲染器。
  * 返回 { triggerPulse(), setPaused(bool), dispose() }
  */
 export function mountCrystalOrb(canvas, { size = 112 } = {}) {
   if (!canvas) return null;
+  if (globalThis.__PK_MOBILE_LANDSCAPE) return phoneOrb(canvas, size);
   const isMobile = typeof window !== 'undefined' && (
     !!window.__PK_MOBILE_LANDSCAPE ||
     window.matchMedia?.('(pointer: coarse)').matches ||
