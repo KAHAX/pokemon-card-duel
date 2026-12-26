@@ -7,6 +7,6 @@
   "scripts": {
     "serve": "python serve.py 8127",
     "offline:build": "node scripts/build-offline.mjs",
-    "test": "node --test tests/rules.test.mjs tests/strength.test.mjs tests/mobile.test.mjs tests/offline.test.mjs"
+    "test": "node --test tests/rules.test.mjs tests/strength.test.mjs tests/mobile.test.mjs tests/offline.test.mjs tests/transfer.test.mjs"
   }
 }

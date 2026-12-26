@@ -6,10 +6,10 @@
 
 ## 手机安装与离线使用
 
-用手机打开[离线资源页](https://pokemon-card-duel.pages.dev/install/)。移动版约 60 MB，包含 51 个可动画的 3D 模型、立绘、头像、牌面、音乐、字体以及三个页面所需的程序。正式站点使用 HTTPS。可在浏览器用 `localhost` 或 `127.0.0.1` 测试离线功能，手机用普通 HTTP 局域网地址访问时不能注册 Service Worker。
+用手机打开[离线资源页](https://pokemon-card-duel.pages.dev/install/)。移动版完整资源约占 60 MB。支持流式解压的浏览器首次下载预计约 42 MB，包含 51 个可动画的 3D 模型、立绘、头像、牌面、音乐、字体以及三个页面所需的程序。正式站点使用 HTTPS。可在浏览器用 `localhost` 或 `127.0.0.1` 测试离线功能，手机用普通 HTTP 局域网地址访问时不能注册 Service Worker。
 
 1. 在 iPhone 上用 Safari 点「共享」→「添加到主屏幕」。如果出现「作为网页 App 打开」，开启后点「添加」。可参考[苹果操作说明](https://support.apple.com/zh-cn/guide/iphone/iphea86e5236/ios)。在 Android 的 Chrome 菜单里选择安装或添加到主屏幕。
-2. **从主屏幕图标打开**，点「下载全部资源」，等到「离线资源已就绪」再进入游戏。Safari 浏览器和主屏幕 App 可能分别保存[资源和本地存档](https://webkit.org/blog/14787/webkit-features-in-safari-17-2/)。下载时保持前台，暂停或中断后可按文件续传。
+2. **从主屏幕图标打开**，点「下载全部资源」，等到「离线资源已就绪」再进入游戏。Safari 浏览器和主屏幕 App 可能分别保存[资源和本地存档](https://webkit.org/blog/14787/webkit-features-in-safari-17-2/)。下载时保持前台。暂停或中断后，在原浏览器或原主屏幕应用内重新打开，点「继续下载」。已验证的文件和分段会复用，请保留网站数据。
 3. 再次从图标启动会优先使用本机资源。离线可打开牌局、图鉴和卡牌藏馆。模型解析和 WebGL 初始化仍在设备上进行。若清除了网站数据，或系统回收了存储空间，需要联网补齐资源。
 4. 在手机牌局「规则」→「离线资源 · 下载与更新」手动检查更新。进入资源页会离开当前对局。已校验且未变更的文件会复用，全部下载成功后才切换版本。正常访问网页版无需安装。
 
@@ -38,9 +38,9 @@ npm test
 npm run serve
 ```
 
-更改网页或资源后运行 `npm run offline:build`，将生成的 `mobile/resources.json` 与改动一起提交。清单包含各文件的路径、大小、类型与 SHA-256，生产环境直接读取已提交的清单。
+更改网页或资源后运行 `npm run offline:build`，将生成的 `mobile/resources.json`、`mobile/parts/` 与改动一起提交。清单包含各文件的路径、大小、类型与 SHA-256。超过 192 KiB 的文件按内容分段，适合压缩的数据先做无损 gzip 压缩。分段文件只用于安装，原始资源仍可单独访问。下载器分别校验分段和完整文件，在分段路径不可用时可改为取回原文件。
 
-`npm test` 运行牌型、对手决策、星级、手机资源完整性、断点续传与音频分段读取测试。`npm run serve` 与上面的 Python 命令任选其一。
+`npm test` 运行牌型、对手决策、星级、手机资源完整性、断点续传、断流重试、分段还原与音频分段读取测试。`npm run serve` 与上面的 Python 命令任选其一。
 
 ## Cloudflare Pages
 
