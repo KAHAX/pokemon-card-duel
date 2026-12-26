@@ -1,0 +1,388 @@
+/* ============================================================
+   加载界面（三个页面共用）· assets/boot/boot.css
+   版式按 1920×1080 设计稿：--u = min(1vw, 1.7778vh)，1u 在 1080p 下 = 19.2px，
+   整套界面随窗口等比缩放。背景点阵 / 像素图标 / 字标由 boot.js 用画布绘制。
+   ============================================================ */
+
+/* 大标题字体：阿里妈妈数黑体 Bold（完整原文件，未做子集 / 转换），授权见 assets/fonts/README.md */
+@font-face {
+  font-family: "Boot Title";
+  src: url("../fonts/alimama-shuheiti-bold.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+}
+
+.boot {
+  --u: min(1vw, 1.7778vh);
+  --k: 0.5; /* 中央内容组（图标 / 标题 / 进度条 / 状态行）的整体缩放，1 = 设计稿原大 */
+  --main: #bcacff;
+  --main-rgb: 188, 172, 255;
+  --shade: #7040e0;
+  --glow-rgb: 160, 94, 255;
+  --glow-a: 0.17;
+  --bg-a: 1;
+  --hi-rgb: 208, 216, 255;
+  --cy: #50b0d0;
+  --rd: #d06080;
+  --mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, "Liberation Mono", Menlo, monospace;
+  --sans: "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC",
+    "Segoe UI", system-ui, sans-serif;
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  overflow: hidden;
+  /* 主题雾光：以点阵球心为圆心的椭圆（横向更宽），越往外越淡；
+     球心与大小都随中央内容组按 --k 缩放（以屏幕中心为基准） */
+  background:
+    radial-gradient(circle at 50% calc(50% - var(--u) * 5.27 * var(--k)), rgba(var(--main-rgb), 0.115) 0,
+      rgba(var(--main-rgb), 0.05) 26%, rgba(var(--main-rgb), 0) 58%),
+    #07070f;
+  background:
+    radial-gradient(ellipse calc(var(--u) * 46.875 * var(--k)) calc(var(--u) * 32.3 * var(--k))
+      at 50% calc(50% - var(--u) * 5.27 * var(--k)),
+      rgba(var(--glow-rgb), calc(0.29 * var(--bg-a))) 0,
+      rgba(var(--glow-rgb), calc(0.196 * var(--bg-a))) 20%,
+      rgba(var(--glow-rgb), calc(0.129 * var(--bg-a))) 33.3%,
+      rgba(var(--glow-rgb), calc(0.078 * var(--bg-a))) 46.7%,
+      rgba(var(--glow-rgb), calc(0.051 * var(--bg-a))) 60%,
+      rgba(var(--glow-rgb), calc(0.031 * var(--bg-a))) 73.3%,
+      rgba(var(--glow-rgb), calc(0.016 * var(--bg-a))) 86.7%,
+      rgba(var(--glow-rgb), 0) 100%),
+    #07070f;
+  color: #fff;
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.4;
+  letter-spacing: 0;
+  text-align: left;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+  transition: opacity 0.8s ease, visibility 0.8s ease;
+}
+.boot[data-boot="dex"] { --main: #a1fced; --main-rgb: 161, 252, 237; --shade: #00a0a0; --glow-rgb: 30, 250, 210; --glow-a: 0.15; --bg-a: 0.8; --hi-rgb: 199, 246, 255; }
+.boot[data-boot="duel"] { --main: #f6c696; --main-rgb: 246, 198, 150; --shade: #e05020; --glow-rgb: 255, 104, 8; --glow-a: 0.2; --bg-a: 1.05; --hi-rgb: 241, 240, 255; }
+
+/* 各页面收场方式不同：牌局加 .done（随后 .hidden），图鉴 / 藏馆加 .is-done */
+.boot.done,
+.boot.is-done { opacity: 0; visibility: hidden; pointer-events: none; }
+/* 嵌在牌局页里再次打开：先无动画地亮出来（.is-instant），进度条快速走完后用更短的淡出（.is-fast） */
+.boot.is-instant { transition: none; }
+.boot.is-fast { transition: opacity 0.24s ease, visibility 0.24s ease; }
+
+/* ---------- 画布层：点阵精灵球 + 星点 ---------- */
+.boot-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+/* ---------- 扫描线 ---------- */
+/* 4px 一个周期，其中第 1 行是约 18% 的暗线（1080p 下 1u = 19.2px） */
+.boot-scan {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.18) 0, rgba(0, 0, 0, 0.18) 1px,
+    rgba(0, 0, 0, 0) 1px, rgba(0, 0, 0, 0) 4px);
+}
+@supports (width: round(nearest, 1.5px, 1px)) {
+  .boot-scan {
+    background: repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.18) 0,
+      rgba(0, 0, 0, 0.18) round(nearest, calc(var(--u) * 0.0521), 1px),
+      rgba(0, 0, 0, 0) round(nearest, calc(var(--u) * 0.0521), 1px),
+      rgba(0, 0, 0, 0) round(nearest, calc(var(--u) * 0.2083), 1px));
+  }
+}
+
+/* ---------- 中央舞台：100u × 56.25u（16:9），居中 ---------- */
+.boot-stage {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--u) * 100);
+  height: calc(var(--u) * 56.25);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+/* ---------- 中央内容组：图标 + 大标题 + 副标题 + 进度条 + 状态行 ----------
+   整组以舞台中心为基准按 --k 等比缩放；四角角标 / 字标 / 右上 NO. 不在组内，不受影响 */
+.boot-mid {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  transform: scale(var(--k, 1));
+  transform-origin: 50% 50%;
+  pointer-events: none;
+}
+
+/* ---------- 四角角标 ---------- */
+.boot-corner {
+  position: absolute;
+  width: calc(var(--u) * 1.667);
+  height: calc(var(--u) * 1.667);
+  border: 0 solid rgba(255, 255, 255, 0.4);
+  pointer-events: none;
+}
+.boot-corner.tl { left: calc(var(--u) * 2.29); top: calc(var(--u) * 2.19); border-left-width: max(1px, calc(var(--u) * 0.104)); border-top-width: max(1px, calc(var(--u) * 0.104)); }
+.boot-corner.tr { right: calc(var(--u) * 2.29); top: calc(var(--u) * 2.19); border-right-width: max(1px, calc(var(--u) * 0.104)); border-top-width: max(1px, calc(var(--u) * 0.104)); }
+.boot-corner.bl { left: calc(var(--u) * 2.29); bottom: calc(var(--u) * 2.24); border-left-width: max(1px, calc(var(--u) * 0.104)); border-bottom-width: max(1px, calc(var(--u) * 0.104)); }
+.boot-corner.br { right: calc(var(--u) * 2.29); bottom: calc(var(--u) * 2.24); border-right-width: max(1px, calc(var(--u) * 0.104)); border-bottom-width: max(1px, calc(var(--u) * 0.104)); }
+
+/* ---------- 左上角字标 ---------- */
+.boot-logo {
+  position: absolute;
+  left: calc(var(--u) * 3.9);
+  top: calc(var(--u) * 3.5);
+  width: calc(var(--u) * 13.5);
+  height: calc(var(--u) * 3.5);
+  display: block;
+  pointer-events: none;
+}
+
+/* ---------- 右上角：NO. 0x + 精灵球 ---------- */
+.boot-tr {
+  position: absolute;
+  right: calc(var(--u) * 4.58);
+  top: calc(var(--u) * 4.22);
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 1.46);
+  pointer-events: none;
+}
+.boot-no { display: flex; flex-direction: column; align-items: flex-end; }
+.boot-no span {
+  font: 700 calc(var(--u) * 1.354) / 1 var(--mono);
+  letter-spacing: 0.14em;
+  color: #fff;
+  white-space: nowrap;
+}
+.boot-no span b { font-weight: 700; margin-left: 0.5em; }
+.boot-no i {
+  display: block;
+  width: calc(var(--u) * 2.4);
+  height: max(2px, calc(var(--u) * 0.156));
+  margin-top: calc(var(--u) * 0.83);
+  background: var(--main);
+}
+.boot-ball { width: calc(var(--u) * 2.448); height: calc(var(--u) * 2.448); display: block; flex: none; }
+
+/* ---------- 像素图标 ---------- */
+.boot-icon-wrap {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--u) * 17.5);
+  width: 0;
+  height: 0;
+}
+.boot-icon-wrap::before {
+  content: "";
+  position: absolute;
+  left: calc(var(--u) * -11);
+  top: calc(var(--u) * -11);
+  width: calc(var(--u) * 22);
+  height: calc(var(--u) * 22);
+  background: radial-gradient(circle, rgba(var(--main-rgb), 0.2) 0, rgba(var(--main-rgb), 0.07) 45%, rgba(var(--main-rgb), 0) 70%);
+  animation: bootPulse 4.2s ease-in-out infinite alternate;
+}
+.boot-icon {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  image-rendering: pixelated;
+  animation: bootFloat 5.2s ease-in-out infinite alternate;
+}
+
+/* ---------- 大标题（故障字） ---------- */
+.boot-title {
+  --ls: 0.05em;
+  position: absolute;
+  left: 50%;
+  top: calc(var(--u) * 29.63);
+  margin: 0;
+  transform: translate(-50%, -50%);
+  font: 400 calc(var(--u) * 6.53) / 1 "Boot Title", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
+  letter-spacing: var(--ls);
+  padding-left: var(--ls); /* 抵消末字后面的字距，让墨迹居中 */
+  color: #fff;
+  white-space: nowrap;
+}
+.boot-title .bt {
+  display: block;
+  position: absolute;
+  left: var(--ls); /* 绝对定位的横带对齐到内容区左边（h1 有 padding-left） */
+  top: 0;
+  white-space: nowrap;
+  /* 只露出从 --a 起、高 --h 的一条横带；整条横带水平错位 --dx */
+  clip-path: inset(var(--a) -10% calc(100% - var(--a) - var(--h)) -10%);
+  transform: translateX(var(--dx));
+}
+.boot-title .bt > span { display: block; }
+.boot-title .bt-w {
+  position: relative;
+  color: #fff;
+  /* 笔画下方：6 级主题投影色挤出层 + 两级暗线收边 */
+  text-shadow:
+    0 calc(var(--u) * 0.052) 0 var(--shade),
+    0 calc(var(--u) * 0.104) 0 var(--shade),
+    0 calc(var(--u) * 0.156) 0 var(--shade),
+    0 calc(var(--u) * 0.208) 0 var(--shade),
+    0 calc(var(--u) * 0.26) 0 var(--shade),
+    0 calc(var(--u) * 0.3125) 0 var(--shade),
+    0 calc(var(--u) * 0.39) 0 rgba(3, 5, 14, 0.9),
+    0 calc(var(--u) * 0.44) 0 rgba(3, 5, 14, 0.9);
+}
+.boot-title .bt-c,
+.boot-title .bt-r { position: absolute; left: 0; top: 0; z-index: -1; }
+.boot-title .bt-c { color: var(--cy); transform: translateX(calc(var(--u) * -0.156)); }
+.boot-title .bt-r { color: var(--rd); transform: translateX(calc(var(--u) * 0.13)); }
+/* 标题被切成几条横带分别绘制：错位的横带就是「故障切片」。
+   第一条横带留在文档流里，标题的盒子才有宽高，其余横带绝对定位叠在它上面。 */
+.boot-title .bt-b { position: relative; left: auto; }
+
+/* ---------- 副标题：———▪ CARD VAULT ▪——— ---------- */
+.boot-sub {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--u) * 35.5);
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 1.46);
+  font: 700 calc(var(--u) * 1.5) / 1 var(--mono);
+  letter-spacing: 0.4em;
+  color: var(--main);
+  white-space: nowrap;
+}
+.boot-sub span { margin-right: -0.4em; }
+.boot-sub i {
+  position: relative;
+  display: block;
+  width: calc(var(--u) * 4.06);
+  height: max(1px, calc(var(--u) * 0.104));
+  background: linear-gradient(90deg, rgba(var(--main-rgb), 0), var(--main));
+}
+.boot-sub i:last-child { transform: scaleX(-1); }
+.boot-sub i::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 50%;
+  width: calc(var(--u) * 0.42);
+  height: calc(var(--u) * 0.42);
+  background: var(--main);
+  transform: translateY(-50%);
+}
+
+/* ---------- 分段进度条 ---------- */
+/* 50 段：每段 13px、段间 3px 缝（1080p），总宽 797px */
+.boot-prog {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--u) * 41.3);
+  width: calc(var(--u) * 41.51);
+  height: calc(var(--u) * 0.833);
+  transform: translateX(-50%);
+}
+/* 页面脚本照旧往 #bootFill / #bootBar 写宽度百分比；这里只把它当作进度数据源，不显示 */
+.boot-bar { position: absolute; inset: 0; visibility: hidden; pointer-events: none; }
+.boot-bar i { display: block; width: 0%; height: 100%; }
+/* 雾光只在已填充的一段上下：竖向从条边起 18px 线性衰减，两端各 12px 横向淡出。
+   --p 由 boot.js 写成已填充的百分比；0% 时收成 0 宽，不留残影。 */
+.boot-glow {
+  position: absolute;
+  left: calc(var(--u) * -0.625);
+  top: 50%;
+  width: calc(var(--p, 0%) + var(--u) * 1.25);
+  height: calc(var(--u) * 2.708);
+  transform: translateY(-50%);
+  background: linear-gradient(to bottom,
+    rgba(var(--glow-rgb), 0) 0,
+    rgba(var(--glow-rgb), var(--glow-a)) 34.6%,
+    rgba(var(--glow-rgb), var(--glow-a)) 65.4%,
+    rgba(var(--glow-rgb), 0) 100%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 calc(var(--u) * 0.625),
+    #000 calc(100% - var(--u) * 0.625), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 calc(var(--u) * 0.625),
+    #000 calc(100% - var(--u) * 0.625), transparent 100%);
+}
+.boot-segs {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(50, 1fr);
+  gap: max(2px, calc(var(--u) * 0.1563));
+}
+.boot-segs i { display: block; background-color: #2a2c3b; }
+/* 已填充的段：顶部约 4px 高光（线性衰减）+ 底边 1px 浅蓝 */
+.boot-segs i.on {
+  background-image:
+    linear-gradient(to bottom, rgba(var(--hi-rgb), 0.62) 0, rgba(var(--hi-rgb), 0) calc(var(--u) * 0.203)),
+    linear-gradient(to top, rgba(125, 165, 255, 0.42) 0, rgba(125, 165, 255, 0) max(1px, calc(var(--u) * 0.0521)));
+}
+
+/* ---------- 状态行 ---------- */
+.boot-foot {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--u) * 44.5);
+  width: calc(var(--u) * 41.51);
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: calc(var(--u) * 1.5);
+}
+.boot-status {
+  font: 400 calc(var(--u) * 1.5625) / 1.25 var(--sans);
+  letter-spacing: 0.04em;
+  color: #eeeef8;
+  min-height: 1.25em;
+}
+.boot-status::before {
+  content: "";
+  display: inline-block;
+  width: 0;
+  height: 0;
+  margin-right: calc(var(--u) * 0.78);
+  border-left: calc(var(--u) * 0.78) solid var(--main);
+  border-top: calc(var(--u) * 0.52) solid transparent;
+  border-bottom: calc(var(--u) * 0.52) solid transparent;
+  transform: translateY(0.04em);
+}
+.boot-pct {
+  flex: none;
+  font: 700 calc(var(--u) * 1.5625) / 1 var(--mono);
+  letter-spacing: 0.02em;
+  color: #fff;
+}
+
+/* ---------- 闪烁的星 ---------- */
+.boot-tw {
+  position: absolute;
+  width: calc(var(--u) * var(--sz, 0.5));
+  height: calc(var(--u) * var(--sz, 0.5));
+  margin: calc(var(--u) * var(--sz, 0.5) / -2) 0 0 calc(var(--u) * var(--sz, 0.5) / -2);
+  background: var(--c, #fff);
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+  opacity: 0.2;
+  animation: bootTwinkle var(--dur, 3.4s) ease-in-out var(--dl, 0s) infinite alternate;
+  pointer-events: none;
+}
+
+@keyframes bootTwinkle { from { opacity: 0.16; transform: scale(0.8); } to { opacity: 1; transform: scale(1.08); } }
+@keyframes bootFloat { from { transform: translateY(calc(var(--u) * 0.16)); } to { transform: translateY(calc(var(--u) * -0.16)); } }
+@keyframes bootPulse { from { opacity: 0.7; } to { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .boot-icon, .boot-icon-wrap::before, .boot-tw { animation: none; }
+  .boot-tw { opacity: 0.8; }
+}

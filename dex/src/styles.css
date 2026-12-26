@@ -1,0 +1,887 @@
+/* ============================================================
+   POKÉDEX // 3D ARCHIVE
+   极简无边框悬浮技术风 · 纯白小号等宽 · 像素图标 · 直角纯黑字幕条
+   ============================================================ */
+
+:root {
+  --bg: #050508;
+  --fg: #ffffff;
+  --dim: rgba(255, 255, 255, 0.55);
+  --faint: rgba(255, 255, 255, 0.22);
+  --warm: #ff9a3c;      /* 暖橙 */
+  --cool: #3ea0ff;      /* 电光蓝 */
+  --bar: #000000;       /* 字幕条纯黑 */
+  --mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, "Liberation Mono", Menlo,
+          "PingFang SC", "Microsoft YaHei", "Noto Sans SC", monospace;
+  /* 标题和正文用无衬线：中文大字用等宽栈里的中文会显得像终端输出，不够高级 */
+  --sans: "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei",
+          "Noto Sans SC", "Segoe UI", system-ui, sans-serif;
+  --pad-x: clamp(20px, 4.2vw, 76px);
+  --pad-top: clamp(64px, 9vh, 104px);
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  user-select: none;
+}
+
+#stage {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  z-index: 1;
+  cursor: grab;
+  touch-action: none;
+}
+#stage.is-dragging { cursor: grabbing; }
+
+/* ---------- CRT 叠加（CSS 兜底层，主体扫描线在着色器里） ---------- */
+.crt-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 90% at 50% 46%, rgba(0,0,0,0) 52%, rgba(0,0,0,0.55) 100%),
+    repeating-linear-gradient(to bottom, rgba(255,255,255,0.022) 0 1px, rgba(0,0,0,0.05) 1px 3px);
+  mix-blend-mode: normal;
+}
+
+/* ---------- HUD ---------- */
+.hud {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  padding: 22px clamp(16px, 2.6vw, 40px);
+}
+
+.corner {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+}
+.corner.tl { top: 16px; left: 16px; border-right: 0; border-bottom: 0; }
+.corner.tr { top: 16px; right: 16px; border-left: 0; border-bottom: 0; }
+.corner.bl { bottom: 16px; left: 16px; border-right: 0; border-top: 0; }
+.corner.br { bottom: 16px; right: 16px; border-left: 0; border-top: 0; }
+
+.hud-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  color: var(--fg);
+}
+.px-icon { width: 16px; height: 16px; image-rendering: pixelated; }
+
+.hud-meta {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  font-size: 10px;
+  letter-spacing: 0.16em;
+}
+.meta-item b {
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.4);
+  letter-spacing: 0.26em;
+  margin-right: 5px;
+}
+#hudIndex, #hudTier, #hudGen, #hudSrc {
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-lines {
+  position: absolute;
+  right: clamp(16px, 2.6vw, 40px);
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.hud-lines .tick {
+  display: block;
+  width: 10px;
+  height: 1px;
+  background: var(--faint);
+}
+.hud-lines .tick:nth-child(3) { width: 18px; background: var(--warm); }
+
+/* ---------- 顶部刻度尺：50 只的进度带 ---------- */
+.hud-ruler {
+  position: absolute;
+  left: clamp(16px, 2.6vw, 40px);
+  right: clamp(16px, 2.6vw, 40px);
+  top: 44px;
+  height: 16px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.hud-ruler i {
+  display: block;
+  width: 1px;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.15);
+  transition: height 0.35s ease, background 0.35s ease, box-shadow 0.35s ease;
+}
+.hud-ruler i.is-major { height: 7px; background: rgba(255, 255, 255, 0.3); }
+.hud-ruler i.is-current {
+  height: 16px;
+  background: var(--cur, var(--warm));
+  box-shadow: 0 0 12px var(--cur, var(--warm));
+}
+.hud-ruler .ruler-label {
+  position: absolute;
+  left: 0;
+  top: 20px;
+  font-size: 9px;
+  letter-spacing: 0.34em;
+  color: var(--faint);
+}
+
+/* ---------- 上半部分的冷暖光晕（叠在 3D 画布上） ---------- */
+.upper-glow {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background:
+    radial-gradient(62% 58% at 16% 6%,
+      color-mix(in srgb, var(--cur, #ff9a3c) 26%, transparent), transparent 72%),
+    radial-gradient(56% 52% at 88% 10%, rgba(62, 160, 255, 0.16), transparent 72%),
+    linear-gradient(180deg, rgba(255, 154, 60, 0.05) 0%, rgba(0, 0, 0, 0) 46%);
+  mix-blend-mode: screen;
+}
+
+/* ---------- 信息面板（整屏竖向滚动） ---------- */
+.deck {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.panel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  padding: var(--pad-top) var(--pad-x) 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(24px, 4vw, 80px);
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+.panel.is-active { opacity: 1; }
+
+/* 入场：当前面板的各块依次上浮，字幕条从左侧滑入 */
+.panel.is-active .col-left > *,
+.panel.is-active .col-right > * {
+  animation: rise 0.85s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.panel.is-active .col-left > *:nth-child(2),
+.panel.is-active .col-right > *:nth-child(2) { animation-delay: 0.05s; }
+.panel.is-active .col-left > *:nth-child(3),
+.panel.is-active .col-right > *:nth-child(3) { animation-delay: 0.1s; }
+.panel.is-active .col-left > *:nth-child(4),
+.panel.is-active .col-right > *:nth-child(4) { animation-delay: 0.15s; }
+.panel.is-active .col-left > *:nth-child(5),
+.panel.is-active .col-right > *:nth-child(5) { animation-delay: 0.2s; }
+.panel.is-active .col-left > *:nth-child(6),
+.panel.is-active .col-right > *:nth-child(6) { animation-delay: 0.25s; }
+.panel.is-active .col-left > *:nth-child(7) { animation-delay: 0.3s; }
+.panel.is-active .subtitle {
+  animation: slide-in 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.18s both;
+}
+@keyframes rise {
+  from { opacity: 0; transform: translate3d(0, 16px, 0); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes slide-in {
+  from { opacity: 0; transform: translate3d(-22px, 0, 0); }
+  to { opacity: 1; transform: none; }
+}
+
+.panel .col-left { max-width: 480px; }
+.panel .col-right {
+  justify-self: end;
+  width: min(360px, 34vw);
+}
+
+/* 编号 + 名称 */
+.no-line {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font-size: 10px;
+  letter-spacing: 0.28em;
+  color: var(--dim);
+  margin-bottom: 18px;
+}
+.no-line::before {
+  content: "";
+  width: 20px;
+  height: 1px;
+  background: var(--cur, var(--warm));
+  box-shadow: 0 0 8px var(--cur, var(--warm));
+}
+.no-line .no { color: var(--fg); font-size: 13px; letter-spacing: 0.16em; }
+
+.name-zh {
+  font-family: var(--sans);
+  font-size: clamp(40px, 4.9vw, 78px);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.04;
+  margin: 0 0 8px;
+  /* 标题做成白 → 角色色的渐变字；text-shadow 会被 background-clip 裁掉，发光改用 drop-shadow */
+  background: linear-gradient(100deg, #ffffff 0%, #ffffff 44%,
+    color-mix(in srgb, var(--cur, #ff9a3c) 72%, #ffffff) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 26px color-mix(in srgb, var(--cur, #ff9a3c) 32%, transparent));
+}
+.name-en {
+  font-size: 11px;
+  letter-spacing: 0.34em;
+  color: var(--dim);
+  text-transform: uppercase;
+  margin-bottom: 22px;
+}
+.name-rule {
+  width: 100%;
+  height: 1px;
+  background: linear-gradient(90deg, var(--cur, var(--warm)),
+    color-mix(in srgb, var(--cur2, #3ea0ff) 85%, transparent) 62%, rgba(255,255,255,0) 100%);
+  margin: 0 0 22px;
+}
+
+/* 属性标签 */
+.types { display: flex; gap: 10px; margin-bottom: 24px; flex-wrap: wrap; }
+.type-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 10px;
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  background: color-mix(in srgb, var(--tc, #ffffff) 13%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tc, #ffffff) 44%, transparent);
+  color: var(--fg);
+}
+.type-chip i {
+  width: 6px;
+  height: 6px;
+  display: inline-block;
+  background: var(--tc, #fff);
+  box-shadow: 0 0 8px var(--tc, #fff);
+}
+
+/* 左侧键值：表格式，每行一条极细的分隔线 */
+.kv {
+  display: grid;
+  grid-template-columns: 92px 1fr;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+.kv dt,
+.kv dd {
+  padding: 9px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.kv dt { color: var(--dim); font-size: 10px; letter-spacing: 0.26em; }
+.kv dd { margin: 0; color: var(--fg); }
+
+/* 右侧：种族值 */
+.sec-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 10px;
+  letter-spacing: 0.32em;
+  color: var(--dim);
+  margin-bottom: 14px;
+}
+.sec-title::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  background: var(--cur, var(--warm));
+  box-shadow: 0 0 8px var(--cur, var(--warm));
+}
+.sec-title::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--faint);
+}
+
+.stats { display: grid; gap: 11px; margin-bottom: 28px; }
+.stat {
+  display: grid;
+  grid-template-columns: 30px 1fr 34px;
+  align-items: center;
+  gap: 12px;
+  font-size: 10px;
+  letter-spacing: 0.2em;
+}
+.stat .k { color: var(--dim); }
+.stat .v { text-align: right; color: var(--fg); font-variant-numeric: tabular-nums; }
+.stat .track {
+  position: relative;
+  height: 5px;
+  /* 轨道带四分刻度：像一把尺，数值落在哪一格一眼看得出来 */
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.2) 0 1px, rgba(255, 255, 255, 0) 1px 25%),
+    rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.stat .fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0%;
+  background: linear-gradient(90deg, var(--cur, var(--warm)),
+    color-mix(in srgb, var(--cur2, #3ea0ff) 80%, #ffffff));
+  transition: width 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.abilities { display: grid; margin-bottom: 24px; font-size: 11px; }
+.abilities .ab {
+  display: grid;
+  grid-template-columns: 62px 1fr;
+  gap: 12px;
+  align-items: baseline;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.abilities .ab b { font-weight: 400; letter-spacing: 0.14em; }
+.abilities .ab span { color: var(--dim); font-size: 10px; line-height: 1.5; }
+
+.weak { display: flex; flex-wrap: wrap; gap: 6px; font-size: 10px; letter-spacing: 0.14em; }
+.weak span {
+  padding: 4px 8px;
+  background: rgba(62, 160, 255, 0.08);
+  border: 1px solid rgba(62, 160, 255, 0.28);
+  color: #cfe6ff;
+}
+
+/* 字幕条：直角纯黑 + 打字机（左侧一道角色色竖线，标出这是当前条目） */
+.subtitle {
+  position: absolute;
+  left: var(--pad-x);
+  bottom: clamp(26px, 5vh, 56px);
+  max-width: min(420px, 32vw);
+  background: var(--bar);
+  border-left: 2px solid var(--cur, var(--warm));
+  padding: 14px 18px 15px 20px;
+  font-size: 12px;
+  line-height: 1.75;
+  letter-spacing: 0.06em;
+  color: var(--fg);
+  min-height: 68px;
+}
+.subtitle .sub-tag {
+  display: block;
+  font-size: 9px;
+  letter-spacing: 0.36em;
+  color: var(--cur, var(--warm));
+  margin-bottom: 8px;
+}
+.subtitle .sub-text { white-space: pre-wrap; }
+.subtitle .caret {
+  display: inline-block;
+  width: 6px;
+  height: 11px;
+  background: var(--fg);
+  vertical-align: -1px;
+  margin-left: 2px;
+  animation: blink 1s steps(1) infinite;
+}
+@keyframes blink { 50% { opacity: 0; } }
+
+/* 底部右侧：滚动提示 */
+.scroll-hint {
+  position: absolute;
+  right: var(--pad-x);
+  bottom: clamp(26px, 5vh, 56px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 10px;
+  letter-spacing: 0.3em;
+  color: var(--dim);
+}
+.scroll-hint .bar {
+  width: 1px;
+  height: 34px;
+  background: linear-gradient(180deg, rgba(255,255,255,0), var(--fg));
+  animation: slide 2.2s ease-in-out infinite;
+}
+@keyframes slide {
+  0%, 100% { transform: translateY(-4px); opacity: 0.4; }
+  50% { transform: translateY(4px); opacity: 1; }
+}
+
+/* ---------- 底部圆形阵列 ---------- */
+.dial {
+  position: fixed;
+  left: 50%;
+  bottom: 0;
+  z-index: 4;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.dial-ring { position: absolute; left: 0; top: 0; }
+.dial-arc {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    0 0 80px color-mix(in srgb, var(--cur, #ff9a3c) 22%, transparent) inset,
+    0 0 46px color-mix(in srgb, var(--cur, #ff9a3c) 14%, transparent),
+    0 0 130px color-mix(in srgb, var(--cur2, #3ea0ff) 10%, transparent);
+  pointer-events: none;
+  will-change: transform;
+}
+.dial-arc::before,
+.dial-arc::after {
+  content: "";
+  position: absolute;
+  inset: -14px;
+  border-radius: 50%;
+  border: 1px dashed rgba(255, 255, 255, 0.07);
+}
+.dial-arc::after { inset: 14px; border-style: solid; border-color: rgba(62, 160, 255, 0.12); }
+.dial-item {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  width: var(--item, 82px);
+  height: var(--item, 82px);
+  margin: calc(var(--item, 82px) / -2) 0 0 calc(var(--item, 82px) / -2);
+  background: none;
+  border: 0;
+  padding: 0;
+  will-change: transform, opacity;
+  pointer-events: auto;
+  cursor: pointer;
+}
+/* 转出视野的格子直接不渲染：每格都带两层模糊辉光，全画会白烧 100 次模糊 */
+.dial-item.is-off,
+.dial-glow.is-off { visibility: hidden; }
+
+/* 辉光单独一层，垫在所有格子下面：相邻格子的光晕不会盖到别人的格子上 */
+.dial-glows {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+/* 辉光层：内容就是这格自己在发光——同样的配色 + 同一张立绘，底色比格子本体提亮一档
+   （格子本体的暗底不该发光），整体做高斯模糊再提亮提饱和，垫在所有格子下面。
+   光晕的衰减完全来自模糊本身：哪一角内容亮、哪张立绘颜色浓，哪一边的光就浓，
+   不是拿颜色渐变“淡出”出来的一圈假光 */
+.dial-glow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(var(--item, 82px) * 1.36);
+  height: calc(var(--item, 82px) * 1.36);
+  margin: calc(var(--item, 82px) * -0.68) 0 0 calc(var(--item, 82px) * -0.68);
+  border-radius: 24px;
+  pointer-events: none;
+  will-change: transform, opacity;
+  background:
+    var(--img, none) center / 112% no-repeat,
+    radial-gradient(120% 120% at 28% 12%,
+      var(--c, #8a93a8) 0%,
+      color-mix(in srgb, var(--c, #8a93a8) 90%, transparent) 55%,
+      color-mix(in srgb, var(--c, #8a93a8) 60%, transparent) 85%),
+    radial-gradient(112% 112% at 86% 94%,
+      var(--c2, #3ea0ff) 0%,
+      color-mix(in srgb, var(--c2, #3ea0ff) 62%, transparent) 62%),
+    linear-gradient(160deg,
+      color-mix(in srgb, var(--c, #8a93a8) 100%, #07070c) 0%,
+      color-mix(in srgb, var(--c2, #3ea0ff) 92%, #07070c) 55%,
+      color-mix(in srgb, var(--c, #8a93a8) 84%, #07070c) 100%);
+  /* 外圈：大半径的柔光。内容用纯色、先饱和再提亮，光晕才是饱和的色光而不是白光 */
+  filter: blur(calc(var(--item, 82px) * 0.31)) saturate(2.4) brightness(1.75);
+  opacity: 1;
+}
+/* 内圈：贴着格子边缘的一圈亮光 */
+.dial-glow-tight {
+  width: calc(var(--item, 82px) * 1.14);
+  height: calc(var(--item, 82px) * 1.14);
+  margin: calc(var(--item, 82px) * -0.57) 0 0 calc(var(--item, 82px) * -0.57);
+  border-radius: 20px;
+  filter: blur(calc(var(--item, 82px) * 0.13)) saturate(2.6) brightness(2.2);
+}
+
+.dial-tile {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: 12px;
+  overflow: hidden;
+  /* 角色色调：左上主色高光 + 右下副色冷光 + 斜向底色 */
+  background:
+    radial-gradient(120% 120% at 28% 12%,
+      color-mix(in srgb, var(--c, #8a93a8) 92%, #ffffff 20%) 0%,
+      color-mix(in srgb, var(--c, #8a93a8) 46%, transparent) 46%,
+      transparent 78%),
+    radial-gradient(112% 112% at 86% 94%,
+      color-mix(in srgb, var(--c2, #3ea0ff) 72%, transparent) 0%,
+      transparent 62%),
+    linear-gradient(160deg,
+      color-mix(in srgb, var(--c, #8a93a8) 58%, #07070c) 0%,
+      color-mix(in srgb, var(--c2, #3ea0ff) 34%, #07070c) 55%,
+      color-mix(in srgb, var(--c, #8a93a8) 22%, #07070c) 100%);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--c, #8a93a8) 70%, transparent) inset,
+    0 0 0 1px color-mix(in srgb, var(--c, #8a93a8) 30%, transparent),
+    0 10px 28px rgba(0, 0, 0, 0.55);
+}
+/* 格子内部：浅色那一角再叠一层柔光，和外面的光晕连成一片（压低一点，别把格子洗白） */
+.dial-tile::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: radial-gradient(92% 92% at 26% 18%,
+    color-mix(in srgb, var(--c, #8a93a8) 62%, #ffffff 38%) 0%,
+    transparent 64%);
+  mix-blend-mode: screen;
+  opacity: 0.3;
+  pointer-events: none;
+}
+.dial-tile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0) 34%,
+    rgba(0, 0, 0, 0.34) 100%);
+  pointer-events: none;
+}
+.dial-item img {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 7%;
+  filter: saturate(1.08) contrast(1.06) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.55));
+  pointer-events: none;
+}
+/* 当前格：边框提亮，辉光更浓并缓慢呼吸（不做扫光条） */
+.dial-item.is-current .dial-tile {
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.6);
+}
+.dial-item.is-current .dial-tile::before { opacity: 0.5; }
+
+/* ---- 选中格：描边上循环流动的光 + 格内一道间歇流光 ---- */
+@property --edge-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+/* 描边光：只转渐变角，不转元素本身（方形圆角环一转就露锯齿） */
+.dial-item::before {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  z-index: 2;
+  padding: 2.5px;
+  border-radius: 15px;
+  pointer-events: none;
+  opacity: 0;
+  /* 暗段留一道很淡的白边（格子轮廓不能断），亮段是带角色色的高光 */
+  background: conic-gradient(from var(--edge-angle),
+    rgba(255, 255, 255, 0.16) 0deg,
+    color-mix(in srgb, var(--c, #ffffff) 70%, #ffffff) 40deg,
+    #ffffff 78deg,
+    #ffffff 104deg,
+    color-mix(in srgb, var(--c2, #3ea0ff) 76%, #ffffff) 150deg,
+    rgba(255, 255, 255, 0.16) 214deg,
+    rgba(255, 255, 255, 0.16) 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  /* mask 之后再加发光：环本身只有 2.5px，靠这圈光才看得见 */
+  filter: drop-shadow(0 0 7px color-mix(in srgb, var(--c, #ffffff) 85%, transparent));
+  transition: opacity 0.35s ease;
+}
+.dial-item.is-current::before {
+  opacity: 1;
+  animation: dial-edge 3.4s linear infinite;
+}
+@keyframes dial-edge {
+  to { --edge-angle: 360deg; }
+}
+/* 格内流光：带角色色的一道柔光，扫过去就停，不常亮（不做常驻的斜白条） */
+.dial-item::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: 12px;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(104deg,
+    rgba(255, 255, 255, 0) 30%,
+    color-mix(in srgb, var(--c, #ffffff) 50%, #ffffff) 44%,
+    #ffffff 50%,
+    color-mix(in srgb, var(--c2, #3ea0ff) 50%, #ffffff) 56%,
+    rgba(255, 255, 255, 0) 70%);
+  background-size: 260% 100%;
+  background-repeat: no-repeat;
+  background-position: 130% 0;
+  mix-blend-mode: screen;
+  transition: opacity 0.35s ease;
+}
+.dial-item.is-current::after {
+  opacity: 0.95;
+  animation: dial-shine 2.8s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
+@keyframes dial-shine {
+  0%, 38% { background-position: 130% 0; }
+  100% { background-position: -30% 0; }
+}
+
+.dial-glow.is-current {
+  animation: dial-breathe 2.6s ease-in-out infinite;
+}
+.dial-glow-tight.is-current {
+  animation: dial-breathe-tight 2.6s ease-in-out infinite;
+}
+@keyframes dial-breathe {
+  0%, 100% { opacity: 0.72; }
+  50% { opacity: 1; }
+}
+@keyframes dial-breathe-tight {
+  0%, 100% { opacity: 0.82; }
+  50% { opacity: 1; }
+}
+
+.dial-center {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  transform: translate(-50%, -26px);
+  text-align: center;
+  white-space: nowrap;
+}
+.dial-name {
+  font-size: 11px;
+  letter-spacing: 0.26em;
+  color: var(--fg);
+  margin-bottom: 4px;
+  text-shadow: 0 0 14px color-mix(in srgb, var(--cur, #ff9a3c) 65%, transparent);
+}
+.dial-hint {
+  display: none;
+}
+.dial-hint::before,
+.dial-hint::after {
+  content: "";
+  width: 28px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--cur, #ff9a3c) 90%, #ffffff));
+  box-shadow: 0 0 8px color-mix(in srgb, var(--cur, #ff9a3c) 80%, transparent);
+}
+.dial-hint::after { transform: scaleX(-1); }
+@keyframes hint-pulse {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}
+
+/* ---------- 启动层 ---------- */
+/* 加载界面的版式与绘制统一放在 assets/boot/（boot.css + boot.js），三个页面共用一套；
+   页面脚本会给 #boot 加 .is-done 收场 */
+
+/* ---------- 响应式 ---------- */
+@media (max-width: 900px) and (hover: hover) {
+  .panel { grid-template-columns: 1fr; align-items: start; padding-top: 96px; }
+  .panel .col-right { justify-self: start; width: min(340px, 78vw); }
+  .subtitle { max-width: 62vw; bottom: 240px; }
+  .scroll-hint { display: none; }
+  .hud-meta { gap: 10px; }
+}
+
+/* ---------- 返回卡牌网页：沿用本页的界面语言（像素图标 + 直角细框 + 等宽小字），右下角 SCROLL 提示正上方 ---------- */
+.to-cards {
+  position: fixed;
+  right: var(--pad-x);
+  /* SCROLL 提示的底边距 + 竖线高度 34px + 竖线动画位移 4px + 留白 20px：任何视口都压不到提示 */
+  bottom: calc(clamp(26px, 5vh, 56px) + 58px);
+  z-index: 5; /* 与 HUD 同层：扫描线和暗角同样盖在它上面 */
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 14px 7px 11px;
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 1;
+  letter-spacing: 0.2em;
+  color: var(--fg);
+  text-decoration: none;
+  background: rgba(255, 154, 60, 0.07);
+  border: 1px solid rgba(255, 154, 60, 0.3);
+  cursor: pointer;
+  transition: border-color 0.25s ease, background 0.25s ease;
+}
+.to-cards-px {
+  flex: none;
+  display: block;
+  width: 16px;
+  height: 16px;
+  image-rendering: pixelated;
+}
+.to-cards-text { white-space: nowrap; }
+.to-cards:hover {
+  border-color: var(--warm);
+  background: rgba(255, 154, 60, 0.16);
+}
+.to-cards:hover .to-cards-px .art { fill: #6cb6ff; }
+.to-cards:hover .to-cards-px .bar { fill: #ffb169; }
+.to-cards:active { background: rgba(255, 154, 60, 0.24); }
+.to-cards:focus-visible { outline: 1px solid var(--warm); outline-offset: 3px; }
+
+/* ============================================================
+   手机端全屏横屏手游化适配（仅 html.ml-land 生效，PC 端完全不变）
+   对齐网页端经典左右双栏：左侧宝可梦信息 + 下方独立黑色对话框（绝不重叠），右侧血条/能力/弱点，中央大舞台
+   ============================================================ */
+html.ml-land {
+  --pad-x: 16px;
+  --pad-top: 42px;
+}
+html.ml-land .corner,
+html.ml-land .hud-lines { display: none; }
+html.ml-land .hud { padding: 8px 16px; }
+html.ml-land .brand { font-size: 12px; }
+html.ml-land .px-icon { width: 17px; height: 17px; }
+html.ml-land .hud-meta { font-size: 11px; gap: 12px; }
+html.ml-land .hud-ruler { top: 30px; left: 16px; right: 16px; }
+html.ml-land .hud-ruler .ruler-label { display: none; }
+html.ml-land .panel {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+  align-items: start !important;
+  padding: 44px var(--pad-x) 0 !important;
+}
+html.ml-land .panel .col-left { max-width: 280px; }
+html.ml-land .panel .col-right {
+  justify-self: end !important;
+  width: 268px !important;
+  margin-top: 38px;
+}
+html.ml-land .no-line { margin-bottom: 3px; font-size: 9.5px; }
+html.ml-land .no-line .no { font-size: 12px; }
+html.ml-land .name-zh { font-size: 32px; margin-bottom: 2px; line-height: 1.06; }
+html.ml-land .name-en { font-size: 9.5px; margin-bottom: 5px; letter-spacing: 0.24em; }
+html.ml-land .name-rule { margin-bottom: 6px; }
+html.ml-land .types { margin-bottom: 6px; gap: 6px; }
+html.ml-land .type-chip { padding: 3px 8px; border-radius: 6px; font-size: 11px; }
+html.ml-land .kv { font-size: 11px; grid-template-columns: 72px 1fr; }
+html.ml-land .kv dt,
+html.ml-land .kv dd { padding: 2.5px 0; }
+html.ml-land .kv dt { font-size: 9.5px; }
+html.ml-land .sec-title { font-size: 9.5px; margin-bottom: 5px; }
+html.ml-land .stats { gap: 4px; margin-bottom: 8px; }
+html.ml-land .stat { font-size: 10.5px; grid-template-columns: 28px 1fr 30px; }
+html.ml-land .stat .track { height: 5px; border-radius: 99px; }
+html.ml-land .abilities { margin-bottom: 7px; font-size: 11px; }
+html.ml-land .abilities .ab { padding: 2.5px 0; grid-template-columns: 54px 1fr; }
+html.ml-land .abilities .ab span { font-size: 10px; }
+html.ml-land .weak { gap: 5px; }
+html.ml-land .weak span { padding: 3px 8px; border-radius: 6px; font-size: 11px; }
+/* 左下角黑色对话框：紧接在左侧宝可梦信息下方，留出清晰间距，绝不与属性表或底部音乐条重叠 */
+html.ml-land .subtitle {
+  left: var(--pad-x) !important;
+  top: 336px !important;
+  bottom: auto !important;
+  max-width: 286px !important;
+  max-height: 150px;
+  overflow: hidden;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 11px;
+  line-height: 1.48;
+  min-height: 0;
+}
+html.ml-land .subtitle .sub-tag { font-size: 9px; margin-bottom: 3px; }
+html.ml-land .scroll-hint { display: none; }
+html.ml-land .shiny-switch {
+  top: 38px;
+  right: 16px;
+  padding: 3px;
+  background: rgba(10, 14, 26, 0.92);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+html.ml-land .shiny-switch button {
+  height: 34px;
+  padding: 0 13px;
+  font-size: 12.5px;
+}
+html.ml-land .to-links {
+  bottom: 12px !important;
+  right: 16px !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+html.ml-land .to-cards {
+  height: 42px;
+  padding: 0 14px 0 11px;
+  border-radius: 11px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  gap: 6px;
+  background: linear-gradient(160deg, rgba(22, 22, 34, 0.94), rgba(11, 12, 20, 0.92));
+  border: 1.5px solid rgba(255, 166, 76, 0.58);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.48);
+}
+html.ml-land .to-cards-px { width: 17px; height: 17px; }
+html.ml-land .dial-name { font-size: 12.5px; }
+html.ml-land .dial-hint { font-size: 10px; }

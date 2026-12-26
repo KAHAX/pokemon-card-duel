@@ -1,0 +1,3689 @@
+[
+  {
+    "num": 1,
+    "slug": "bulbasaur",
+    "name_en": "Bulbasaur",
+    "name_zh": "妙蛙种子",
+    "genus_en": "Seed Pokémon",
+    "genus_zh": "种子宝可梦",
+    "category": "Seed",
+    "types": [
+      "Grass",
+      "Poison"
+    ],
+    "types_zh": [
+      "草",
+      "毒"
+    ],
+    "weaknesses": [
+      "Fire",
+      "Flying",
+      "Ice",
+      "Psychic"
+    ],
+    "weaknesses_zh": [
+      "火",
+      "飞行",
+      "冰",
+      "超能力"
+    ],
+    "height": "2' 04\"",
+    "weight": "15.2 lbs",
+    "height_m": 0.7,
+    "weight_kg": 6.9,
+    "abilities": [
+      "Overgrow"
+    ],
+    "abilities_zh": [
+      "茂盛"
+    ],
+    "ability_info": [
+      {
+        "name": "Overgrow",
+        "name_zh": "茂盛",
+        "desc": "Powers up Grass-type moves when the Pokémon’s HP is low.",
+        "desc_zh": "ＨＰ减少的时候， 草属性的招式威力会提高。"
+      }
+    ],
+    "desc": "For some time after its birth, it uses the nutrients that are packed into the seed on its back in order to grow.",
+    "desc_zh": "据说在它出生的时候，背上就种有一个会和它身体一同成长的神奇种子。",
+    "gauge": {
+      "hp": 3,
+      "atk": 3,
+      "def": 3,
+      "spa": 4,
+      "spd": 4,
+      "spe": 3
+    },
+    "stats": {
+      "hp": 45,
+      "atk": 49,
+      "def": 49,
+      "spa": 65,
+      "spd": 65,
+      "spe": 45
+    },
+    "generation": "generation-i",
+    "image": "assets/official/0001.png",
+    "source": "https://www.pokemon.com/us/pokedex/bulbasaur",
+    "tier": "S",
+    "scale": 1,
+    "model": "assets/models/0001.glb",
+    "color": "#63c798",
+    "color2": "#aa585e"
+  },
+  {
+    "num": 4,
+    "slug": "charmander",
+    "name_en": "Charmander",
+    "name_zh": "小火龙",
+    "genus_en": "Lizard Pokémon",
+    "genus_zh": "蜥蜴宝可梦",
+    "category": "Lizard",
+    "types": [
+      "Fire"
+    ],
+    "types_zh": [
+      "火"
+    ],
+    "weaknesses": [
+      "Water",
+      "Rock",
+      "Ground"
+    ],
+    "weaknesses_zh": [
+      "水",
+      "岩石",
+      "地面"
+    ],
+    "height": "2' 00\"",
+    "weight": "18.7 lbs",
+    "height_m": 0.6,
+    "weight_kg": 8.5,
+    "abilities": [
+      "Blaze"
+    ],
+    "abilities_zh": [
+      "猛火"
+    ],
+    "ability_info": [
+      {
+        "name": "Blaze",
+        "name_zh": "猛火",
+        "desc": "Powers up Fire-type moves when the Pokémon’s HP is low.",
+        "desc_zh": "ＨＰ减少的时候， 火属性的招式威力会提高。"
+      }
+    ],
+    "desc": "The flame on its tail shows the strength of its life-force. If Charmander is weak, the flame also burns weakly.",
+    "desc_zh": "尾巴上的火焰是小火龙生命力的象征。如果精神不错，火焰就会熊熊燃烧。",
+    "gauge": {
+      "hp": 3,
+      "atk": 4,
+      "def": 3,
+      "spa": 4,
+      "spd": 3,
+      "spe": 4
+    },
+    "stats": {
+      "hp": 39,
+      "atk": 52,
+      "def": 43,
+      "spa": 60,
+      "spd": 50,
+      "spe": 65
+    },
+    "generation": "generation-i",
+    "image": "assets/official/0004.png",
+    "source": "https://www.pokemon.com/us/pokedex/charmander",
+    "tier": "S",
+    "scale": 1,
+    "model": "assets/models/0004.glb",
+    "color": "#ce9367",
+    "color2": "#418b9e"
+  },
+  {
+    "num": 6,
+    "slug": "charizard",
+    "name_en": "Charizard",
+    "name_zh": "喷火龙",
+    "genus_en": "Flame Pokémon",
+    "genus_zh": "火焰宝可梦",
+    "category": "Flame",
+    "types": [
+      "Fire",
+      "Flying"
+    ],
+    "types_zh": [
+      "火",
+      "飞行"
+    ],
+    "weaknesses": [
+      "Water",
+      "Electric",
+      "Rock"
+    ],
+    "weaknesses_zh": [
+      "水",
+      "电",
+      "岩石"
+    ],
+    "height": "5' 07\"",
+    "weight": "199.5 lbs",
+    "height_m": 1.7,
+    "weight_kg": 90.5,
+    "abilities": [
+      "Blaze"
+    ],
+    "abilities_zh": [
+      "猛火"
+    ],
+    "ability_info": [
+      {
+        "name": "Blaze",
+        "name_zh": "猛火",
+        "desc": "Powers up Fire-type moves when the Pokémon’s HP is low.",
+        "desc_zh": "ＨＰ减少的时候， 火属性的招式威力会提高。"
+      }
+    ],
+    "desc": "Its wings can carry this Pokémon close to an altitude of 4,600 feet. It blows out fire at very high temperatures.",
+    "desc_zh": "能用翅膀飞到距地面１４００米的高度。会吐出高温火焰。",
+    "gauge": {
+      "hp": 5,
+      "atk": 5,
+      "def": 5,
+      "spa": 7,
+      "spd": 5,
+      "spe": 6
+    },
+    "stats": {
+      "hp": 78,
+      "atk": 84,
+      "def": 78,
+      "spa": 109,
+      "spd": 85,
+      "spe": 100
+    },
+    "generation": "generation-i",
+    "image": "assets/official/0006.png",
+    "source": "https://www.pokemon.com/us/pokedex/charizard",
+    "tier": "L",
+    "scale": 3,
+    "model": "assets/models/0006.glb",
+    "color": "#c88856",
+    "color2": "#368e9e"
+  },
+  {
+    "num": 7,
+    "slug": "squirtle",
+    "name_en": "Squirtle",
+    "name_zh": "杰尼龟",
+    "genus_en": "Tiny Turtle Pokémon",
+    "genus_zh": "小龟宝可梦",
+    "category": "Tiny Turtle",
+    "types": [
+      "Water"
+    ],
+    "types_zh": [
+      "水"
+    ],
+    "weaknesses": [
+      "Grass",
+      "Electric"
+    ],
+    "weaknesses_zh": [
+      "草",
+      "电"
+    ],
+    "height": "1' 08\"",
+    "weight": "19.8 lbs",
+    "height_m": 0.5,
+    "weight_kg": 9,
+    "abilities": [
+      "Torrent"
+    ],
+    "abilities_zh": [
+      "激流"
+    ],
+    "ability_info": [
+      {
+        "name": "Torrent",
+        "name_zh": "激流",
+        "desc": "Powers up Water-type moves when the Pokémon’s HP is low.",
+        "desc_zh": "ＨＰ减少的时候， 水属性的招式威力会提高。"
+      }
+    ],
+    "desc": "After birth, its back swells and hardens into a shell. It sprays a potent foam from its mouth.",
+    "desc_zh": "它会躲进甲壳里保护自己。会抓住对手的破绽，用喷水来反击。",
+    "gauge": {
+      "hp": 3,
+      "atk": 3,
+      "def": 4,
+      "spa": 3,
+      "spd": 4,
+      "spe": 3
+    },
+    "stats": {
+      "hp": 44,
+      "atk": 48,
+      "def": 65,
+      "spa": 50,
+      "spd": 64,
+      "spe": 43
+    },
+    "generation": "generation-i",
+    "image": "assets/official/0007.png",
+    "source": "https://www.pokemon.com/us/pokedex/squirtle",
+    "tier": "S",
+    "scale": 1,
+    "model": "assets/models/0007.glb",
+    "color": "#63b1c7",
+    "color2": "#d0b279"
+  },
+  {
+    "num": 9,
+    "slug": "blastoise",
+    "name_en": "Blastoise",
+    "name_zh": "水箭龟",
+    "genus_en": "Shellfish Pokémon",
+    "genus_zh": "甲壳宝可梦",
+    "category": "Shellfish",
+    "types": [
+      "Water"
+    ],
+    "types_zh": [
+      "水"
+    ],
+    "weaknesses": [
+      "Grass",
+      "Electric"
+    ],
+    "weaknesses_zh": [
+      "草",
+      "电"
+    ],
+    "height": "5' 03\"",
+    "weight": "188.5 lbs",
+    "height_m": 1.6,
+    "weight_kg": 85.5,
+    "abilities": [
+      "Torrent"
+    ],
+    "abilities_zh": [
+      "激流"
+    ],
+    "ability_info": [
+      {
+        "name": "Torrent",
+        "name_zh": "激流",
+        "desc": "Powers up Water-type moves when the Pokémon’s HP is low.",
+        "desc_zh": "ＨＰ减少的时候， 水属性的招式威力会提高。"
+      }
+    ],
+    "desc": "It crushes its foe under its heavy body to cause fainting. In a pinch, it will withdraw inside its shell.",
+    "desc_zh": "身体很重，压住对手后就能让对手昏厥。遇到危险时会躲进壳里。",
+    "gauge": {
+      "hp": 5,
+      "atk": 5,
+      "def": 6,
+      "spa": 5,
+      "spd": 7,
+      "spe": 5
+    },
+    "stats": {
+      "hp": 79,
+      "atk": 83,
+      "def": 100,
+      "spa": 85,
+      "spd": 105,
+      "spe": 78
+    },
+    "generation": "generation-i",
+    "image": "assets/official/0009.png",
+    "source": "https://www.pokemon.com/us/pokedex/blastoise",
+    "tier": "L",
+    "scale": 3,
+    "model": "assets/models/0009.glb",
+    "color": "#c79163",
+    "color2": "#6381ab"
+  },
+  {
+    "num": 25,
+    "slug": "pikachu",
+    "name_en": "Pikachu",
+    "name_zh": "皮卡丘",
+    "genus_en": "Mouse Pokémon",
+    "genus_zh": "鼠宝可梦",
+    "category": "Mouse",
+    "types": [
+      "Electric"
+    ],
+    "types_zh": [
+      "电"
+    ],
+    "weaknesses": [
+      "Ground"
+    ],
+    "weaknesses_zh": [
+      "地面"
+    ],
+    "height": "1' 04\"",
+    "weight": "13.2 lbs",
+    "height_m": 0.4,
+    "weight_kg": 6,
+    "abilities": [
+      "Static"
+    ],
+    "abilities_zh": [
+      "静电"
+    ],
+    "ability_info": [
+      {
+        "name": "Static",
+        "name_zh": "静电",
+        "desc": "The Pokémon is charged with static electricity and may paralyze attackers that make direct contact with it.",
+        "desc_zh": "身上带有静电， 有时会让接触到的对手麻痹。"
+      }
+    ],
+    "desc": "It has small electric sacs on both its cheeks. When in a tough spot, this Pokémon discharges electricity.",
+    "desc_zh": "脸颊两边有着小小的电力袋。遇到危险时就会放电。",
+    "gauge": {
+      "hp": 3,
+      "atk": 4,
+      "def": 3,
+      "spa": 3,
+      "spd": 3,
+      "spe": 6
+    },
+    "stats": {
+      "hp": 35,
+      "atk": 55,
+      "def": 40,
+      "spa": 50,
+      "spd": 50,
+      "spe": 90
+    },
+    "generation": "generation-i",
+    "image": "assets/official/0025.png",
+    "source": "https://www.pokemon.com/us/pokedex/pikachu",
+    "tier": "M",
+    "scale": 2,
+    "model": "assets/models/0025.glb",
+    "color": "#e1c470",
+    "color2": "#be6752"
+  },
+  {
+    "num": 26,
+    "slug": "raichu",
+    "name_en": "Raichu",
+    "name_zh": "雷丘",
+    "genus_en": "Mouse Pokémon",
+    "genus_zh": "鼠宝可梦",
+    "category": "Mouse",
+    "types": [
+      "Electric"
+    ],
+    "types_zh": [
+      "电"
+    ],
+    "weaknesses": [
+      "Ground"
+    ],
+    "weaknesses_zh": [
+      "地面"
+    ],
+    "height": "2' 07\"",
+    "weight": "66.1 lbs",
+    "height_m": 0.8,
+    "weight_kg": 30,
+    "abilities": [
+      "Static"
+    ],
+    "abilities_zh": [
+      "静电"
+    ],
+    "ability_info": [
+      {
+        "name": "Static",
+        "name_zh": "静电",
+        "desc": "The Pokémon is charged with static electricity and may paralyze attackers that make direct contact with it.",
+        "desc_zh": "身上带有静电， 有时会让接触到的对手麻痹。"
+      }
+    ],
+    "desc": "When its electricity builds, its muscles are stimulated, and it becomes more aggressive than usual.",
+    "desc_zh": "如果储存的电力过多，肌肉就会受到刺激，它也会变得比平时更具攻击性。",
+    "gauge": {
+      "hp": 4,
+      "atk": 6,
+      "def": 4,
+      "spa": 6,
+      "spd": 5,
+      "spe": 7
+    },
+    "stats": {
+      "hp": 60,
+      "atk": 90,
+      "def": 55,
+      "spa": 90,
+      "spd": 80,
+      "spe": 110
+    },
+    "generation": "generation-i",
+    "image": "assets/official/0026.png",
+    "source": "https://www.pokemon.com/us/pokedex/raichu",
+    "tier": "M",
+    "scale": 2,
+    "model": "assets/models/0026.glb",
+    "color": "#c79d5b",
+    "color2": "#a9b853"
+  },
+  {
+    "num": 39,
+    "slug": "jigglypuff",
+    "name_en": "Jigglypuff",
+    "name_zh": "胖丁",
+    "genus_en": "Balloon Pokémon",
+    "genus_zh": "气球宝可梦",
+    "category": "Balloon",
+    "types": [
+      "Normal",
+      "Fairy"
+    ],
+    "types_zh": [
+      "一般",
+      "妖精"
+    ],
+    "weaknesses": [
+      "Poison",
+      "Steel"
+    ],
+    "weaknesses_zh": [
+      "毒",
+      "钢"
+    ],
+    "height": "1' 08\"",
+    "weight": "12.1 lbs",
+    "height_m": 0.5,
+    "weight_kg": 5.5,
+    "abilities": [
+      "Cute Charm",
+      "Competitive"
+    ],
+    "abilities_zh": [
+      "迷人之躯",
+      "好胜"
+    ],
+    "ability_info": [
+      {
+        "name": "Cute Charm",
+        "name_zh": "迷人之躯",
+        "desc": "The Pokémon may infatuate attackers that make direct contact with it.",
+        "desc_zh": "有时会让接触到自己的对手着迷。"
+      },
+      {
+        "name": "Competitive",
+        "name_zh": "好胜",
+        "desc": "Boosts the Pokémon’s Sp. Atk stat sharply when its stats are lowered by an opposing Pokémon.",
+        "desc_zh": "如果被对手降低能力， 特攻会大幅提高。"
+      }
+    ],
+    "desc": "When its huge eyes waver, it sings a mysteriously soothing melody that lulls its enemies to sleep.",
+    "desc_zh": "身体胀大后唱出的摇篮曲会比平时持续的时间更长，绝对会让对方变得昏昏欲睡。",
+    "gauge": {
+      "hp": 7,
+      "atk": 3,
+      "def": 2,
+      "spa": 3,
+      "spd": 2,
+      "spe": 2
+    },
+    "stats": {
+      "hp": 115,
+      "atk": 45,
+      "def": 20,
+      "spa": 45,
+      "spd": 25,
+      "spe": 20
+    },
+    "generation": "generation-i",
+    "image": "assets/official/0039.png",
+    "source": "https://www.pokemon.com/us/pokedex/jigglypuff",
+    "tier": "S",
+    "scale": 1,
+    "model": "assets/models/0039.glb",
+    "color": "#dc6e84",
+    "color2": "#1d889e"
+  },
+  {
+    "num": 59,
+    "slug": "arcanine",
+    "name_en": "Arcanine",
+    "name_zh": "风速狗",
+    "genus_en": "Legendary Pokémon",
+    "genus_zh": "传说宝可梦",
+    "category": "Legendary",
+    "types": [
+      "Fire"
+    ],
+    "types_zh": [
+      "火"
+    ],
+    "weaknesses": [
+      "Water",
+      "Rock",
+      "Ground"
+    ],
+    "weaknesses_zh": [
+      "水",
+      "岩石",
+      "地面"
+    ],
+    "height": "6' 03\"",
+    "weight": "341.7 lbs",
+    "height_m": 1.9,
+    "weight_kg": 155,
+    "abilities": [
+      "Intimidate",
+      "Flash Fire"
+    ],
+    "abilities_zh": [
+      "威吓",
+      "引火"
+    ],
+    "ability_info": [
+      {
+        "name": "Intimidate",
+        "name_zh": "威吓",
+        "desc": "When the Pokémon enters a battle, it intimidates opposing Pokémon and makes them cower, lowering their Attack stats.",
+        "desc_zh": "出场时威吓对手， 让其退缩， 降低对手的攻击。"
+      },
+      {
+        "name": "Flash Fire",
+        "name_zh": "引火",
+        "desc": "If hit by a Fire-type move, the Pokémon absorbs the flames and uses them to power up its own Fire-type moves.",
+        "desc_zh": "受到火属性的招式攻击时， 吸收火焰，自己使出的 火属性招式会变强。"
+      }
+    ],
+    "desc": "An ancient picture scroll shows that people were captivated by its movement as it ran through prairies.",
+    "desc_zh": "威风凛凛的叫声充满威严，不管是谁听到后，都会不由自主地跪倒下去。",
+    "gauge": {
+      "hp": 6,
+      "atk": 7,
+      "def": 5,
+      "spa": 6,
+      "spd": 5,
+      "spe": 6
+    },
+    "stats": {
+      "hp": 90,
+      "atk": 110,
+      "def": 80,
+      "spa": 100,
+      "spd": 80,
+      "spe": 95
+    },
+    "generation": "generation-i",
+    "image": "assets/official/0059.png",
+    "source": "https://www.pokemon.com/us/pokedex/arcanine",
+    "tier": "L",
+    "scale": 3,
+    "model": "assets/models/0059.glb",
+    "color": "#cd9566",
+    "color2": "#5c859e"
+  },
+  {
+    "num": 68,
+    "slug": "machamp",
+    "name_en": "Machamp",
+    "name_zh": "怪力",
+    "genus_en": "Superpower Pokémon",
+    "genus_zh": "怪力宝可梦",
+    "category": "Superpower",
+    "types": [
+      "Fighting"
+    ],
+    "types_zh": [
+      "格斗"
+    ],
+    "weaknesses": [
+      "Flying",
+      "Psychic",
+      "Fairy"
+    ],
+    "weaknesses_zh": [
+      "飞行",
+      "超能力",
+      "妖精"
+    ],
+    "height": "5' 03\"",
+    "weight": "286.6 lbs",
+    "height_m": 1.6,
+    "weight_kg": 130,
+    "abilities": [
+      "Guts",
+      "No Guard"
+    ],
+    "abilities_zh": [
+      "毅力",
+      "无防守"
+    ],
+    "ability_info": [
+      {
+        "name": "Guts",
+        "name_zh": "毅力",
+        "desc": "It’s so gutsy that having a status condition boosts the Pokémon’s Attack stat.",
+        "desc_zh": "如果变为异常状态， 会拿出毅力， 攻击会提高。"
+      },
+      {
+        "name": "No Guard",
+        "name_zh": "无防守",
+        "desc": "The Pokémon employs no-guard tactics to ensure incoming and outgoing attacks always land.",
+        "desc_zh": "由于无防守战术， 双方使出的招式都必定会击中。"
+      }
+    ],
+    "desc": "It uses its four powerful arms to pin the limbs of its foe, then throws the victim over the horizon.",
+    "desc_zh": "用４条手臂摁住对手的手脚，并剥夺对方的自由后，就会将其扔飞到地平线的另一端。",
+    "gauge": {
+      "hp": 6,
+      "atk": 8,
+      "def": 5,
+      "spa": 4,
+      "spd": 5,
+      "spe": 4
+    },
+    "stats": {
+      "hp": 90,
+      "atk": 130,
+      "def": 80,
+      "spa": 65,
+      "spd": 85,
+      "spe": 55
+    },
+    "generation": "generation-i",
+    "image": "assets/official/0068.png",
+    "source": "https://www.pokemon.com/us/pokedex/machamp",
+    "tier": "L",
+    "scale": 3,
+    "model": "assets/models/0068.glb",
+    "color": "#6395c7",
+    "color2": "#ad9e64"
+  },
+  {
+    "num": 94,
+    "slug": "gengar",
+    "name_en": "Gengar",
+    "name_zh": "耿鬼",
+    "genus_en": "Shadow Pokémon",
+    "genus_zh": "影子宝可梦",
+    "category": "Shadow",
+    "types": [
+      "Ghost",
+      "Poison"
+    ],
+    "types_zh": [
+      "幽灵",
+      "毒"
+    ],
+    "weaknesses": [
+      "Ground",
+      "Psychic",
+      "Ghost",
+      "Dark"
+    ],
+    "weaknesses_zh": [
+      "地面",
+      "超能力",
+      "幽灵",
+      "恶"
+    ],
+    "height": "4' 11\"",
+    "weight": "89.3 lbs",
+    "height_m": 1.5,
+    "weight_kg": 40.5,
+    "abilities": [
+      "Cursed Body"
+    ],
+    "abilities_zh": [
+      "咒术之躯"
+    ],
+    "ability_info": [
+      {
+        "name": "Cursed Body",
+        "name_zh": "咒术之躯",
+        "desc": "May disable a move that has dealt damage to the Pokémon.",
+        "desc_zh": "受到攻击时， 有时会把对手的招式 变为定身法状态。"
+      }
+    ],
+    "desc": "It hides in shadows. It is said that in rooms where Gengar is hiding, the temperature drops by nearly 10 degrees Fahrenheit.",
+    "desc_zh": "会隐藏在物体的阴影里。据说躲着耿鬼的房间温度会下降５度。",
+    "gauge": {
+      "hp": 4,
+      "atk": 4,
+      "def": 4,
+      "spa": 8,
+      "spd": 5,
+      "spe": 7
+    },
+    "stats": {
+      "hp": 60,
+      "atk": 65,
+      "def": 60,
+      "spa": 130,
+      "spd": 75,
+      "spe": 110
+    },
+    "generation": "generation-i",
+    "image": "assets/official/0094.png",
+    "source": "https://www.pokemon.com/us/pokedex/gengar",
+    "tier": "M",
+    "scale": 2,
+    "model": "assets/models/0094.glb",
+    "color": "#7163c7",
+    "color2": "#e38b84"
+  },
+  {
+    "num": 129,
+    "slug": "magikarp",
+    "name_en": "Magikarp",
+    "name_zh": "鲤鱼王",
+    "genus_en": "Fish Pokémon",
+    "genus_zh": "鱼宝可梦",
+    "category": "Fish",
+    "types": [
+      "Water"
+    ],
+    "types_zh": [
+      "水"
+    ],
+    "weaknesses": [
+      "Grass",
+      "Electric"
+    ],
+    "weaknesses_zh": [
+      "草",
+      "电"
+    ],
+    "height": "2' 11\"",
+    "weight": "22.0 lbs",
+    "height_m": 0.9,
+    "weight_kg": 10,
+    "abilities": [
+      "Swift Swim"
+    ],
+    "abilities_zh": [
+      "悠游自如"
+    ],
+    "ability_info": [
+      {
+        "name": "Swift Swim",
+        "name_zh": "悠游自如",
+        "desc": "Boosts the Pokémon’s Speed stat in rain.",
+        "desc_zh": "下雨天气时， 速度会提高。"
+      }
+    ],
+    "desc": "An underpowered, pathetic Pokémon. It may jump high on rare occasions but never more than seven feet.",
+    "desc_zh": "力量和速度几乎都不行。是世界上最弱最可怜的宝可梦。",
+    "gauge": {
+      "hp": 2,
+      "atk": 1,
+      "def": 4,
+      "spa": 1,
+      "spd": 2,
+      "spe": 5
+    },
+    "stats": {
+      "hp": 20,
+      "atk": 10,
+      "def": 55,
+      "spa": 15,
+      "spd": 20,
+      "spe": 80
+    },
+    "generation": "generation-i",
+    "image": "assets/official/0129.png",
+    "source": "https://www.pokemon.com/us/pokedex/magikarp",
+    "tier": "S",
+    "scale": 1,
+    "model": "assets/models/0129.glb",
+    "color": "#c76c59",
+    "color2": "#9e885c"
+  },
+  {
+    "num": 131,
+    "slug": "lapras",
+    "name_en": "Lapras",
+    "name_zh": "拉普拉斯",
+    "genus_en": "Transport Pokémon",
+    "genus_zh": "乘载宝可梦",
+    "category": "Transport",
+    "types": [
+      "Water",
+      "Ice"
+    ],
+    "types_zh": [
+      "水",
+      "冰"
+    ],
+    "weaknesses": [
+      "Grass",
+      "Electric",
+      "Rock",
+      "Fighting"
+    ],
+    "weaknesses_zh": [
+      "草",
+      "电",
+      "岩石",
+      "格斗"
+    ],
+    "height": "8' 02\"",
+    "weight": "485.0 lbs",
+    "height_m": 2.5,
+    "weight_kg": 220,
+    "abilities": [
+      "Water Absorb",
+      "Shell Armor"
+    ],
+    "abilities_zh": [
+      "储水",
+      "硬壳盔甲"
+    ],
+    "ability_info": [
+      {
+        "name": "Water Absorb",
+        "name_zh": "储水",
+        "desc": "If hit by a Water-type move, the Pokémon has its HP restored instead of taking damage.",
+        "desc_zh": "受到水属性的招式攻击时， 不会受到伤害，而是会回复。"
+      },
+      {
+        "name": "Shell Armor",
+        "name_zh": "硬壳盔甲",
+        "desc": "A hard shell protects the Pokémon from critical hits.",
+        "desc_zh": "被坚硬的壳保护着， 对手的攻击不会击中要害。"
+      }
+    ],
+    "desc": "It ferries people across the sea on its back. It may sing an enchanting cry if it is in a good mood.",
+    "desc_zh": "拥有能理解人类语言的高智商。是喜欢让人乘在背上畅游大海的宝可梦。",
+    "gauge": {
+      "hp": 8,
+      "atk": 5,
+      "def": 5,
+      "spa": 5,
+      "spd": 6,
+      "spe": 4
+    },
+    "stats": {
+      "hp": 130,
+      "atk": 85,
+      "def": 80,
+      "spa": 85,
+      "spd": 95,
+      "spe": 60
+    },
+    "generation": "generation-i",
+    "image": "assets/official/0131.png",
+    "source": "https://www.pokemon.com/us/pokedex/lapras",
+    "tier": "L",
+    "scale": 3,
+    "model": "assets/models/0131.glb",
+    "color": "#57a5c7",
+    "color2": "#b7996a"
+  },
+  {
+    "num": 143,
+    "slug": "snorlax",
+    "name_en": "Snorlax",
+    "name_zh": "卡比兽",
+    "genus_en": "Sleeping Pokémon",
+    "genus_zh": "瞌睡宝可梦",
+    "category": "Sleeping",
+    "types": [
+      "Normal"
+    ],
+    "types_zh": [
+      "一般"
+    ],
+    "weaknesses": [
+      "Fighting"
+    ],
+    "weaknesses_zh": [
+      "格斗"
+    ],
+    "height": "6' 11\"",
+    "weight": "1014.1 lbs",
+    "height_m": 2.1,
+    "weight_kg": 460,
+    "abilities": [
+      "Immunity",
+      "Thick Fat"
+    ],
+    "abilities_zh": [
+      "免疫",
+      "厚脂肪"
+    ],
+    "ability_info": [
+      {
+        "name": "Immunity",
+        "name_zh": "免疫",
+        "desc": "The Pokémon’s immune system prevents it from being poisoned.",
+        "desc_zh": "因为体内拥有免疫能力， 不会变为中毒状态。"
+      },
+      {
+        "name": "Thick Fat",
+        "name_zh": "厚脂肪",
+        "desc": "The Pokémon is protected by a layer of thick fat, which halves the damage taken from Fire- and Ice-type moves.",
+        "desc_zh": "因为被厚厚的脂肪保护着， 会让火属性和冰属性的招式伤害减半。"
+      }
+    ],
+    "desc": "This gluttonous Pokémon eats constantly, apart from when it’s asleep. It devours nearly 900 pounds of food per day.",
+    "desc_zh": "胃里的消化液能消化掉任何毒。即使吃了掉在地上的东西也没有问题。",
+    "gauge": {
+      "hp": 10,
+      "atk": 7,
+      "def": 4,
+      "spa": 4,
+      "spd": 7,
+      "spe": 2
+    },
+    "stats": {
+      "hp": 160,
+      "atk": 110,
+      "def": 65,
+      "spa": 65,
+      "spd": 110,
+      "spe": 30
+    },
+    "generation": "generation-i",
+    "image": "assets/official/0143.png",
+    "source": "https://www.pokemon.com/us/pokedex/snorlax",
+    "tier": "L",
+    "scale": 3,
+    "model": "assets/models/0143.glb",
+    "color": "#57a8c7",
+    "color2": "#9e7a5c"
+  },
+  {
+    "num": 149,
+    "slug": "dragonite",
+    "name_en": "Dragonite",
+    "name_zh": "快龙",
+    "genus_en": "Dragon Pokémon",
+    "genus_zh": "龙宝可梦",
+    "category": "Dragon",
+    "types": [
+      "Dragon",
+      "Flying"
+    ],
+    "types_zh": [
+      "龙",
+      "飞行"
+    ],
+    "weaknesses": [
+      "Rock",
+      "Ice",
+      "Dragon",
+      "Fairy"
+    ],
+    "weaknesses_zh": [
+      "岩石",
+      "冰",
+      "龙",
+      "妖精"
+    ],
+    "height": "7' 03\"",
+    "weight": "463.0 lbs",
+    "height_m": 2.2,
+    "weight_kg": 210,
+    "abilities": [
+      "Inner Focus"
+    ],
+    "abilities_zh": [
+      "精神力"
+    ],
+    "ability_info": [
+      {
+        "name": "Inner Focus",
+        "name_zh": "精神力",
+        "desc": "The Pokémon’s intense focus prevents it from flinching or being affected by Intimidate.",
+        "desc_zh": "拥有经过锻炼的精神， 而不会因对手的攻击而畏缩。 对威吓也毫不动摇。"
+      }
+    ],
+    "desc": "It is said to make its home somewhere in the sea. It guides wrecked ships to shore.",
+    "desc_zh": "据说它的住处就在这广阔大海的某处。会将遇难的船只引导到陆地边上。",
+    "gauge": {
+      "hp": 6,
+      "atk": 8,
+      "def": 6,
+      "spa": 6,
+      "spd": 6,
+      "spe": 5
+    },
+    "stats": {
+      "hp": 91,
+      "atk": 134,
+      "def": 95,
+      "spa": 100,
+      "spd": 100,
+      "spe": 80
+    },
+    "generation": "generation-i",
+    "image": "assets/official/0149.png",
+    "source": "https://www.pokemon.com/us/pokedex/dragonite",
+    "tier": "L",
+    "scale": 3,
+    "model": "assets/models/0149.glb",
+    "color": "#d7a469",
+    "color2": "#329e90"
+  },
+  {
+    "num": 151,
+    "slug": "mew",
+    "name_en": "Mew",
+    "name_zh": "梦幻",
+    "genus_en": "New Species Pokémon",
+    "genus_zh": "新种宝可梦",
+    "category": "New Species",
+    "types": [
+      "Psychic"
+    ],
+    "types_zh": [
+      "超能力"
+    ],
+    "weaknesses": [
+      "Bug",
+      "Ghost",
+      "Dark"
+    ],
+    "weaknesses_zh": [
+      "虫",
+      "幽灵",
+      "恶"
+    ],
+    "height": "1' 04\"",
+    "weight": "8.8 lbs",
+    "height_m": 0.4,
+    "weight_kg": 4,
+    "abilities": [
+      "Synchronize"
+    ],
+    "abilities_zh": [
+      "同步"
+    ],
+    "ability_info": [
+      {
+        "name": "Synchronize",
+        "name_zh": "同步",
+        "desc": "If the Pokémon is burned, paralyzed, or poisoned by another Pokémon, that Pokémon will be inflicted with the same status condition.",
+        "desc_zh": "将自己的中毒、麻痹 或灼伤状态传染给对手。"
+      }
+    ],
+    "desc": "When viewed through a microscope, this Pokémon’s short, fine, delicate hair can be seen.",
+    "desc_zh": "因为能使用所有的招式，所以有很多学者认为它是宝可梦的祖先。",
+    "gauge": {
+      "hp": 6,
+      "atk": 6,
+      "def": 6,
+      "spa": 6,
+      "spd": 6,
+      "spe": 6
+    },
+    "stats": {
+      "hp": 100,
+      "atk": 100,
+      "def": 100,
+      "spa": 100,
+      "spd": 100,
+      "spe": 100
+    },
+    "generation": "generation-i",
+    "image": "assets/official/0151.png",
+    "source": "https://www.pokemon.com/us/pokedex/mew",
+    "tier": "S",
+    "scale": 1,
+    "model": "assets/models/0151.glb",
+    "color": "#d96d84",
+    "color2": "#5c7a9e"
+  },
+  {
+    "num": 152,
+    "slug": "chikorita",
+    "name_en": "Chikorita",
+    "name_zh": "菊草叶",
+    "genus_en": "Leaf Pokémon",
+    "genus_zh": "叶子宝可梦",
+    "category": "Leaf",
+    "types": [
+      "Grass"
+    ],
+    "types_zh": [
+      "草"
+    ],
+    "weaknesses": [
+      "Fire",
+      "Bug",
+      "Flying",
+      "Poison",
+      "Ice"
+    ],
+    "weaknesses_zh": [
+      "火",
+      "虫",
+      "飞行",
+      "毒",
+      "冰"
+    ],
+    "height": "2' 11\"",
+    "weight": "14.1 lbs",
+    "height_m": 0.9,
+    "weight_kg": 6.4,
+    "abilities": [
+      "Overgrow"
+    ],
+    "abilities_zh": [
+      "茂盛"
+    ],
+    "ability_info": [
+      {
+        "name": "Overgrow",
+        "name_zh": "茂盛",
+        "desc": "Powers up Grass-type moves when the Pokémon’s HP is low.",
+        "desc_zh": "ＨＰ减少的时候， 草属性的招式威力会提高。"
+      }
+    ],
+    "desc": "It loves to bask in the sunlight. It uses the leaf on its head to seek out warm places.",
+    "desc_zh": "从头上的叶子那里会飘散出淡淡的甜香。性情温和，非常喜欢沐浴阳光。",
+    "gauge": {
+      "hp": 3,
+      "atk": 3,
+      "def": 4,
+      "spa": 3,
+      "spd": 4,
+      "spe": 3
+    },
+    "stats": {
+      "hp": 45,
+      "atk": 49,
+      "def": 65,
+      "spa": 49,
+      "spd": 65,
+      "spe": 45
+    },
+    "generation": "generation-ii",
+    "image": "assets/official/0152.png",
+    "source": "https://www.pokemon.com/us/pokedex/chikorita",
+    "tier": "S",
+    "scale": 1,
+    "model": "assets/models/0152.glb",
+    "color": "#adc864",
+    "color2": "#7cbb6d"
+  },
+  {
+    "num": 155,
+    "slug": "cyndaquil",
+    "name_en": "Cyndaquil",
+    "name_zh": "火球鼠",
+    "genus_en": "Fire Mouse Pokémon",
+    "genus_zh": "火鼠宝可梦",
+    "category": "Fire Mouse",
+    "types": [
+      "Fire"
+    ],
+    "types_zh": [
+      "火"
+    ],
+    "weaknesses": [
+      "Water",
+      "Rock",
+      "Ground"
+    ],
+    "weaknesses_zh": [
+      "水",
+      "岩石",
+      "地面"
+    ],
+    "height": "1' 08\"",
+    "weight": "17.4 lbs",
+    "height_m": 0.5,
+    "weight_kg": 7.9,
+    "abilities": [
+      "Blaze"
+    ],
+    "abilities_zh": [
+      "猛火"
+    ],
+    "ability_info": [
+      {
+        "name": "Blaze",
+        "name_zh": "猛火",
+        "desc": "Powers up Fire-type moves when the Pokémon’s HP is low.",
+        "desc_zh": "ＨＰ减少的时候， 火属性的招式威力会提高。"
+      }
+    ],
+    "desc": "It usually stays hunched over. If it is angry or surprised, it shoots flames out of its back.",
+    "desc_zh": "背上喷出的火焰在它生气时燃烧得最为强烈，能够用来吓唬敌人。",
+    "gauge": {
+      "hp": 3,
+      "atk": 4,
+      "def": 3,
+      "spa": 4,
+      "spd": 3,
+      "spe": 4
+    },
+    "stats": {
+      "hp": 39,
+      "atk": 52,
+      "def": 43,
+      "spa": 60,
+      "spd": 50,
+      "spe": 65
+    },
+    "generation": "generation-ii",
+    "image": "assets/official/0155.png",
+    "source": "https://www.pokemon.com/us/pokedex/cyndaquil",
+    "tier": "S",
+    "scale": 1,
+    "model": "assets/models/0155.glb",
+    "color": "#e7c874",
+    "color2": "#e07858"
+  },
+  {
+    "num": 158,
+    "slug": "totodile",
+    "name_en": "Totodile",
+    "name_zh": "小锯鳄",
+    "genus_en": "Big Jaw Pokémon",
+    "genus_zh": "大颚宝可梦",
+    "category": "Big Jaw",
+    "types": [
+      "Water"
+    ],
+    "types_zh": [
+      "水"
+    ],
+    "weaknesses": [
+      "Grass",
+      "Electric"
+    ],
+    "weaknesses_zh": [
+      "草",
+      "电"
+    ],
+    "height": "2' 00\"",
+    "weight": "20.9 lbs",
+    "height_m": 0.6,
+    "weight_kg": 9.5,
+    "abilities": [
+      "Torrent"
+    ],
+    "abilities_zh": [
+      "激流"
+    ],
+    "ability_info": [
+      {
+        "name": "Torrent",
+        "name_zh": "激流",
+        "desc": "Powers up Water-type moves when the Pokémon’s HP is low.",
+        "desc_zh": "ＨＰ减少的时候， 水属性的招式威力会提高。"
+      }
+    ],
+    "desc": "Its powerful, well-developed jaws are capable of crushing anything. Even its Trainer must be careful.",
+    "desc_zh": "个子虽小，却是个粗暴的家伙。只要眼前有东西在动，就会上去先咬一口再说。",
+    "gauge": {
+      "hp": 3,
+      "atk": 4,
+      "def": 4,
+      "spa": 3,
+      "spd": 3,
+      "spe": 3
+    },
+    "stats": {
+      "hp": 50,
+      "atk": 65,
+      "def": 64,
+      "spa": 44,
+      "spd": 48,
+      "spe": 43
+    },
+    "generation": "generation-ii",
+    "image": "assets/official/0158.png",
+    "source": "https://www.pokemon.com/us/pokedex/totodile",
+    "tier": "S",
+    "scale": 1,
+    "model": "assets/models/0158.glb",
+    "color": "#63bdc7",
+    "color2": "#9e5c65"
+  },
+  {
+    "num": 196,
+    "slug": "espeon",
+    "name_en": "Espeon",
+    "name_zh": "太阳伊布",
+    "genus_en": "Sun Pokémon",
+    "genus_zh": "太阳宝可梦",
+    "category": "Sun",
+    "types": [
+      "Psychic"
+    ],
+    "types_zh": [
+      "超能力"
+    ],
+    "weaknesses": [
+      "Bug",
+      "Ghost",
+      "Dark"
+    ],
+    "weaknesses_zh": [
+      "虫",
+      "幽灵",
+      "恶"
+    ],
+    "height": "2' 11\"",
+    "weight": "58.4 lbs",
+    "height_m": 0.9,
+    "weight_kg": 26.5,
+    "abilities": [
+      "Synchronize"
+    ],
+    "abilities_zh": [
+      "同步"
+    ],
+    "ability_info": [
+      {
+        "name": "Synchronize",
+        "name_zh": "同步",
+        "desc": "If the Pokémon is burned, paralyzed, or poisoned by another Pokémon, that Pokémon will be inflicted with the same status condition.",
+        "desc_zh": "将自己的中毒、麻痹 或灼伤状态传染给对手。"
+      }
+    ],
+    "desc": "The tip of its forked tail quivers when it is predicting its opponent’s next move.",
+    "desc_zh": "会通过全身细细的体毛来感受空气的流动，预测敌人的想法和天气。",
+    "gauge": {
+      "hp": 4,
+      "atk": 4,
+      "def": 4,
+      "spa": 8,
+      "spd": 6,
+      "spe": 7
+    },
+    "stats": {
+      "hp": 65,
+      "atk": 65,
+      "def": 60,
+      "spa": 130,
+      "spd": 95,
+      "spe": 110
+    },
+    "generation": "generation-ii",
+    "image": "assets/official/0196.png",
+    "source": "https://www.pokemon.com/us/pokedex/espeon",
+    "tier": "M",
+    "scale": 2,
+    "model": "assets/models/0196.glb",
+    "color": "#c7638c",
+    "color2": "#5c6c9e"
+  },
+  {
+    "num": 197,
+    "slug": "umbreon",
+    "name_en": "Umbreon",
+    "name_zh": "月亮伊布",
+    "genus_en": "Moonlight Pokémon",
+    "genus_zh": "月光宝可梦",
+    "category": "Moonlight",
+    "types": [
+      "Dark"
+    ],
+    "types_zh": [
+      "恶"
+    ],
+    "weaknesses": [
+      "Bug",
+      "Fighting",
+      "Fairy"
+    ],
+    "weaknesses_zh": [
+      "虫",
+      "格斗",
+      "妖精"
+    ],
+    "height": "3' 03\"",
+    "weight": "59.5 lbs",
+    "height_m": 1,
+    "weight_kg": 27,
+    "abilities": [
+      "Synchronize"
+    ],
+    "abilities_zh": [
+      "同步"
+    ],
+    "ability_info": [
+      {
+        "name": "Synchronize",
+        "name_zh": "同步",
+        "desc": "If the Pokémon is burned, paralyzed, or poisoned by another Pokémon, that Pokémon will be inflicted with the same status condition.",
+        "desc_zh": "将自己的中毒、麻痹 或灼伤状态传染给对手。"
+      }
+    ],
+    "desc": "When exposed to the moon’s aura, the rings on its body glow faintly and it gains a mysterious power.",
+    "desc_zh": "月光改变了伊布的遗传基因。会潜伏在黑暗中等待猎物。",
+    "gauge": {
+      "hp": 6,
+      "atk": 4,
+      "def": 7,
+      "spa": 4,
+      "spd": 8,
+      "spe": 4
+    },
+    "stats": {
+      "hp": 95,
+      "atk": 65,
+      "def": 110,
+      "spa": 60,
+      "spd": 130,
+      "spe": 65
+    },
+    "generation": "generation-ii",
+    "image": "assets/official/0197.png",
+    "source": "https://www.pokemon.com/us/pokedex/umbreon",
+    "tier": "M",
+    "scale": 2,
+    "model": "assets/models/0197.glb",
+    "color": "#c7aa63",
+    "color2": "#5c769e"
+  },
+  {
+    "num": 212,
+    "slug": "scizor",
+    "name_en": "Scizor",
+    "name_zh": "巨钳螳螂",
+    "genus_en": "Pincer Pokémon",
+    "genus_zh": "钳子宝可梦",
+    "category": "Pincer",
+    "types": [
+      "Bug",
+      "Steel"
+    ],
+    "types_zh": [
+      "虫",
+      "钢"
+    ],
+    "weaknesses": [
+      "Fire"
+    ],
+    "weaknesses_zh": [
+      "火"
+    ],
+    "height": "5' 11\"",
+    "weight": "260.1 lbs",
+    "height_m": 1.8,
+    "weight_kg": 118,
+    "abilities": [
+      "Swarm",
+      "Technician"
+    ],
+    "abilities_zh": [
+      "虫之预感",
+      "技术高手"
+    ],
+    "ability_info": [
+      {
+        "name": "Swarm",
+        "name_zh": "虫之预感",
+        "desc": "Powers up Bug-type moves when the Pokémon’s HP is low.",
+        "desc_zh": "ＨＰ减少的时候， 虫属性的招式威力会提高。"
+      },
+      {
+        "name": "Technician",
+        "name_zh": "技术高手",
+        "desc": "Powers up weak moves so the Pokémon can deal more damage with them.",
+        "desc_zh": "攻击时可以将 低威力招式的威力提高。"
+      }
+    ],
+    "desc": "This Pokémon’s pincers, which contain steel, can crush any hard object they get ahold of into bits.",
+    "desc_zh": "有着钢铁之躯。会举起带有眼珠花纹的钳子威吓对手。",
+    "gauge": {
+      "hp": 5,
+      "atk": 8,
+      "def": 6,
+      "spa": 4,
+      "spd": 5,
+      "spe": 4
+    },
+    "stats": {
+      "hp": 70,
+      "atk": 130,
+      "def": 100,
+      "spa": 55,
+      "spd": 80,
+      "spe": 65
+    },
+    "generation": "generation-ii",
+    "image": "assets/official/0212.png",
+    "source": "https://www.pokemon.com/us/pokedex/scizor",
+    "tier": "M",
+    "scale": 2,
+    "model": "assets/models/0212.glb",
+    "color": "#c7615f",
+    "color2": "#5c6b9e"
+  },
+  {
+    "num": 248,
+    "slug": "tyranitar",
+    "name_en": "Tyranitar",
+    "name_zh": "班基拉斯",
+    "genus_en": "Armor Pokémon",
+    "genus_zh": "铠甲宝可梦",
+    "category": "Armor",
+    "types": [
+      "Rock",
+      "Dark"
+    ],
+    "types_zh": [
+      "岩石",
+      "恶"
+    ],
+    "weaknesses": [
+      "Grass",
+      "Water",
+      "Bug",
+      "Ground",
+      "Fighting",
+      "Steel",
+      "Fairy"
+    ],
+    "weaknesses_zh": [
+      "草",
+      "水",
+      "虫",
+      "地面",
+      "格斗",
+      "钢",
+      "妖精"
+    ],
+    "height": "6' 07\"",
+    "weight": "445.3 lbs",
+    "height_m": 2,
+    "weight_kg": 202,
+    "abilities": [
+      "Sand Stream"
+    ],
+    "abilities_zh": [
+      "扬沙"
+    ],
+    "ability_info": [
+      {
+        "name": "Sand Stream",
+        "name_zh": "扬沙",
+        "desc": "The Pokémon summons a sandstorm when it enters a battle.",
+        "desc_zh": "出场时， 会把天气变为沙暴。"
+      }
+    ],
+    "desc": "Extremely strong, it can change the landscape. It is so insolent that it doesn’t care about others.",
+    "desc_zh": "由于班基拉斯发狂会导致山崩地裂，河流填平，所以到时需要重新绘制地图。",
+    "gauge": {
+      "hp": 6,
+      "atk": 8,
+      "def": 7,
+      "spa": 6,
+      "spd": 6,
+      "spe": 4
+    },
+    "stats": {
+      "hp": 100,
+      "atk": 134,
+      "def": 110,
+      "spa": 95,
+      "spd": 100,
+      "spe": 61
+    },
+    "generation": "generation-ii",
+    "image": "assets/official/0248.png",
+    "source": "https://www.pokemon.com/us/pokedex/tyranitar",
+    "tier": "L",
+    "scale": 3,
+    "model": "assets/models/0248.glb",
+    "color": "#9ac763",
+    "color2": "#6073a5"
+  },
+  {
+    "num": 249,
+    "slug": "lugia",
+    "name_en": "Lugia",
+    "name_zh": "洛奇亚",
+    "genus_en": "Diving Pokémon",
+    "genus_zh": "潜水宝可梦",
+    "category": "Diving",
+    "types": [
+      "Psychic",
+      "Flying"
+    ],
+    "types_zh": [
+      "超能力",
+      "飞行"
+    ],
+    "weaknesses": [
+      "Electric",
+      "Rock",
+      "Ice",
+      "Ghost",
+      "Dark"
+    ],
+    "weaknesses_zh": [
+      "电",
+      "岩石",
+      "冰",
+      "幽灵",
+      "恶"
+    ],
+    "height": "17' 01\"",
+    "weight": "476.2 lbs",
+    "height_m": 5.2,
+    "weight_kg": 216,
+    "abilities": [
+      "Pressure"
+    ],
+    "abilities_zh": [
+      "压迫感"
+    ],
+    "ability_info": [
+      {
+        "name": "Pressure",
+        "name_zh": "压迫感",
+        "desc": "Puts other Pokémon under pressure, causing them to expend more PP to use their moves.",
+        "desc_zh": "给予对手压迫感， 大量减少其使用招式的ＰＰ。"
+      }
+    ],
+    "desc": "Lugia’s wings pack devastating power—a light fluttering of its wings can blow apart regular houses. As a result, this Pokémon chooses to live out of sight deep under the sea.",
+    "desc_zh": "沉睡在很深的海沟底部。据说洛奇亚挥动翅膀的话，就会引起长达４０天的暴风雨。",
+    "gauge": {
+      "hp": 7,
+      "atk": 6,
+      "def": 8,
+      "spa": 6,
+      "spd": 10,
+      "spe": 7
+    },
+    "stats": {
+      "hp": 106,
+      "atk": 90,
+      "def": 130,
+      "spa": 90,
+      "spd": 154,
+      "spe": 110
+    },
+    "generation": "generation-ii",
+    "image": "assets/official/0249.png",
+    "source": "https://www.pokemon.com/us/pokedex/lugia",
+    "tier": "L",
+    "scale": 3,
+    "model": "assets/models/0249.glb",
+    "color": "#637cc7",
+    "color2": "#b0666f"
+  },
+  {
+    "num": 250,
+    "slug": "ho-oh",
+    "name_en": "Ho-Oh",
+    "name_zh": "凤王",
+    "genus_en": "Rainbow Pokémon",
+    "genus_zh": "虹色宝可梦",
+    "category": "Rainbow",
+    "types": [
+      "Fire",
+      "Flying"
+    ],
+    "types_zh": [
+      "火",
+      "飞行"
+    ],
+    "weaknesses": [
+      "Water",
+      "Electric",
+      "Rock"
+    ],
+    "weaknesses_zh": [
+      "水",
+      "电",
+      "岩石"
+    ],
+    "height": "12' 06\"",
+    "weight": "438.7 lbs",
+    "height_m": 3.8,
+    "weight_kg": 199,
+    "abilities": [
+      "Pressure"
+    ],
+    "abilities_zh": [
+      "压迫感"
+    ],
+    "ability_info": [
+      {
+        "name": "Pressure",
+        "name_zh": "压迫感",
+        "desc": "Puts other Pokémon under pressure, causing them to expend more PP to use their moves.",
+        "desc_zh": "给予对手压迫感， 大量减少其使用招式的ＰＰ。"
+      }
+    ],
+    "desc": "Ho-Oh’s feathers glow in seven colors depending on the angle at which they are struck by light. These feathers are said to bring happiness to the bearers. This Pokémon is said to live at the foot of a rainbow.",
+    "desc_zh": "其翅膀闪耀着七种色彩。传说见到凤王的人能够拥有永远的幸福。",
+    "gauge": {
+      "hp": 7,
+      "atk": 8,
+      "def": 6,
+      "spa": 7,
+      "spd": 10,
+      "spe": 6
+    },
+    "stats": {
+      "hp": 106,
+      "atk": 130,
+      "def": 90,
+      "spa": 110,
+      "spd": 154,
+      "spe": 90
+    },
+    "generation": "generation-ii",
+    "image": "assets/official/0250.png",
+    "source": "https://www.pokemon.com/us/pokedex/ho-oh",
+    "tier": "L",
+    "scale": 3,
+    "model": "assets/models/0250.glb",
+    "color": "#cc4d3b",
+    "color2": "#9bbc69"
+  },
+  {
+    "num": 252,
+    "slug": "treecko",
+    "name_en": "Treecko",
+    "name_zh": "木守宫",
+    "genus_en": "Wood Gecko Pokémon",
+    "genus_zh": "林蜥宝可梦",
+    "category": "Wood Gecko",
+    "types": [
+      "Grass"
+    ],
+    "types_zh": [
+      "草"
+    ],
+    "weaknesses": [
+      "Fire",
+      "Bug",
+      "Flying",
+      "Poison",
+      "Ice"
+    ],
+    "weaknesses_zh": [
+      "火",
+      "虫",
+      "飞行",
+      "毒",
+      "冰"
+    ],
+    "height": "1' 08\"",
+    "weight": "11.0 lbs",
+    "height_m": 0.5,
+    "weight_kg": 5,
+    "abilities": [
+      "Overgrow"
+    ],
+    "abilities_zh": [
+      "茂盛"
+    ],
+    "ability_info": [
+      {
+        "name": "Overgrow",
+        "name_zh": "茂盛",
+        "desc": "Powers up Grass-type moves when the Pokémon’s HP is low.",
+        "desc_zh": "ＨＰ减少的时候， 草属性的招式威力会提高。"
+      }
+    ],
+    "desc": "The small hooks on the soles of its feet latch on to walls and ceilings, so it will never fall even while hanging upside down.",
+    "desc_zh": "在垂直的墙壁上也能轻快地攀爬。会用尾巴感知空气的湿度，以此来判断明天的天气。",
+    "gauge": {
+      "hp": 3,
+      "atk": 3,
+      "def": 3,
+      "spa": 4,
+      "spd": 4,
+      "spe": 5
+    },
+    "stats": {
+      "hp": 40,
+      "atk": 45,
+      "def": 35,
+      "spa": 65,
+      "spd": 55,
+      "spe": 70
+    },
+    "generation": "generation-iii",
+    "image": "assets/official/0252.png",
+    "source": "https://www.pokemon.com/us/pokedex/treecko",
+    "tier": "S",
+    "scale": 1,
+    "model": "assets/models/0252.glb",
+    "color": "#b5cf68",
+    "color2": "#73a861"
+  },
+  {
+    "num": 257,
+    "slug": "blaziken",
+    "name_en": "Blaziken",
+    "name_zh": "火焰鸡",
+    "genus_en": "Blaze Pokémon",
+    "genus_zh": "猛火宝可梦",
+    "category": "Blaze",
+    "types": [
+      "Fire",
+      "Fighting"
+    ],
+    "types_zh": [
+      "火",
+      "格斗"
+    ],
+    "weaknesses": [
+      "Water",
+      "Flying",
+      "Ground",
+      "Psychic"
+    ],
+    "weaknesses_zh": [
+      "水",
+      "飞行",
+      "地面",
+      "超能力"
+    ],
+    "height": "6' 03\"",
+    "weight": "114.6 lbs",
+    "height_m": 1.9,
+    "weight_kg": 52,
+    "abilities": [
+      "Blaze"
+    ],
+    "abilities_zh": [
+      "猛火"
+    ],
+    "ability_info": [
+      {
+        "name": "Blaze",
+        "name_zh": "猛火",
+        "desc": "Powers up Fire-type moves when the Pokémon’s HP is low.",
+        "desc_zh": "ＨＰ减少的时候， 火属性的招式威力会提高。"
+      }
+    ],
+    "desc": "It can jump powerfully enough to clear a 30-story building. It uses flaming punches to incinerate its opponents.",
+    "desc_zh": "有着能跃过３０层大楼的弹跳力。会用火焰拳将敌人烧成灰烬。",
+    "gauge": {
+      "hp": 5,
+      "atk": 8,
+      "def": 5,
+      "spa": 7,
+      "spd": 5,
+      "spe": 5
+    },
+    "stats": {
+      "hp": 80,
+      "atk": 120,
+      "def": 70,
+      "spa": 110,
+      "spd": 70,
+      "spe": 80
+    },
+    "generation": "generation-iii",
+    "image": "assets/official/0257.png",
+    "source": "https://www.pokemon.com/us/pokedex/blaziken",
+    "tier": "L",
+    "scale": 3,
+    "model": "assets/models/0257.glb",
+    "color": "#c76957",
+    "color2": "#e0c57a"
+  },
+  {
+    "num": 258,
+    "slug": "mudkip",
+    "name_en": "Mudkip",
+    "name_zh": "水跃鱼",
+    "genus_en": "Mud Fish Pokémon",
+    "genus_zh": "沼鱼宝可梦",
+    "category": "Mud Fish",
+    "types": [
+      "Water"
+    ],
+    "types_zh": [
+      "水"
+    ],
+    "weaknesses": [
+      "Grass",
+      "Electric"
+    ],
+    "weaknesses_zh": [
+      "草",
+      "电"
+    ],
+    "height": "1' 04\"",
+    "weight": "16.8 lbs",
+    "height_m": 0.4,
+    "weight_kg": 7.6,
+    "abilities": [
+      "Torrent"
+    ],
+    "abilities_zh": [
+      "激流"
+    ],
+    "ability_info": [
+      {
+        "name": "Torrent",
+        "name_zh": "激流",
+        "desc": "Powers up Water-type moves when the Pokémon’s HP is low.",
+        "desc_zh": "ＨＰ减少的时候， 水属性的招式威力会提高。"
+      }
+    ],
+    "desc": "It has the power to crush large boulders into pieces. To rest, it buries itself in mud at the bottom of a river.",
+    "desc_zh": "如果用大大的尾鳍划水的话，速度就会快速提升。身体虽小却充满了力量。",
+    "gauge": {
+      "hp": 3,
+      "atk": 5,
+      "def": 3,
+      "spa": 3,
+      "spd": 3,
+      "spe": 3
+    },
+    "stats": {
+      "hp": 50,
+      "atk": 70,
+      "def": 50,
+      "spa": 50,
+      "spd": 50,
+      "spe": 40
+    },
+    "generation": "generation-iii",
+    "image": "assets/official/0258.png",
+    "source": "https://www.pokemon.com/us/pokedex/mudkip",
+    "tier": "S",
+    "scale": 1,
+    "model": "assets/models/0258.glb",
+    "color": "#54a9d2",
+    "color2": "#dd9648"
+  },
+  {
+    "num": 260,
+    "slug": "swampert",
+    "name_en": "Swampert",
+    "name_zh": "巨沼怪",
+    "genus_en": "Mud Fish Pokémon",
+    "genus_zh": "沼鱼宝可梦",
+    "category": "Mud Fish",
+    "types": [
+      "Water",
+      "Ground"
+    ],
+    "types_zh": [
+      "水",
+      "地面"
+    ],
+    "weaknesses": [
+      "Grass"
+    ],
+    "weaknesses_zh": [
+      "草"
+    ],
+    "height": "4' 11\"",
+    "weight": "180.6 lbs",
+    "height_m": 1.5,
+    "weight_kg": 81.9,
+    "abilities": [
+      "Torrent"
+    ],
+    "abilities_zh": [
+      "激流"
+    ],
+    "ability_info": [
+      {
+        "name": "Torrent",
+        "name_zh": "激流",
+        "desc": "Powers up Water-type moves when the Pokémon’s HP is low.",
+        "desc_zh": "ＨＰ减少的时候， 水属性的招式威力会提高。"
+      }
+    ],
+    "desc": "This Pokémon is so strong that it can tow a large ship while it swims. It bashes down foes with a single swing of its thick arms.",
+    "desc_zh": "双臂硬如岩石，只要挥一挥就能击垮对手。会在美丽的沙滩筑巢。",
+    "gauge": {
+      "hp": 6,
+      "atk": 7,
+      "def": 6,
+      "spa": 5,
+      "spd": 6,
+      "spe": 4
+    },
+    "stats": {
+      "hp": 100,
+      "atk": 110,
+      "def": 90,
+      "spa": 85,
+      "spd": 90,
+      "spe": 60
+    },
+    "generation": "generation-iii",
+    "image": "assets/official/0260.png",
+    "source": "https://www.pokemon.com/us/pokedex/swampert",
+    "tier": "L",
+    "scale": 3,
+    "model": "assets/models/0260.glb",
+    "color": "#639ac7",
+    "color2": "#d4a47b"
+  },
+  {
+    "num": 282,
+    "slug": "gardevoir",
+    "name_en": "Gardevoir",
+    "name_zh": "沙奈朵",
+    "genus_en": "Embrace Pokémon",
+    "genus_zh": "包容宝可梦",
+    "category": "Embrace",
+    "types": [
+      "Psychic",
+      "Fairy"
+    ],
+    "types_zh": [
+      "超能力",
+      "妖精"
+    ],
+    "weaknesses": [
+      "Poison",
+      "Ghost",
+      "Steel"
+    ],
+    "weaknesses_zh": [
+      "毒",
+      "幽灵",
+      "钢"
+    ],
+    "height": "5' 03\"",
+    "weight": "106.7 lbs",
+    "height_m": 1.6,
+    "weight_kg": 48.4,
+    "abilities": [
+      "Synchronize",
+      "Trace"
+    ],
+    "abilities_zh": [
+      "同步",
+      "复制"
+    ],
+    "ability_info": [
+      {
+        "name": "Synchronize",
+        "name_zh": "同步",
+        "desc": "If the Pokémon is burned, paralyzed, or poisoned by another Pokémon, that Pokémon will be inflicted with the same status condition.",
+        "desc_zh": "将自己的中毒、麻痹 或灼伤状态传染给对手。"
+      },
+      {
+        "name": "Trace",
+        "name_zh": "复制",
+        "desc": "When it enters a battle, the Pokémon copies an opposing Pokémon’s Ability.",
+        "desc_zh": "出场时，复制对手的特性， 变为与之相同的特性。"
+      }
+    ],
+    "desc": "To protect its Trainer, it will expend all its psychic power to create a small black hole.",
+    "desc_zh": "有着预知未来的能力。在保护训练家的时候，会发挥出最强的力量。",
+    "gauge": {
+      "hp": 4,
+      "atk": 4,
+      "def": 4,
+      "spa": 8,
+      "spd": 7,
+      "spe": 5
+    },
+    "stats": {
+      "hp": 68,
+      "atk": 65,
+      "def": 65,
+      "spa": 125,
+      "spd": 115,
+      "spe": 80
+    },
+    "generation": "generation-iii",
+    "image": "assets/official/0282.png",
+    "source": "https://www.pokemon.com/us/pokedex/gardevoir",
+    "tier": "M",
+    "scale": 2,
+    "model": "assets/models/0282.glb",
+    "color": "#6fc763",
+    "color2": "#c2676e"
+  },
+  {
+    "num": 359,
+    "slug": "absol",
+    "name_en": "Absol",
+    "name_zh": "阿勃梭鲁",
+    "genus_en": "Disaster Pokémon",
+    "genus_zh": "灾祸宝可梦",
+    "category": "Disaster",
+    "types": [
+      "Dark"
+    ],
+    "types_zh": [
+      "恶"
+    ],
+    "weaknesses": [
+      "Bug",
+      "Fighting",
+      "Fairy"
+    ],
+    "weaknesses_zh": [
+      "虫",
+      "格斗",
+      "妖精"
+    ],
+    "height": "3' 11\"",
+    "weight": "103.6 lbs",
+    "height_m": 1.2,
+    "weight_kg": 47,
+    "abilities": [
+      "Pressure",
+      "Super Luck"
+    ],
+    "abilities_zh": [
+      "压迫感",
+      "超幸运"
+    ],
+    "ability_info": [
+      {
+        "name": "Pressure",
+        "name_zh": "压迫感",
+        "desc": "Puts other Pokémon under pressure, causing them to expend more PP to use their moves.",
+        "desc_zh": "给予对手压迫感， 大量减少其使用招式的ＰＰ。"
+      },
+      {
+        "name": "Super Luck",
+        "name_zh": "超幸运",
+        "desc": "The Pokémon is so lucky that the critical-hit ratios of its moves are boosted.",
+        "desc_zh": "因为拥有超幸运， 攻击容易击中对手的要害。"
+      }
+    ],
+    "desc": "It senses coming disasters and appears before people only to warn them of impending danger.",
+    "desc_zh": "能预感到灾害。据说只有在通知危险的时候才会出现在人们面前。",
+    "gauge": {
+      "hp": 4,
+      "atk": 8,
+      "def": 4,
+      "spa": 5,
+      "spd": 4,
+      "spe": 5
+    },
+    "stats": {
+      "hp": 65,
+      "atk": 130,
+      "def": 60,
+      "spa": 75,
+      "spd": 60,
+      "spe": 75
+    },
+    "generation": "generation-iii",
+    "image": "assets/official/0359.png",
+    "source": "https://www.pokemon.com/us/pokedex/absol",
+    "tier": "M",
+    "scale": 2,
+    "model": "assets/models/0359.glb",
+    "color": "#6382c7",
+    "color2": "#a55f68"
+  },
+  {
+    "num": 373,
+    "slug": "salamence",
+    "name_en": "Salamence",
+    "name_zh": "暴飞龙",
+    "genus_en": "Dragon Pokémon",
+    "genus_zh": "龙宝可梦",
+    "category": "Dragon",
+    "types": [
+      "Dragon",
+      "Flying"
+    ],
+    "types_zh": [
+      "龙",
+      "飞行"
+    ],
+    "weaknesses": [
+      "Rock",
+      "Ice",
+      "Dragon",
+      "Fairy"
+    ],
+    "weaknesses_zh": [
+      "岩石",
+      "冰",
+      "龙",
+      "妖精"
+    ],
+    "height": "4' 11\"",
+    "weight": "226.2 lbs",
+    "height_m": 1.5,
+    "weight_kg": 102.6,
+    "abilities": [
+      "Intimidate"
+    ],
+    "abilities_zh": [
+      "威吓"
+    ],
+    "ability_info": [
+      {
+        "name": "Intimidate",
+        "name_zh": "威吓",
+        "desc": "When the Pokémon enters a battle, it intimidates opposing Pokémon and makes them cower, lowering their Attack stats.",
+        "desc_zh": "出场时威吓对手， 让其退缩， 降低对手的攻击。"
+      }
+    ],
+    "desc": "It flies around on its wings, which have grown in at last. In its happiness, it gushes hot flames, burning up everything it passes over.",
+    "desc_zh": "一旦生气就会大闹。一边在空中飞行，一边用火把地面上的山野燃烧殆尽。",
+    "gauge": {
+      "hp": 6,
+      "atk": 8,
+      "def": 5,
+      "spa": 7,
+      "spd": 5,
+      "spe": 6
+    },
+    "stats": {
+      "hp": 95,
+      "atk": 135,
+      "def": 80,
+      "spa": 110,
+      "spd": 80,
+      "spe": 100
+    },
+    "generation": "generation-iii",
+    "image": "assets/official/0373.png",
+    "source": "https://www.pokemon.com/us/pokedex/salamence",
+    "tier": "L",
+    "scale": 3,
+    "model": "assets/models/0373.glb",
+    "color": "#c7606e",
+    "color2": "#529eb5"
+  },
+  {
+    "num": 376,
+    "slug": "metagross",
+    "name_en": "Metagross",
+    "name_zh": "巨金怪",
+    "genus_en": "Iron Leg Pokémon",
+    "genus_zh": "铁足宝可梦",
+    "category": "Iron Leg",
+    "types": [
+      "Steel",
+      "Psychic"
+    ],
+    "types_zh": [
+      "钢",
+      "超能力"
+    ],
+    "weaknesses": [
+      "Fire",
+      "Ground",
+      "Ghost",
+      "Dark"
+    ],
+    "weaknesses_zh": [
+      "火",
+      "地面",
+      "幽灵",
+      "恶"
+    ],
+    "height": "5' 03\"",
+    "weight": "1212.5 lbs",
+    "height_m": 1.6,
+    "weight_kg": 550,
+    "abilities": [
+      "Clear Body"
+    ],
+    "abilities_zh": [
+      "恒净之躯"
+    ],
+    "ability_info": [
+      {
+        "name": "Clear Body",
+        "name_zh": "恒净之躯",
+        "desc": "Prevents other Pokémon’s moves or Abilities from lowering the Pokémon’s stats.",
+        "desc_zh": "不会因为对手的招式或特性 而被降低能力。"
+      }
+    ],
+    "desc": "It folds its four legs when flying. Its four brains are said to be superior to a supercomputer.",
+    "desc_zh": "由金属怪组合生成。拥有４个大脑的巨金怪有着堪比超级计算机的智商。",
+    "gauge": {
+      "hp": 5,
+      "atk": 8,
+      "def": 8,
+      "spa": 6,
+      "spd": 6,
+      "spe": 5
+    },
+    "stats": {
+      "hp": 80,
+      "atk": 135,
+      "def": 130,
+      "spa": 95,
+      "spd": 90,
+      "spe": 70
+    },
+    "generation": "generation-iii",
+    "image": "assets/official/0376.png",
+    "source": "https://www.pokemon.com/us/pokedex/metagross",
+    "tier": "L",
+    "scale": 3,
+    "model": "assets/models/0376.glb",
+    "color": "#63a2c7",
+    "color2": "#9e4950"
+  },
+  {
+    "num": 387,
+    "slug": "turtwig",
+    "name_en": "Turtwig",
+    "name_zh": "草苗龟",
+    "genus_en": "Tiny Leaf Pokémon",
+    "genus_zh": "嫩叶宝可梦",
+    "category": "Tiny Leaf",
+    "types": [
+      "Grass"
+    ],
+    "types_zh": [
+      "草"
+    ],
+    "weaknesses": [
+      "Fire",
+      "Bug",
+      "Flying",
+      "Poison",
+      "Ice"
+    ],
+    "weaknesses_zh": [
+      "火",
+      "虫",
+      "飞行",
+      "毒",
+      "冰"
+    ],
+    "height": "1' 04\"",
+    "weight": "22.5 lbs",
+    "height_m": 0.4,
+    "weight_kg": 10.2,
+    "abilities": [
+      "Overgrow"
+    ],
+    "abilities_zh": [
+      "茂盛"
+    ],
+    "ability_info": [
+      {
+        "name": "Overgrow",
+        "name_zh": "茂盛",
+        "desc": "Powers up Grass-type moves when the Pokémon’s HP is low.",
+        "desc_zh": "ＨＰ减少的时候， 草属性的招式威力会提高。"
+      }
+    ],
+    "desc": "The shell on its back is made of soil. If the shell is moist to the touch, Turtwig is very healthy.",
+    "desc_zh": "沐浴着阳光，用全身进行光合作用。甲壳是泥土变硬后形成的。",
+    "gauge": {
+      "hp": 4,
+      "atk": 4,
+      "def": 4,
+      "spa": 3,
+      "spd": 4,
+      "spe": 2
+    },
+    "stats": {
+      "hp": 55,
+      "atk": 68,
+      "def": 64,
+      "spa": 45,
+      "spd": 55,
+      "spe": 31
+    },
+    "generation": "generation-iv",
+    "image": "assets/official/0387.png",
+    "source": "https://www.pokemon.com/us/pokedex/turtwig",
+    "tier": "S",
+    "scale": 1,
+    "model": "assets/models/0387.glb",
+    "color": "#c7b062",
+    "color2": "#accb76"
+  },
+  {
+    "num": 392,
+    "slug": "infernape",
+    "name_en": "Infernape",
+    "name_zh": "烈焰猴",
+    "genus_en": "Flame Pokémon",
+    "genus_zh": "火焰宝可梦",
+    "category": "Flame",
+    "types": [
+      "Fire",
+      "Fighting"
+    ],
+    "types_zh": [
+      "火",
+      "格斗"
+    ],
+    "weaknesses": [
+      "Water",
+      "Flying",
+      "Ground",
+      "Psychic"
+    ],
+    "weaknesses_zh": [
+      "水",
+      "飞行",
+      "地面",
+      "超能力"
+    ],
+    "height": "3' 11\"",
+    "weight": "121.3 lbs",
+    "height_m": 1.2,
+    "weight_kg": 55,
+    "abilities": [
+      "Blaze"
+    ],
+    "abilities_zh": [
+      "猛火"
+    ],
+    "ability_info": [
+      {
+        "name": "Blaze",
+        "name_zh": "猛火",
+        "desc": "Powers up Fire-type moves when the Pokémon’s HP is low.",
+        "desc_zh": "ＨＰ减少的时候， 火属性的招式威力会提高。"
+      }
+    ],
+    "desc": "This Pokémon confounds opponents with its speed. It uses all its limbs to fight in its own unique style.",
+    "desc_zh": "会使用手脚缠绕着火焰的独特格斗技，无论什么样的对手都会勇敢对抗。",
+    "gauge": {
+      "hp": 5,
+      "atk": 7,
+      "def": 5,
+      "spa": 7,
+      "spd": 5,
+      "spe": 7
+    },
+    "stats": {
+      "hp": 76,
+      "atk": 104,
+      "def": 71,
+      "spa": 104,
+      "spd": 71,
+      "spe": 108
+    },
+    "generation": "generation-iv",
+    "image": "assets/official/0392.png",
+    "source": "https://www.pokemon.com/us/pokedex/infernape",
+    "tier": "M",
+    "scale": 2,
+    "model": "assets/models/0392.glb",
+    "color": "#c76a51",
+    "color2": "#d1b658"
+  },
+  {
+    "num": 393,
+    "slug": "piplup",
+    "name_en": "Piplup",
+    "name_zh": "波加曼",
+    "genus_en": "Penguin Pokémon",
+    "genus_zh": "企鹅宝可梦",
+    "category": "Penguin",
+    "types": [
+      "Water"
+    ],
+    "types_zh": [
+      "水"
+    ],
+    "weaknesses": [
+      "Grass",
+      "Electric"
+    ],
+    "weaknesses_zh": [
+      "草",
+      "电"
+    ],
+    "height": "1' 04\"",
+    "weight": "11.5 lbs",
+    "height_m": 0.4,
+    "weight_kg": 5.2,
+    "abilities": [
+      "Torrent"
+    ],
+    "abilities_zh": [
+      "激流"
+    ],
+    "ability_info": [
+      {
+        "name": "Torrent",
+        "name_zh": "激流",
+        "desc": "Powers up Water-type moves when the Pokémon’s HP is low.",
+        "desc_zh": "ＨＰ减少的时候， 水属性的招式威力会提高。"
+      }
+    ],
+    "desc": "A poor walker, it often falls down. However, its strong pride makes it puff up its chest without a care.",
+    "desc_zh": "讨厌被别人照顾。因为不听训练家的指示，所以要和它关系变好是很困难的。",
+    "gauge": {
+      "hp": 4,
+      "atk": 3,
+      "def": 4,
+      "spa": 4,
+      "spd": 4,
+      "spe": 3
+    },
+    "stats": {
+      "hp": 53,
+      "atk": 51,
+      "def": 53,
+      "spa": 61,
+      "spd": 56,
+      "spe": 40
+    },
+    "generation": "generation-iv",
+    "image": "assets/official/0393.png",
+    "source": "https://www.pokemon.com/us/pokedex/piplup",
+    "tier": "S",
+    "scale": 1,
+    "model": "assets/models/0393.glb",
+    "color": "#5192c7",
+    "color2": "#c5ad40"
+  },
+  {
+    "num": 395,
+    "slug": "empoleon",
+    "name_en": "Empoleon",
+    "name_zh": "帝王拿波",
+    "genus_en": "Emperor Pokémon",
+    "genus_zh": "皇帝宝可梦",
+    "category": "Emperor",
+    "types": [
+      "Water",
+      "Steel"
+    ],
+    "types_zh": [
+      "水",
+      "钢"
+    ],
+    "weaknesses": [
+      "Electric",
+      "Ground",
+      "Fighting"
+    ],
+    "weaknesses_zh": [
+      "电",
+      "地面",
+      "格斗"
+    ],
+    "height": "5' 07\"",
+    "weight": "186.3 lbs",
+    "height_m": 1.7,
+    "weight_kg": 84.5,
+    "abilities": [
+      "Torrent"
+    ],
+    "abilities_zh": [
+      "激流"
+    ],
+    "ability_info": [
+      {
+        "name": "Torrent",
+        "name_zh": "激流",
+        "desc": "Powers up Water-type moves when the Pokémon’s HP is low.",
+        "desc_zh": "ＨＰ减少的时候， 水属性的招式威力会提高。"
+      }
+    ],
+    "desc": "If anyone were to hurt its pride, it would slash them in two with wings that can cleave through an ice floe.",
+    "desc_zh": "虽然不会挑起无谓的争斗，但对于威胁到群体安全的敌人，会毫不留情地将其击垮。",
+    "gauge": {
+      "hp": 5,
+      "atk": 6,
+      "def": 6,
+      "spa": 7,
+      "spd": 6,
+      "spe": 4
+    },
+    "stats": {
+      "hp": 84,
+      "atk": 86,
+      "def": 88,
+      "spa": 111,
+      "spd": 101,
+      "spe": 60
+    },
+    "generation": "generation-iv",
+    "image": "assets/official/0395.png",
+    "source": "https://www.pokemon.com/us/pokedex/empoleon",
+    "tier": "L",
+    "scale": 3,
+    "model": "assets/models/0395.glb",
+    "color": "#6391c7",
+    "color2": "#be965a"
+  },
+  {
+    "num": 445,
+    "slug": "garchomp",
+    "name_en": "Garchomp",
+    "name_zh": "烈咬陆鲨",
+    "genus_en": "Mach Pokémon",
+    "genus_zh": "音速宝可梦",
+    "category": "Mach",
+    "types": [
+      "Dragon",
+      "Ground"
+    ],
+    "types_zh": [
+      "龙",
+      "地面"
+    ],
+    "weaknesses": [
+      "Ice",
+      "Dragon",
+      "Fairy"
+    ],
+    "weaknesses_zh": [
+      "冰",
+      "龙",
+      "妖精"
+    ],
+    "height": "6' 03\"",
+    "weight": "209.4 lbs",
+    "height_m": 1.9,
+    "weight_kg": 95,
+    "abilities": [
+      "Sand Veil"
+    ],
+    "abilities_zh": [
+      "沙隐"
+    ],
+    "ability_info": [
+      {
+        "name": "Sand Veil",
+        "name_zh": "沙隐",
+        "desc": "Boosts the Pokémon’s evasiveness in a sandstorm.",
+        "desc_zh": "在沙暴的时候， 闪避率会提高。"
+      }
+    ],
+    "desc": "It flies at speeds equal to a jet fighter plane. It never allows its prey to escape.",
+    "desc_zh": "以不逊色于喷气式战斗机的速度在天空中飞行。被盯上的猎物根本无处可逃。",
+    "gauge": {
+      "hp": 7,
+      "atk": 8,
+      "def": 6,
+      "spa": 5,
+      "spd": 5,
+      "spe": 6
+    },
+    "stats": {
+      "hp": 108,
+      "atk": 130,
+      "def": 95,
+      "spa": 80,
+      "spd": 85,
+      "spe": 102
+    },
+    "generation": "generation-iv",
+    "image": "assets/official/0445.png",
+    "source": "https://www.pokemon.com/us/pokedex/garchomp",
+    "tier": "L",
+    "scale": 3,
+    "model": "assets/models/0445.glb",
+    "color": "#6376c7",
+    "color2": "#c25e49"
+  },
+  {
+    "num": 448,
+    "slug": "lucario",
+    "name_en": "Lucario",
+    "name_zh": "路卡利欧",
+    "genus_en": "Aura Pokémon",
+    "genus_zh": "波导宝可梦",
+    "category": "Aura",
+    "types": [
+      "Fighting",
+      "Steel"
+    ],
+    "types_zh": [
+      "格斗",
+      "钢"
+    ],
+    "weaknesses": [
+      "Fire",
+      "Ground",
+      "Fighting"
+    ],
+    "weaknesses_zh": [
+      "火",
+      "地面",
+      "格斗"
+    ],
+    "height": "3' 11\"",
+    "weight": "119.0 lbs",
+    "height_m": 1.2,
+    "weight_kg": 54,
+    "abilities": [
+      "Steadfast",
+      "Inner Focus"
+    ],
+    "abilities_zh": [
+      "不屈之心",
+      "精神力"
+    ],
+    "ability_info": [
+      {
+        "name": "Steadfast",
+        "name_zh": "不屈之心",
+        "desc": "The Pokémon’s determination boosts its Speed stat every time it flinches.",
+        "desc_zh": "每次畏缩时， 不屈之心就会燃起， 速度也会提高。"
+      },
+      {
+        "name": "Inner Focus",
+        "name_zh": "精神力",
+        "desc": "The Pokémon’s intense focus prevents it from flinching or being affected by Intimidate.",
+        "desc_zh": "拥有经过锻炼的精神， 而不会因对手的攻击而畏缩。 对威吓也毫不动摇。"
+      }
+    ],
+    "desc": "By reading the auras of all things, it can tell how others are feeling from over half a mile away.",
+    "desc_zh": "通过读取所有东西发出的波导，远在１公里以外的对手的情绪也能掌握。",
+    "gauge": {
+      "hp": 5,
+      "atk": 7,
+      "def": 5,
+      "spa": 7,
+      "spd": 5,
+      "spe": 6
+    },
+    "stats": {
+      "hp": 70,
+      "atk": 110,
+      "def": 70,
+      "spa": 115,
+      "spd": 70,
+      "spe": 90
+    },
+    "generation": "generation-iv",
+    "image": "assets/official/0448.png",
+    "source": "https://www.pokemon.com/us/pokedex/lucario",
+    "tier": "M",
+    "scale": 2,
+    "model": "assets/models/0448.glb",
+    "color": "#63abc7",
+    "color2": "#d5bb7b"
+  },
+  {
+    "num": 487,
+    "slug": "giratina",
+    "name_en": "Giratina",
+    "name_zh": "骑拉帝纳",
+    "genus_en": "Renegade Pokémon",
+    "genus_zh": "反抗宝可梦",
+    "category": "Renegade",
+    "types": [
+      "Ghost",
+      "Dragon"
+    ],
+    "types_zh": [
+      "幽灵",
+      "龙"
+    ],
+    "weaknesses": [
+      "Ice",
+      "Ghost",
+      "Dragon",
+      "Dark",
+      "Fairy"
+    ],
+    "weaknesses_zh": [
+      "冰",
+      "幽灵",
+      "龙",
+      "恶",
+      "妖精"
+    ],
+    "height": "14' 09\"",
+    "weight": "1653.5 lbs",
+    "height_m": 4.5,
+    "weight_kg": 750,
+    "abilities": [
+      "Pressure"
+    ],
+    "abilities_zh": [
+      "压迫感"
+    ],
+    "ability_info": [
+      {
+        "name": "Pressure",
+        "name_zh": "压迫感",
+        "desc": "Puts other Pokémon under pressure, causing them to expend more PP to use their moves.",
+        "desc_zh": "给予对手压迫感， 大量减少其使用招式的ＰＰ。"
+      }
+    ],
+    "desc": "This Pokémon is said to live in a world on the reverse side of ours, where common knowledge is distorted and strange.",
+    "desc_zh": "洗翠地区自古流传着这样一句话：强光照而暗影生。在本人的想象中，暗影指的正是这种宝可梦。",
+    "gauge": {
+      "hp": 9,
+      "atk": 6,
+      "def": 8,
+      "spa": 6,
+      "spd": 8,
+      "spe": 6
+    },
+    "stats": {
+      "hp": 150,
+      "atk": 100,
+      "def": 120,
+      "spa": 100,
+      "spd": 120,
+      "spe": 90
+    },
+    "generation": "generation-iv",
+    "image": "assets/official/0487.png",
+    "source": "https://www.pokemon.com/us/pokedex/giratina",
+    "tier": "L",
+    "scale": 3,
+    "model": "assets/models/0487.glb",
+    "color": "#c7af63",
+    "color2": "#9e5658"
+  },
+  {
+    "num": 494,
+    "slug": "victini",
+    "name_en": "Victini",
+    "name_zh": "比克提尼",
+    "genus_en": "Victory Pokémon",
+    "genus_zh": "胜利宝可梦",
+    "category": "Victory",
+    "types": [
+      "Psychic",
+      "Fire"
+    ],
+    "types_zh": [
+      "超能力",
+      "火"
+    ],
+    "weaknesses": [
+      "Water",
+      "Rock",
+      "Ground",
+      "Ghost",
+      "Dark"
+    ],
+    "weaknesses_zh": [
+      "水",
+      "岩石",
+      "地面",
+      "幽灵",
+      "恶"
+    ],
+    "height": "1' 04\"",
+    "weight": "8.8 lbs",
+    "height_m": 0.4,
+    "weight_kg": 4,
+    "abilities": [
+      "Victory Star"
+    ],
+    "abilities_zh": [
+      "胜利之星"
+    ],
+    "ability_info": [
+      {
+        "name": "Victory Star",
+        "name_zh": "胜利之星",
+        "desc": "Boosts the accuracy of the Pokémon and its allies.",
+        "desc_zh": "自己和同伴的命中率会提高。"
+      }
+    ],
+    "desc": "This Pokémon brings victory. It is said that Trainers with Victini always win, regardless of the type of encounter.",
+    "desc_zh": null,
+    "gauge": {
+      "hp": 6,
+      "atk": 6,
+      "def": 6,
+      "spa": 6,
+      "spd": 6,
+      "spe": 6
+    },
+    "stats": {
+      "hp": 100,
+      "atk": 100,
+      "def": 100,
+      "spa": 100,
+      "spd": 100,
+      "spe": 100
+    },
+    "generation": "generation-v",
+    "image": "assets/official/0494.png",
+    "source": "https://www.pokemon.com/us/pokedex/victini",
+    "tier": "S",
+    "scale": 1,
+    "model": "assets/models/0494.glb",
+    "color": "#e17b53",
+    "color2": "#e2c883"
+  },
+  {
+    "num": 495,
+    "slug": "snivy",
+    "name_en": "Snivy",
+    "name_zh": "藤藤蛇",
+    "genus_en": "Grass Snake Pokémon",
+    "genus_zh": "草蛇宝可梦",
+    "category": "Grass Snake",
+    "types": [
+      "Grass"
+    ],
+    "types_zh": [
+      "草"
+    ],
+    "weaknesses": [
+      "Fire",
+      "Bug",
+      "Flying",
+      "Poison",
+      "Ice"
+    ],
+    "weaknesses_zh": [
+      "火",
+      "虫",
+      "飞行",
+      "毒",
+      "冰"
+    ],
+    "height": "2' 00\"",
+    "weight": "17.9 lbs",
+    "height_m": 0.6,
+    "weight_kg": 8.1,
+    "abilities": [
+      "Overgrow"
+    ],
+    "abilities_zh": [
+      "茂盛"
+    ],
+    "ability_info": [
+      {
+        "name": "Overgrow",
+        "name_zh": "茂盛",
+        "desc": "Powers up Grass-type moves when the Pokémon’s HP is low.",
+        "desc_zh": "ＨＰ减少的时候， 草属性的招式威力会提高。"
+      }
+    ],
+    "desc": "The leaf on Snivy’s tail generates energy when exposed to sunlight, making Snivy swifter and adding an edge to its moves.",
+    "desc_zh": "性情上不喜欢聚在一起。在生活中能灵活运用藤蔓来代替短短的手臂。",
+    "gauge": {
+      "hp": 3,
+      "atk": 3,
+      "def": 4,
+      "spa": 3,
+      "spd": 4,
+      "spe": 4
+    },
+    "stats": {
+      "hp": 45,
+      "atk": 45,
+      "def": 55,
+      "spa": 45,
+      "spd": 55,
+      "spe": 63
+    },
+    "generation": "generation-v",
+    "image": "assets/official/0495.png",
+    "source": "https://www.pokemon.com/us/pokedex/snivy",
+    "tier": "S",
+    "scale": 1,
+    "model": "assets/models/0495.glb",
+    "color": "#ccb85e",
+    "color2": "#609e5b"
+  },
+  {
+    "num": 571,
+    "slug": "zoroark",
+    "name_en": "Zoroark",
+    "name_zh": "索罗亚克",
+    "genus_en": "Illusion Fox Pokémon",
+    "genus_zh": "妖狐宝可梦",
+    "category": "Illusion Fox",
+    "types": [
+      "Dark"
+    ],
+    "types_zh": [
+      "恶"
+    ],
+    "weaknesses": [
+      "Bug",
+      "Fighting",
+      "Fairy"
+    ],
+    "weaknesses_zh": [
+      "虫",
+      "格斗",
+      "妖精"
+    ],
+    "height": "5' 03\"",
+    "weight": "178.8 lbs",
+    "height_m": 1.6,
+    "weight_kg": 81.1,
+    "abilities": [
+      "Illusion"
+    ],
+    "abilities_zh": [
+      "幻觉"
+    ],
+    "ability_info": [
+      {
+        "name": "Illusion",
+        "name_zh": "幻觉",
+        "desc": "The Pokémon fools opponents by entering battle disguised as the last Pokémon in its Trainer’s party.",
+        "desc_zh": "假扮成同行队伍中的 最后一只宝可梦出场， 迷惑对手。"
+      }
+    ],
+    "desc": "Stories say those who tried to catch Zoroark were trapped in an illusion and punished.",
+    "desc_zh": "拥有一下子迷惑许多人的力量。展现出虚幻的景色来保护自己的住所。",
+    "gauge": {
+      "hp": 4,
+      "atk": 7,
+      "def": 4,
+      "spa": 8,
+      "spd": 4,
+      "spe": 7
+    },
+    "stats": {
+      "hp": 60,
+      "atk": 105,
+      "def": 60,
+      "spa": 120,
+      "spd": 60,
+      "spe": 105
+    },
+    "generation": "generation-v",
+    "image": "assets/official/0571.png",
+    "source": "https://www.pokemon.com/us/pokedex/zoroark",
+    "tier": "M",
+    "scale": 2,
+    "model": "assets/models/0571.glb",
+    "color": "#c74c5e",
+    "color2": "#7c5c9e"
+  },
+  {
+    "num": 607,
+    "slug": "litwick",
+    "name_en": "Litwick",
+    "name_zh": "烛光灵",
+    "genus_en": "Candle Pokémon",
+    "genus_zh": "蜡烛宝可梦",
+    "category": "Candle",
+    "types": [
+      "Ghost",
+      "Fire"
+    ],
+    "types_zh": [
+      "幽灵",
+      "火"
+    ],
+    "weaknesses": [
+      "Water",
+      "Rock",
+      "Ground",
+      "Ghost",
+      "Dark"
+    ],
+    "weaknesses_zh": [
+      "水",
+      "岩石",
+      "地面",
+      "幽灵",
+      "恶"
+    ],
+    "height": "1' 00\"",
+    "weight": "6.8 lbs",
+    "height_m": 0.3,
+    "weight_kg": 3.1,
+    "abilities": [
+      "Flash Fire",
+      "Flame Body"
+    ],
+    "abilities_zh": [
+      "引火",
+      "火焰之躯"
+    ],
+    "ability_info": [
+      {
+        "name": "Flash Fire",
+        "name_zh": "引火",
+        "desc": "If hit by a Fire-type move, the Pokémon absorbs the flames and uses them to power up its own Fire-type moves.",
+        "desc_zh": "受到火属性的招式攻击时， 吸收火焰，自己使出的 火属性招式会变强。"
+      },
+      {
+        "name": "Flame Body",
+        "name_zh": "火焰之躯",
+        "desc": "Contact with the Pokémon may burn the attacker.",
+        "desc_zh": "有时会让接触到自己的 对手变为灼伤状态。"
+      }
+    ],
+    "desc": "Its flame is usually out, but it starts shining when Litwick absorbs life-force from people or Pokémon.",
+    "desc_zh": "烛光灵点亮的烛光是靠吸取人和宝可梦的生命力来燃烧的。",
+    "gauge": {
+      "hp": 3,
+      "atk": 2,
+      "def": 4,
+      "spa": 4,
+      "spd": 4,
+      "spe": 2
+    },
+    "stats": {
+      "hp": 50,
+      "atk": 30,
+      "def": 55,
+      "spa": 65,
+      "spd": 55,
+      "spe": 20
+    },
+    "generation": "generation-v",
+    "image": "assets/official/0607.png",
+    "source": "https://www.pokemon.com/us/pokedex/litwick",
+    "tier": "S",
+    "scale": 1,
+    "model": "assets/models/0607.glb",
+    "color": "#637fc7",
+    "color2": "#a89b54"
+  },
+  {
+    "num": 609,
+    "slug": "chandelure",
+    "name_en": "Chandelure",
+    "name_zh": "水晶灯火灵",
+    "genus_en": "Luring Pokémon",
+    "genus_zh": "引诱宝可梦",
+    "category": "Luring",
+    "types": [
+      "Ghost",
+      "Fire"
+    ],
+    "types_zh": [
+      "幽灵",
+      "火"
+    ],
+    "weaknesses": [
+      "Water",
+      "Rock",
+      "Ground",
+      "Ghost",
+      "Dark"
+    ],
+    "weaknesses_zh": [
+      "水",
+      "岩石",
+      "地面",
+      "幽灵",
+      "恶"
+    ],
+    "height": "3' 03\"",
+    "weight": "75.6 lbs",
+    "height_m": 1,
+    "weight_kg": 34.3,
+    "abilities": [
+      "Flash Fire",
+      "Flame Body"
+    ],
+    "abilities_zh": [
+      "引火",
+      "火焰之躯"
+    ],
+    "ability_info": [
+      {
+        "name": "Flash Fire",
+        "name_zh": "引火",
+        "desc": "If hit by a Fire-type move, the Pokémon absorbs the flames and uses them to power up its own Fire-type moves.",
+        "desc_zh": "受到火属性的招式攻击时， 吸收火焰，自己使出的 火属性招式会变强。"
+      },
+      {
+        "name": "Flame Body",
+        "name_zh": "火焰之躯",
+        "desc": "Contact with the Pokémon may burn the attacker.",
+        "desc_zh": "有时会让接触到自己的 对手变为灼伤状态。"
+      }
+    ],
+    "desc": "Being consumed in Chandelure’s flame burns up the spirit, leaving the body behind.",
+    "desc_zh": "如果被水晶灯火灵的火焰包围，魂魄就会被吸取燃烧。只剩下行尸走肉。",
+    "gauge": {
+      "hp": 4,
+      "atk": 4,
+      "def": 6,
+      "spa": 9,
+      "spd": 6,
+      "spe": 5
+    },
+    "stats": {
+      "hp": 60,
+      "atk": 55,
+      "def": 90,
+      "spa": 145,
+      "spd": 90,
+      "spe": 80
+    },
+    "generation": "generation-v",
+    "image": "assets/official/0609.png",
+    "source": "https://www.pokemon.com/us/pokedex/chandelure",
+    "tier": "M",
+    "scale": 2,
+    "model": "assets/models/0609.glb",
+    "color": "#6663c7",
+    "color2": "#b4a350"
+  },
+  {
+    "num": 643,
+    "slug": "reshiram",
+    "name_en": "Reshiram",
+    "name_zh": "莱希拉姆",
+    "genus_en": "Vast White Pokémon",
+    "genus_zh": "白阳宝可梦",
+    "category": "Vast White",
+    "types": [
+      "Dragon",
+      "Fire"
+    ],
+    "types_zh": [
+      "龙",
+      "火"
+    ],
+    "weaknesses": [
+      "Rock",
+      "Ground",
+      "Dragon"
+    ],
+    "weaknesses_zh": [
+      "岩石",
+      "地面",
+      "龙"
+    ],
+    "height": "10' 06\"",
+    "weight": "727.5 lbs",
+    "height_m": 3.2,
+    "weight_kg": 330,
+    "abilities": [
+      "Turboblaze"
+    ],
+    "abilities_zh": [
+      "涡轮火焰"
+    ],
+    "ability_info": [
+      {
+        "name": "Turboblaze",
+        "name_zh": "涡轮火焰",
+        "desc": "The Pokémon’s moves are unimpeded by the Ability of the target.",
+        "desc_zh": "可以不受对手特性的干扰， 向对手使出招式。"
+      }
+    ],
+    "desc": "This legendary Pokémon can scorch the world with fire. It helps those who want to build a world of truth.",
+    "desc_zh": "在神话的叙述里，如果人类 蔑视真实、放纵欲望，它就会 用火焰烧尽他们的王国。",
+    "gauge": {
+      "hp": 6,
+      "atk": 8,
+      "def": 6,
+      "spa": 9,
+      "spd": 8,
+      "spe": 6
+    },
+    "stats": {
+      "hp": 100,
+      "atk": 120,
+      "def": 100,
+      "spa": 150,
+      "spd": 120,
+      "spe": 90
+    },
+    "generation": "generation-v",
+    "image": "assets/official/0643.png",
+    "source": "https://www.pokemon.com/us/pokedex/reshiram",
+    "tier": "L",
+    "scale": 3,
+    "model": "assets/models/0643.glb",
+    "color": "#6380c7",
+    "color2": "#906cba"
+  },
+  {
+    "num": 644,
+    "slug": "zekrom",
+    "name_en": "Zekrom",
+    "name_zh": "捷克罗姆",
+    "genus_en": "Deep Black Pokémon",
+    "genus_zh": "深黑宝可梦",
+    "category": "Deep Black",
+    "types": [
+      "Dragon",
+      "Electric"
+    ],
+    "types_zh": [
+      "龙",
+      "电"
+    ],
+    "weaknesses": [
+      "Ice",
+      "Ground",
+      "Dragon",
+      "Fairy"
+    ],
+    "weaknesses_zh": [
+      "冰",
+      "地面",
+      "龙",
+      "妖精"
+    ],
+    "height": "9' 06\"",
+    "weight": "760.6 lbs",
+    "height_m": 2.9,
+    "weight_kg": 345,
+    "abilities": [
+      "Teravolt"
+    ],
+    "abilities_zh": [
+      "兆级电压"
+    ],
+    "ability_info": [
+      {
+        "name": "Teravolt",
+        "name_zh": "兆级电压",
+        "desc": "The Pokémon’s moves are unimpeded by the Ability of the target.",
+        "desc_zh": "可以不受对手特性的干扰，向对手使出招式。"
+      }
+    ],
+    "desc": "Concealing itself in lightning clouds, it flies throughout the Unova region. It creates electricity in its tail.",
+    "desc_zh": "用尾巴制造电力，把全身藏在雷云里在合众地方的天空中飞行。会帮助构建理想世界的人。",
+    "gauge": {
+      "hp": 6,
+      "atk": 9,
+      "def": 8,
+      "spa": 8,
+      "spd": 6,
+      "spe": 6
+    },
+    "stats": {
+      "hp": 100,
+      "atk": 150,
+      "def": 120,
+      "spa": 120,
+      "spd": 100,
+      "spe": 90
+    },
+    "generation": "generation-v",
+    "image": "assets/official/0644.png",
+    "source": "https://www.pokemon.com/us/pokedex/zekrom",
+    "tier": "L",
+    "scale": 3,
+    "model": "assets/models/0644.glb",
+    "color": "#2b3956",
+    "color2": "#2cb0ff"
+  },
+  {
+    "num": 653,
+    "slug": "fennekin",
+    "name_en": "Fennekin",
+    "name_zh": "火狐狸",
+    "genus_en": "Fox Pokémon",
+    "genus_zh": "狐狸宝可梦",
+    "category": "Fox",
+    "types": [
+      "Fire"
+    ],
+    "types_zh": [
+      "火"
+    ],
+    "weaknesses": [
+      "Water",
+      "Rock",
+      "Ground"
+    ],
+    "weaknesses_zh": [
+      "水",
+      "岩石",
+      "地面"
+    ],
+    "height": "1' 04\"",
+    "weight": "20.7 lbs",
+    "height_m": 0.4,
+    "weight_kg": 9.4,
+    "abilities": [
+      "Blaze"
+    ],
+    "abilities_zh": [
+      "猛火"
+    ],
+    "ability_info": [
+      {
+        "name": "Blaze",
+        "name_zh": "猛火",
+        "desc": "Powers up Fire-type moves when the Pokémon’s HP is low.",
+        "desc_zh": "ＨＰ减少的时候， 火属性的招式威力会提高。"
+      }
+    ],
+    "desc": "This Pokémon gets worked up easily. Its body can also overheat, so it uses its ears to dissipate the heat and calm down.",
+    "desc_zh": "吃小树枝后就会变得充满活力，会从大大的耳朵里喷出超过摄氏２００度的热气。",
+    "gauge": {
+      "hp": 3,
+      "atk": 3,
+      "def": 3,
+      "spa": 4,
+      "spd": 4,
+      "spe": 4
+    },
+    "stats": {
+      "hp": 40,
+      "atk": 45,
+      "def": 40,
+      "spa": 62,
+      "spd": 60,
+      "spe": 60
+    },
+    "generation": "generation-vi",
+    "image": "assets/official/0653.png",
+    "source": "https://www.pokemon.com/us/pokedex/fennekin",
+    "tier": "S",
+    "scale": 1,
+    "model": "assets/models/0653.glb",
+    "color": "#e2ce71",
+    "color2": "#db6742"
+  },
+  {
+    "num": 656,
+    "slug": "froakie",
+    "name_en": "Froakie",
+    "name_zh": "呱呱泡蛙",
+    "genus_en": "Bubble Frog Pokémon",
+    "genus_zh": "泡蛙宝可梦",
+    "category": "Bubble Frog",
+    "types": [
+      "Water"
+    ],
+    "types_zh": [
+      "水"
+    ],
+    "weaknesses": [
+      "Grass",
+      "Electric"
+    ],
+    "weaknesses_zh": [
+      "草",
+      "电"
+    ],
+    "height": "1' 00\"",
+    "weight": "15.4 lbs",
+    "height_m": 0.3,
+    "weight_kg": 7,
+    "abilities": [
+      "Torrent"
+    ],
+    "abilities_zh": [
+      "激流"
+    ],
+    "ability_info": [
+      {
+        "name": "Torrent",
+        "name_zh": "激流",
+        "desc": "Powers up Water-type moves when the Pokémon’s HP is low.",
+        "desc_zh": "ＨＰ减少的时候， 水属性的招式威力会提高。"
+      }
+    ],
+    "desc": "Its happy-go-lucky look is an act intended to fool its enemies. It will suddenly drop the facade and overwhelm its foes with its blinding speed.",
+    "desc_zh": "用细腻的泡泡包住身体，保护皮肤。装得无忧无虑的，实则很精明地窥视着四周。",
+    "gauge": {
+      "hp": 3,
+      "atk": 4,
+      "def": 3,
+      "spa": 4,
+      "spd": 3,
+      "spe": 5
+    },
+    "stats": {
+      "hp": 41,
+      "atk": 56,
+      "def": 40,
+      "spa": 62,
+      "spd": 44,
+      "spe": 71
+    },
+    "generation": "generation-vi",
+    "image": "assets/official/0656.png",
+    "source": "https://www.pokemon.com/us/pokedex/froakie",
+    "tier": "S",
+    "scale": 1,
+    "model": "assets/models/0656.glb",
+    "color": "#58aac7",
+    "color2": "#ece286"
+  },
+  {
+    "num": 658,
+    "slug": "greninja",
+    "name_en": "Greninja",
+    "name_zh": "甲贺忍蛙",
+    "genus_en": "Ninja Pokémon",
+    "genus_zh": "忍者宝可梦",
+    "category": "Ninja",
+    "types": [
+      "Water",
+      "Dark"
+    ],
+    "types_zh": [
+      "水",
+      "恶"
+    ],
+    "weaknesses": [
+      "Grass",
+      "Electric",
+      "Bug",
+      "Fighting",
+      "Fairy"
+    ],
+    "weaknesses_zh": [
+      "草",
+      "电",
+      "虫",
+      "格斗",
+      "妖精"
+    ],
+    "height": "4' 11\"",
+    "weight": "88.2 lbs",
+    "height_m": 1.5,
+    "weight_kg": 40,
+    "abilities": [
+      "Torrent"
+    ],
+    "abilities_zh": [
+      "激流"
+    ],
+    "ability_info": [
+      {
+        "name": "Torrent",
+        "name_zh": "激流",
+        "desc": "Powers up Water-type moves when the Pokémon’s HP is low.",
+        "desc_zh": "ＨＰ减少的时候， 水属性的招式威力会提高。"
+      }
+    ],
+    "desc": "It creates throwing stars out of compressed water. When it spins them and throws them at high speed, these stars can split metal in two.",
+    "desc_zh": "压缩水，制造出手里剑。让它高速旋转后飞出的话，连金属也能一劈两半。",
+    "gauge": {
+      "hp": 5,
+      "atk": 6,
+      "def": 4,
+      "spa": 7,
+      "spd": 5,
+      "spe": 8
+    },
+    "stats": {
+      "hp": 72,
+      "atk": 95,
+      "def": 67,
+      "spa": 103,
+      "spd": 71,
+      "spe": 122
+    },
+    "generation": "generation-vi",
+    "image": "assets/official/0658.png",
+    "source": "https://www.pokemon.com/us/pokedex/greninja",
+    "tier": "M",
+    "scale": 2,
+    "model": "assets/models/0658.glb",
+    "color": "#5a6bc7",
+    "color2": "#d07685"
+  },
+  {
+    "num": 700,
+    "slug": "sylveon",
+    "name_en": "Sylveon",
+    "name_zh": "仙子伊布",
+    "genus_en": "Intertwining Pokémon",
+    "genus_zh": "连结宝可梦",
+    "category": "Intertwining",
+    "types": [
+      "Fairy"
+    ],
+    "types_zh": [
+      "妖精"
+    ],
+    "weaknesses": [
+      "Poison",
+      "Steel"
+    ],
+    "weaknesses_zh": [
+      "毒",
+      "钢"
+    ],
+    "height": "3' 03\"",
+    "weight": "51.8 lbs",
+    "height_m": 1,
+    "weight_kg": 23.5,
+    "abilities": [
+      "Cute Charm"
+    ],
+    "abilities_zh": [
+      "迷人之躯"
+    ],
+    "ability_info": [
+      {
+        "name": "Cute Charm",
+        "name_zh": "迷人之躯",
+        "desc": "The Pokémon may infatuate attackers that make direct contact with it.",
+        "desc_zh": "有时会让接触到自己的对手着迷。"
+      }
+    ],
+    "desc": "This Pokémon uses its ribbonlike feelers to send a soothing aura into its opponents, erasing their hostility.",
+    "desc_zh": "用缎带般的触角挽住非常喜爱的训练家的手臂，一起步行。",
+    "gauge": {
+      "hp": 6,
+      "atk": 4,
+      "def": 4,
+      "spa": 7,
+      "spd": 8,
+      "spe": 4
+    },
+    "stats": {
+      "hp": 95,
+      "atk": 65,
+      "def": 65,
+      "spa": 110,
+      "spd": 130,
+      "spe": 60
+    },
+    "generation": "generation-vi",
+    "image": "assets/official/0700.png",
+    "source": "https://www.pokemon.com/us/pokedex/sylveon",
+    "tier": "M",
+    "scale": 2,
+    "model": "assets/models/0700.glb",
+    "color": "#db6e84",
+    "color2": "#81c2df"
+  }
+]

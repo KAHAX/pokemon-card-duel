@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+<title>POKÉDEX // 3D ARCHIVE</title>
+<link rel="icon" href="data:," />
+<link rel="stylesheet" href="./src/styles.css?v=3" />
+<link rel="stylesheet" href="../assets/boot/boot.css" />
+<script src="../src/lib/mobile-landscape.js?v=3"></script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "../vendor/three/build/three.module.js",
+    "three/addons/": "../vendor/three/addons/"
+  }
+}
+</script>
+  <style>
+  /* 本地嵌入版：右下角两个入口（卡牌藏馆 / 返回牌局），沿用图鉴页的像素按钮语言 */
+  .to-links {
+    position: fixed;
+    right: var(--pad-x);
+    bottom: calc(clamp(26px, 5vh, 56px) + 58px);
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+  }
+  .to-links .to-cards { position: static; }
+  /* 普通 / 闪光切换按钮组 */
+  .shiny-switch {
+    position: fixed;
+    right: var(--pad-x);
+    top: calc(var(--pad-y, 26px) + 46px);
+    z-index: 6;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 999px;
+    background: rgba(10, 14, 26, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.20);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  }
+  .shiny-switch .sw-btn {
+    appearance: none;
+    border: 1px solid transparent;
+    background: transparent;
+    color: rgba(230, 238, 255, 0.72);
+    font-family: "JetBrains Mono", "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    padding: 6px 14px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.22s ease;
+  }
+  .shiny-switch .sw-btn:hover {
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.08);
+  }
+  .shiny-switch .sw-btn.is-on {
+    color: #0b1020;
+    background: rgba(240, 246, 255, 0.94);
+    border-color: rgba(255, 255, 255, 0.9);
+    box-shadow: 0 2px 12px rgba(255, 255, 255, 0.25);
+  }
+  .shiny-switch .sw-btn.sw-shiny.is-on {
+    color: #160c28;
+    background: linear-gradient(115deg, #a8f8ff 0%, #ffb0f4 48%, #fff0a0 100%);
+    border-color: rgba(255, 255, 255, 0.96);
+    box-shadow: 0 0 18px rgba(132, 242, 255, 0.72), 0 0 30px rgba(255, 132, 236, 0.45);
+  }
+  body.is-shiny .shiny-switch {
+    border-color: rgba(168, 244, 255, 0.65);
+    box-shadow: 0 0 22px rgba(124, 238, 255, 0.34), 0 10px 28px rgba(0, 0, 0, 0.5);
+  }
+</style>
+</head>
+<body>
+  <!-- 3D 舞台 -->
+  <canvas id="stage" aria-label="宝可梦 3D 展示"></canvas>
+
+  <!-- 复古 CRT 叠加层（扫描线 + 暗角，CSS 兜底，着色器里还有一层） -->
+  <div class="crt-overlay" aria-hidden="true"></div>
+
+  <!-- 上半部分冷暖光晕 -->
+  <div class="upper-glow" aria-hidden="true"></div>
+
+  <!-- HUD -->
+  <div class="hud" aria-hidden="true">
+    <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+    <div class="hud-top">
+      <div class="brand">
+        <svg class="px-icon" viewBox="0 0 8 8" shape-rendering="crispEdges">
+          <rect x="2" y="0" width="4" height="1" fill="#fff"/><rect x="1" y="1" width="6" height="1" fill="#fff"/>
+          <rect x="0" y="2" width="8" height="1" fill="#fff"/><rect x="0" y="3" width="3" height="1" fill="#fff"/>
+          <rect x="5" y="3" width="3" height="1" fill="#fff"/><rect x="0" y="4" width="8" height="1" fill="#ff9a3c"/>
+          <rect x="0" y="5" width="8" height="1" fill="#fff"/><rect x="1" y="6" width="6" height="1" fill="#fff"/>
+          <rect x="2" y="7" width="4" height="1" fill="#fff"/><rect x="3" y="3" width="2" height="1" fill="#3ea0ff"/>
+        </svg>
+        <span>POKÉDEX // 3D ARCHIVE</span>
+      </div>
+      <div class="hud-meta">
+        <span class="meta-item"><b>IDX</b> <span id="hudIndex">01/51</span></span>
+        <span class="meta-item"><b>SIZE</b> <span id="hudTier">M ×2</span></span>
+        <span class="meta-item"><b>SRC</b> <span id="hudSrc">MODEL</span></span>
+        <span class="meta-item"><b>GEN</b> <span id="hudGen">I</span></span>
+      </div>
+    </div>
+    <div class="hud-ruler" id="hudRuler"></div>
+    <div class="hud-lines">
+      <span class="tick"></span><span class="tick"></span><span class="tick"></span><span class="tick"></span><span class="tick"></span>
+    </div>
+  </div>
+
+  <!-- 信息面板：整屏竖向滚动 -->
+  <main id="deck" class="deck"></main>
+
+  <!-- 底部圆形阵列 -->
+  <div id="dial" class="dial" aria-label="宝可梦列表">
+    <div class="dial-arc" id="dialArc" aria-hidden="true"></div>
+    <div class="dial-ring" id="dialRing"></div>
+    <div class="dial-center">
+      <div class="dial-name" id="dialName"></div>
+      <div class="dial-hint">SCROLL · 滚轮切换</div>
+    </div>
+  </div>
+
+  <!-- 右上角：普通 / 闪光切换查看按钮（默认普通） -->
+  <div class="shiny-switch" id="shinySwitch" role="group" aria-label="切换普通或闪光宝可梦">
+    <button id="btnDexNormal" class="sw-btn is-on" type="button" aria-pressed="true">普通</button>
+    <button id="btnDexShiny" class="sw-btn sw-shiny" type="button" aria-pressed="false">✦ 闪光</button>
+  </div>
+
+  <!-- 右下角：卡牌藏馆 / 返回牌局 -->
+  <div class="to-links">
+    <a id="toVault" class="to-cards" href="../vault/index.html" aria-label="打开卡牌藏馆">
+      <svg class="to-cards-px" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true">
+        <rect x="2" y="1" width="4" height="1" fill="#fff"/>
+        <rect x="2" y="2" width="1" height="4" fill="#fff"/>
+        <rect x="5" y="2" width="1" height="4" fill="#fff"/>
+        <rect x="2" y="6" width="4" height="1" fill="#fff"/>
+        <rect class="art" x="3" y="2" width="2" height="2" fill="#3ea0ff"/>
+        <rect class="bar" x="3" y="5" width="2" height="1" fill="#ff9a3c"/>
+      </svg>
+      <span class="to-cards-text">卡牌藏馆</span>
+    </a>
+    <a id="toGame" class="to-cards" href="../index.html" aria-label="返回牌局">
+      <svg class="to-cards-px" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true">
+        <rect x="1" y="3" width="1" height="2" fill="#fff"/>
+        <rect x="2" y="2" width="1" height="1" fill="#fff"/><rect x="2" y="5" width="1" height="1" fill="#fff"/>
+        <rect x="3" y="1" width="1" height="1" fill="#fff"/><rect x="3" y="6" width="1" height="1" fill="#fff"/>
+        <rect class="bar" x="5" y="3" width="2" height="2" fill="#ff9a3c"/>
+      </svg>
+      <span class="to-cards-text">返回牌局</span>
+    </a>
+  </div>
+
+  <!-- 加载 / 错误（样式与绘制在 assets/boot/，三个页面共用一套版式） -->
+  <div id="boot" class="boot" data-boot="dex">
+    <canvas class="boot-bg" aria-hidden="true"></canvas>
+    <div class="boot-stage">
+      <div class="boot-mid">
+        <div class="boot-icon-wrap"><canvas class="boot-icon" aria-hidden="true"></canvas></div>
+        <h1 class="boot-title" data-text="宝可梦图鉴">宝可梦图鉴</h1>
+        <div class="boot-sub"><i></i><span>POKÉDEX</span><i></i></div>
+        <div class="boot-prog">
+          <div class="boot-bar"><i id="bootFill"></i></div>
+          <div class="boot-glow" aria-hidden="true"></div>
+          <div class="boot-segs" aria-hidden="true"></div>
+        </div>
+        <div class="boot-foot">
+          <div class="boot-status" id="bootText">正在加载模型…</div>
+          <div class="boot-pct" id="bootPct">0%</div>
+        </div>
+      </div>
+    </div>
+    <canvas class="boot-logo" aria-hidden="true"></canvas>
+    <div class="boot-tr">
+      <div class="boot-no"><span>NO. <b>02</b></span><i></i></div>
+      <svg class="boot-ball" viewBox="0 0 48 48" aria-hidden="true">
+        <circle cx="24" cy="24" r="22" fill="none" stroke="#fff" stroke-width="2.6"/>
+        <path d="M2 24a22 22 0 0 1 44 0z" fill="#fff"/>
+        <rect x="1" y="22.7" width="46" height="2.6" fill="#07070f"/>
+        <circle cx="24" cy="24" r="7.4" fill="#07070f" stroke="#fff" stroke-width="2.6"/>
+        <circle cx="24" cy="24" r="2.8" fill="#fff"/>
+      </svg>
+    </div>
+    <i class="boot-corner tl"></i><i class="boot-corner tr"></i><i class="boot-corner bl"></i><i class="boot-corner br"></i>
+    <div class="boot-scan" aria-hidden="true"></div>
+  </div>
+  <script src="../assets/boot/boot.js"></script>
+
+  <script type="module" src="./src/main.js?v=11"></script>
+</body>
+</html>

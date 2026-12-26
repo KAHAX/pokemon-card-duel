@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+<title>CARD VAULT · 卡牌藏馆</title>
+<link rel="icon" href="data:," />
+<link rel="stylesheet" href="./src/styles.css?v=11" />
+<link rel="stylesheet" href="../assets/boot/boot.css" />
+<script src="../src/lib/mobile-landscape.js?v=3"></script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "../vendor/three/build/three.module.js",
+    "three/addons/": "../vendor/three/addons/"
+  }
+}
+</script>
+</head>
+<body>
+<canvas id="stage" aria-label="3D 卡牌舞台"></canvas>
+<div id="flash" class="flash" aria-hidden="true"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-ball" aria-hidden="true">
+      <svg viewBox="0 0 24 24">
+        <path d="M1.6 12a10.4 10.4 0 0 1 20.8 0z" fill="currentColor"/>
+        <rect x="0" y="11.15" width="24" height="1.7" fill="#050507"/>
+        <circle cx="12" cy="12" r="10.4" fill="none" stroke="currentColor" stroke-width="1.4"/>
+        <circle cx="12" cy="12" r="3.7" fill="#050507" stroke="currentColor" stroke-width="1.4"/>
+        <circle cx="12" cy="12" r="1.35" fill="currentColor"/>
+      </svg>
+    </span>
+    <div class="brand-text">
+      <b>CARD VAULT</b>
+      <i>3D 卡牌藏品馆</i>
+    </div>
+  </div>
+  <div class="top-actions">
+    <span class="brand-logo" id="brandLogo" aria-hidden="true"></span>
+    <div class="owned" id="owned" title="已获得的卡牌数量"><b>0</b><span>/ 830</span></div>
+    <button id="btnReturnGame" class="btn btn-ghost" type="button">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M11.8 4.2 6 10l5.8 5.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      返回牌局
+    </button>
+    <button id="btnPack" class="btn btn-gold" type="button">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.2 17 6v8l-7 3.8L3 14V6l7-3.8Z M3 6l7 3.8L17 6 M10 9.8v8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>
+      获取卡牌
+    </button>
+  </div>
+</header>
+
+<button id="btnBack" class="btn btn-ghost back" type="button">← 返回展厅</button>
+
+<section id="info" class="info">
+  <div class="info-index"><span id="infoIndex">01</span><i>/ 51</i><span id="infoCount" class="info-count"></span></div>
+  <h1 id="infoName">—</h1>
+  <div class="info-sub"><span id="infoEn"></span><span id="infoGenus"></span></div>
+  <div class="info-tags" id="infoTags"></div>
+  <div class="info-caption">
+    <p class="info-flavor" id="infoFlavor"></p>
+    <div class="info-stats" id="infoStats"></div>
+  </div>
+</section>
+
+<div id="hint" class="hint">
+  <span id="hintText">滚轮切换卡牌 · 点击卡牌进入聚焦</span>
+</div>
+
+<div class="focus-actions">
+  <button id="btn3d" class="btn btn-ghost mode3d" type="button" aria-pressed="false">转为 3D</button>
+  <button id="btnPanel" class="btn btn-ghost panel-toggle" type="button" aria-expanded="true">参数面板</button>
+</div>
+<aside id="panel" class="panel" aria-label="卡牌工艺参数">
+  <div class="panel-head">
+    <div>
+      <b>工艺参数</b>
+      <i>调整后点击保存生效</i>
+    </div>
+    <button id="btnReset" class="btn-text" type="button">恢复默认</button>
+  </div>
+  <div class="panel-body" id="panelBody"></div>
+  <div class="panel-foot">
+    <span id="paramState" class="param-state">已保存</span>
+    <button id="btnSaveParams" class="btn-save" type="button">保存参数</button>
+  </div>
+</aside>
+
+<a id="btnDex" class="binder-btn dex-btn" href="../dex/index.html" aria-label="打开宝可梦图鉴">
+  <span class="binder-btn-icon" aria-hidden="true">
+    <svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+      <rect x="6.5" y="8.5" width="23" height="19" rx="3.2"/>
+      <circle cx="18" cy="18" r="5.4"/>
+      <circle class="lens" cx="18" cy="18" r="1.9" stroke="none"/>
+      <path d="M6.5 13.6h4.4M25.1 13.6h4.4" stroke-linecap="round"/>
+    </svg>
+  </span>
+  <span class="binder-btn-text">图鉴</span>
+</a>
+
+<button id="btnBinder" class="binder-btn" type="button" aria-label="打开卡包收藏">
+  <span class="binder-btn-icon" aria-hidden="true">
+    <svg viewBox="0 0 36 36">
+      <circle class="dot accent" cx="6" cy="6" r="1.9"/>
+      <circle class="dot" cx="12" cy="6" r="1.9"/>
+      <circle class="dot" cx="18" cy="6" r="1.9"/>
+      <circle class="dot" cx="24" cy="6" r="1.9"/>
+      <circle class="dot" cx="30" cy="6" r="1.9"/>
+      <circle class="dot" cx="6" cy="12" r="1.9"/>
+      <circle class="dot" cx="12" cy="12" r="1.9"/>
+      <circle class="dot" cx="18" cy="12" r="1.9"/>
+      <circle class="dot" cx="24" cy="12" r="1.9"/>
+      <circle class="dot" cx="30" cy="12" r="1.9"/>
+      <circle class="dot" cx="6" cy="18" r="1.9"/>
+      <circle class="dot" cx="12" cy="18" r="1.9"/>
+      <circle class="dot" cx="18" cy="18" r="1.9"/>
+      <circle class="dot" cx="24" cy="18" r="1.9"/>
+      <circle class="dot" cx="30" cy="18" r="1.9"/>
+      <circle class="dot" cx="6" cy="24" r="1.9"/>
+      <circle class="dot" cx="12" cy="24" r="1.9"/>
+      <circle class="dot" cx="18" cy="24" r="1.9"/>
+      <circle class="dot" cx="24" cy="24" r="1.9"/>
+      <circle class="dot" cx="30" cy="24" r="1.9"/>
+      <circle class="dot" cx="6" cy="30" r="1.9"/>
+      <circle class="dot" cx="12" cy="30" r="1.9"/>
+      <circle class="dot" cx="18" cy="30" r="1.9"/>
+      <circle class="dot" cx="24" cy="30" r="1.9"/>
+      <circle class="dot accent" cx="30" cy="30" r="1.9"/>
+    </svg>
+  </span>
+  <span class="binder-btn-text">卡包</span>
+</button>
+
+<div id="binder" class="binder" aria-hidden="true">
+  <aside class="binder-side">
+    <div class="binder-brand">
+      <span class="binder-brand-icon" aria-hidden="true">
+        <svg viewBox="0 0 48 48">
+          <circle cx="24" cy="24" r="18.5" fill="none" stroke="currentColor" stroke-width="1.7"/>
+          <path d="M5.5 24h11M31.5 24h11" stroke="currentColor" stroke-width="1.7"/>
+          <circle cx="24" cy="24" r="7.5" fill="none" stroke="currentColor" stroke-width="1.7"/>
+          <circle cx="24" cy="24" r="3.1" fill="currentColor"/>
+        </svg>
+      </span>
+      <div class="binder-title">
+        <b>卡牌背包</b>
+        <i>CARD BINDER</i>
+      </div>
+    </div>
+    <div class="binder-stats">
+      <div class="binder-stat">
+        <b id="binderCount">0</b>
+        <span>已收藏卡牌</span>
+      </div>
+      <div class="binder-stat">
+        <b id="binderTotal">830</b>
+        <span>卡池总数</span>
+      </div>
+    </div>
+    <div class="binder-group-title">排序方式</div>
+    <div class="binder-sorts">
+      <button type="button" class="binder-sort" data-sort="rarity">
+        <span class="bs-ico" aria-hidden="true">
+          <svg viewBox="0 0 16 16"><path d="M8 2.2 13.8 8 8 13.8 2.2 8Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+        </span>
+        <span class="bs-label">按稀有度</span>
+        <em></em>
+      </button>
+      <button type="button" class="binder-sort" data-sort="id">
+        <span class="bs-ico" aria-hidden="true">
+          <svg viewBox="0 0 16 16"><path d="M6.2 2.6 3.9 13.4M12.1 2.6l-2.3 10.8M2.8 5.9h10.6M2.6 10.2h10.6" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"/></svg>
+        </span>
+        <span class="bs-label">按图鉴编号</span>
+        <em></em>
+      </button>
+      <button type="button" class="binder-sort" data-sort="time">
+        <span class="bs-ico" aria-hidden="true">
+          <svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.7" fill="none" stroke="currentColor" stroke-width="1.35"/><path d="M8 4.7V8l2.2 1.5" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+        <span class="bs-label">按获得时间</span>
+        <em></em>
+      </button>
+    </div>
+    <div class="binder-tip">
+      从上往下排列 · 再点同一按钮反转顺序
+      <br/>单击放大查看 · 双击折叠同宝可梦卡牌
+    </div>
+    <div class="binder-foot">
+      <button id="binderClose" class="binder-close" type="button">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.4 4.2 6.6 10l5.8 5.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        返回展厅
+      </button>
+      <button id="binderReturnGame" class="binder-close binder-return-game" type="button">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M11.8 4.2 6 10l5.8 5.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        返回牌局
+      </button>
+    </div>
+  </aside>
+  <main class="binder-main" id="binderMain">
+    <div class="binder-head">
+      <div class="binder-head-title"><b>卡牌陈列</b><i>COLLECTION</i></div>
+      <div class="binder-head-note">每行 5 张 · 滚轮浏览</div>
+    </div>
+    <div class="binder-grid" id="binderGrid"></div>
+    <div class="binder-empty" id="binderEmpty">
+      <span class="binder-empty-ico" aria-hidden="true">✦</span>
+      <span class="binder-empty-main">还没有获得卡牌</span>
+      <span class="binder-empty-sub">去开一包试试吧</span>
+    </div>
+  </main>
+</div>
+<div id="binderView" class="binder-view" aria-hidden="true">
+  <div class="binder-view-stage">
+    <button type="button" id="binderPrev" class="bv-nav prev" aria-label="上一张稀有度">‹</button>
+    <div class="binder-view-card"><img id="binderViewImg" alt="" /></div>
+    <button type="button" id="binderNext" class="bv-nav next" aria-label="下一张稀有度">›</button>
+  </div>
+  <div class="binder-view-meta" id="binderViewMeta"></div>
+  <div class="binder-view-hint" id="binderViewHint">移动指针查看视差 · 点击任意处关闭</div>
+</div>
+
+<div id="packUi" class="pack-ui">
+  <div id="packOrbHud" class="pack-orb-hud" title="每开启 1 包卡牌消耗 1 颗水晶球（满 10000 收服积分自动获得 1 颗）">
+    <span class="po-orb-wrap">
+      <svg class="po-ring" viewBox="0 0 56 56" aria-hidden="true">
+        <defs>
+          <linearGradient id="cbGradPack" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#ff48c8"/>
+            <stop offset="36%" stop-color="#6c6dff"/>
+            <stop offset="70%" stop-color="#2eeaff"/>
+            <stop offset="100%" stop-color="#ffe84a"/>
+          </linearGradient>
+        </defs>
+        <circle class="po-track" cx="28" cy="28" r="24.5" />
+        <circle class="po-prog" id="packOrbRing" cx="28" cy="28" r="24.5" stroke="url(#cbGradPack)" />
+      </svg>
+      <canvas id="packOrbCanvas" class="po-canvas" width="96" height="96" aria-hidden="true"></canvas>
+      <span class="po-count" id="packOrbCount">0</span>
+    </span>
+    <span class="po-meta">
+      <b class="po-title">水晶球 <em id="packOrbNumText">×0</em></b>
+      <i class="po-sub" id="packOrbPts">积分 0 / 10000 · 每包消耗 1 颗</i>
+    </span>
+  </div>
+  <div id="packOrbToast" class="pack-orb-toast" role="alert" aria-live="assertive"></div>
+  <div id="packUrOverlay" class="pack-ur-overlay" aria-hidden="true">
+    <div class="pack-ur-vignette"></div>
+    <div class="pack-ur-banner">
+      <span class="pub-kicker">ULTRA RARE · LEGENDARY PULL</span>
+      <strong class="pub-title">✦ UR · 传说降临 ✦</strong>
+    </div>
+    <div class="pack-ur-cta" id="packUrCta">✦ 点击卡牌继续展开 ✦</div>
+  </div>
+  <div id="packHint" class="pack-hint"></div>
+  <div id="packBadge" class="pack-badge"></div>
+  <button id="btnRevealAll" class="btn pack-all" type="button" disabled>展开全部</button>
+  <div id="packSummary" class="pack-summary">
+    <button id="btnCollect" class="summary-collect" type="button" aria-label="收纳卡牌">
+      <span class="summary-title">收纳卡牌</span>
+      <span class="summary-sub" id="summarySub">点击卡牌收纳</span>
+    </button>
+    <div class="summary-actions">
+      <button id="btnAgain" class="btn btn-gold" type="button">再开一包</button>
+      <button id="btnDone" class="btn btn-ghost" type="button">返回展厅</button>
+    </div>
+  </div>
+</div>
+
+<div id="boot" class="boot" data-boot="vault">
+  <canvas class="boot-bg" aria-hidden="true"></canvas>
+  <div class="boot-stage">
+    <div class="boot-mid">
+      <div class="boot-icon-wrap"><canvas class="boot-icon" aria-hidden="true"></canvas></div>
+      <h1 class="boot-title" data-text="卡牌藏馆">卡牌藏馆</h1>
+      <div class="boot-sub"><i></i><span>CARD VAULT</span><i></i></div>
+      <div class="boot-prog">
+        <div class="boot-bar"><i id="bootFill"></i></div>
+        <div class="boot-glow" aria-hidden="true"></div>
+        <div class="boot-segs" aria-hidden="true"></div>
+      </div>
+      <div class="boot-foot">
+        <div class="boot-status" id="bootText">正在整理卡牌…</div>
+        <div class="boot-pct" id="bootPct">0%</div>
+      </div>
+    </div>
+  </div>
+  <canvas class="boot-logo" aria-hidden="true"></canvas>
+  <div class="boot-tr">
+    <div class="boot-no"><span>NO. <b>01</b></span><i></i></div>
+    <svg class="boot-ball" viewBox="0 0 48 48" aria-hidden="true">
+      <circle cx="24" cy="24" r="22" fill="none" stroke="#fff" stroke-width="2.6"/>
+      <path d="M2 24a22 22 0 0 1 44 0z" fill="#fff"/>
+      <rect x="1" y="22.7" width="46" height="2.6" fill="#07070f"/>
+      <circle cx="24" cy="24" r="7.4" fill="#07070f" stroke="#fff" stroke-width="2.6"/>
+      <circle cx="24" cy="24" r="2.8" fill="#fff"/>
+    </svg>
+  </div>
+  <i class="boot-corner tl"></i><i class="boot-corner tr"></i><i class="boot-corner bl"></i><i class="boot-corner br"></i>
+  <div class="boot-scan" aria-hidden="true"></div>
+</div>
+<script src="../assets/boot/boot.js"></script>
+<div id="crt" class="crt" aria-hidden="true"><i></i></div>
+
+<script>
+  // 直接双击打开（file://）时给出明确提示
+  if (location.protocol === 'file:') {
+    document.getElementById('bootText').innerHTML = '请通过本地服务器打开：双击项目根目录的 <b>start.bat</b>，或运行 <b>python serve.py</b>';
+    document.getElementById('bootFill').style.width = '0%';
+  }
+</script>
+<script type="module" src="./src/main.js?v=23"></script>
+</body>
+</html>

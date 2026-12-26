@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+<title>POKÉ CARD DUEL · 3D 宝可梦斗地主</title>
+<link rel="icon" href="data:," />
+<link rel="stylesheet" href="./src/game/styles.css?v=17" />
+<link rel="stylesheet" href="./assets/boot/boot.css" />
+<link rel="preload" as="audio" href="./assets/bgm/duel-casual.mp3" crossorigin />
+<script src="./src/lib/mobile-landscape.js?v=3"></script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three/build/three.module.js",
+    "three/addons/": "./vendor/three/addons/"
+  }
+}
+</script>
+</head>
+<body class="game">
+<script type="module">
+  import { bgm } from './src/lib/bgm.js';
+  bgm.setScene('duel');
+  bgm.setTrack('duel-casual');
+</script>
+<canvas id="stage" aria-label="3D 圆桌牌局"></canvas>
+
+<!-- 顶栏放在 #hud 之外（#hud 自己是一个 z-index:10 的层叠上下文，留在里面就抬不到结算遮罩之上）：
+     结算弹窗打开时 body.result-open .topbar 把顶栏提到遮罩上面，右上角「重新开局 / 规则」才点得到 -->
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-ball" aria-hidden="true">
+      <svg viewBox="0 0 24 24">
+        <path d="M1.6 12a10.4 10.4 0 0 1 20.8 0z" fill="currentColor"/>
+        <rect x="0" y="11.15" width="24" height="1.7" fill="#050507"/>
+        <circle cx="12" cy="12" r="10.4" fill="none" stroke="currentColor" stroke-width="1.4"/>
+        <circle cx="12" cy="12" r="3.7" fill="#050507" stroke="currentColor" stroke-width="1.4"/>
+        <circle cx="12" cy="12" r="1.35" fill="currentColor"/>
+      </svg>
+    </span>
+    <div class="brand-text">
+      <b>POKÉ CARD DUEL</b>
+      <i>3D 宝可梦斗地主 · 第一人称牌桌</i>
+    </div>
+    <div id="trainerBadge" class="trainer-badge" title="训练家等级与经验进度">
+      <div class="tb-top">
+        <span class="tb-lv">LV.<b id="trainerLv">1</b></span>
+        <span class="tb-title" id="trainerTitle">见习训练家</span>
+        <span class="tb-xp" id="trainerXpText">0 / 100</span>
+      </div>
+      <div class="tb-bar" aria-hidden="true"><i id="trainerBar" style="width:0%"></i></div>
+    </div>
+    <button id="crystalBadge" class="crystal-badge" type="button" title="炫彩水晶球：满 10000 积分获得 1 颗，可开启 1 包卡牌（收服 1~5 星获 500/900/1600/3000/5000 积分，收服神兽获 9000 积分）">
+      <span class="cb-orb-wrap">
+        <svg class="cb-ring" viewBox="0 0 56 56" aria-hidden="true">
+          <defs>
+            <linearGradient id="cbGradDuel" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#ff48c8"/>
+              <stop offset="36%" stop-color="#6c6dff"/>
+              <stop offset="70%" stop-color="#2eeaff"/>
+              <stop offset="100%" stop-color="#ffe84a"/>
+            </linearGradient>
+          </defs>
+          <circle class="cb-track" cx="28" cy="28" r="24.5" />
+          <circle class="cb-prog" id="crystalRing" cx="28" cy="28" r="24.5" stroke="url(#cbGradDuel)" />
+        </svg>
+        <canvas id="crystalCanvas" class="cb-canvas" width="96" height="96" aria-hidden="true"></canvas>
+        <span class="cb-count" id="crystalCount">0</span>
+      </span>
+      <span class="cb-meta">
+        <b class="cb-label">水晶球</b>
+        <i class="cb-pts" id="crystalPts">0 / 10000</i>
+      </span>
+      <span class="cb-pop" id="crystalPop" aria-hidden="true"></span>
+    </button>
+  </div>
+
+  <div class="match-bar" aria-label="牌局信息">
+    <div class="chip"><i>阶段</i><b id="chipPhase">入座中</b></div>
+    <div class="chip gold" id="chipMultiBox"><i>倍数</i><b id="chipMulti">×1</b></div>
+    <div class="chip"><i>地主</i><b id="chipLandlord">未定</b></div>
+  </div>
+
+  <div class="top-actions">
+    <button id="btnMatches" class="btn btn-ghost" type="button">对局记录</button>
+    <div class="mode-pick" id="modePick">
+      <button id="btnMode" class="btn btn-ghost mode-btn" type="button" aria-haspopup="true" aria-expanded="false">
+        <span>难度</span><b id="modeName">随缘</b>
+      </button>
+      <div id="modeMenu" class="mode-menu hidden" role="menu" aria-label="难度选择"></div>
+    </div>
+    <button id="btnRules" class="btn btn-ghost" type="button">规则</button>
+    <button id="btnRestart" class="btn btn-ghost" type="button">重新开局</button>
+  </div>
+</header>
+
+<div id="hud">
+  <!-- 图鉴网页同款 HUD 装饰：四角细角标 + 侧边刻度 -->
+  <div class="hud-frame" aria-hidden="true">
+    <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+    <span class="hud-lines"><i></i><i></i><i></i><i></i><i></i></span>
+  </div>
+
+  <!-- 顶中：三张底牌 -->
+  <section id="bottomCards" class="bottom-cards" aria-label="底牌">
+    <span class="bc-label">底牌</span>
+    <div id="bcList" class="bc-list"></div>
+  </section>
+
+  <!-- 左右对手信息面板（由 game.js 填充） -->
+  <aside id="panelLeft" class="opp-panel left" aria-live="polite"></aside>
+  <aside id="panelRight" class="opp-panel right" aria-live="polite"></aside>
+
+  <!-- HUD 出牌播报：谁 · 出了 · 什么牌型 + 卡面缩略图 -->
+  <div id="playBanner" class="play-banner" aria-live="polite" aria-hidden="true">
+    <span class="pb-accent" aria-hidden="true"></span>
+    <div class="pb-info">
+      <span class="pb-kicker"><i></i>PLAY // 出牌播报</span>
+      <div class="pb-main"><b id="pbWho">—</b><span class="pb-verb">出了</span><em id="pbCombo">—</em></div>
+    </div>
+    <div class="pb-cards" id="pbCards"></div>
+  </div>
+
+  <!-- 宝可梦头顶气泡 -->
+  <div id="bubbleLeft" class="speech left"></div>
+  <div id="bubbleRight" class="speech right"></div>
+  <div id="bubbleHuman" class="speech human"></div>
+  <div id="fanBadgeLeft" class="fan-badge left"></div>
+  <div id="fanBadgeRight" class="fan-badge right"></div>
+
+  <!-- 5★ 强敌宝可梦登场特写横幅（无遮挡点击，登场演出自动收起） -->
+  <div id="bossBanner" class="boss-banner hidden" aria-live="polite" aria-hidden="true"></div>
+
+  <!-- 宝可梦专属技能释放浮空播报（炸弹 / 王炸 / 小王 / 大王） -->
+  <div id="skillBanner" class="skill-banner hidden" aria-live="polite" aria-hidden="true"></div>
+
+  <!-- 牌局结束：亮出对面宝可梦的底牌（由 game.js 填充；点「继续」后收起） -->
+  <div id="revealLayer" class="reveal-layer" aria-label="对面亮出的底牌"></div>
+
+  <!-- 手牌提示 -->
+  <div id="handInfo" class="hand-info">
+    <span id="handInfoMain">正在入座…</span>
+    <span id="handInfoSub"></span>
+  </div>
+
+  <!-- 出牌 / 叫地主按钮 + 15 秒倒计时环 -->
+  <div id="actions" class="actions">
+    <div id="turnTimer" class="turn-timer hidden" aria-live="off" title="操作倒计时（15秒）">
+      <svg class="tt-ring" viewBox="0 0 36 36" aria-hidden="true">
+        <circle class="tt-track" cx="18" cy="18" r="15"/>
+        <circle class="tt-arc" id="turnTimerArc" cx="18" cy="18" r="15" stroke-dasharray="94.25" stroke-dashoffset="0"/>
+      </svg>
+      <b id="turnTimerSec">15</b>
+    </div>
+    <div class="action-group" id="playActions">
+      <button id="btnHint" class="act-btn ghost" type="button">
+        <svg class="ico" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true">
+          <rect x="3" y="0" width="2" height="1"/><rect x="2" y="1" width="1" height="1"/><rect x="5" y="1" width="1" height="1"/>
+          <rect x="1" y="2" width="1" height="2"/><rect x="6" y="2" width="1" height="2"/>
+          <rect x="2" y="4" width="4" height="1"/><rect x="3" y="5" width="2" height="1"/>
+          <rect x="3" y="7" width="2" height="1"/>
+        </svg>
+        <span>提示</span>
+      </button>
+      <button id="btnPass" class="act-btn ghost" type="button">
+        <svg class="ico" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true">
+          <rect x="1" y="1" width="1" height="1"/><rect x="6" y="1" width="1" height="1"/>
+          <rect x="2" y="2" width="1" height="1"/><rect x="5" y="2" width="1" height="1"/>
+          <rect x="3" y="3" width="2" height="2"/>
+          <rect x="2" y="5" width="1" height="1"/><rect x="5" y="5" width="1" height="1"/>
+          <rect x="1" y="6" width="1" height="1"/><rect x="6" y="6" width="1" height="1"/>
+        </svg>
+        <span>不出</span>
+      </button>
+      <button id="btnPlay" class="act-btn primary" type="button">
+        <svg class="ico" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true">
+          <rect x="2" y="1" width="1" height="6"/><rect x="3" y="2" width="1" height="4"/>
+          <rect x="4" y="3" width="1" height="2"/><rect x="5" y="3" width="1" height="2"/>
+        </svg>
+        <span>出牌</span>
+      </button>
+    </div>
+    <div class="action-group" id="bidActions">
+      <button id="btnBidCall" class="act-btn primary" type="button">
+        <svg class="ico" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true">
+          <rect x="3" y="0" width="2" height="2"/><rect x="1" y="2" width="6" height="2"/>
+          <rect x="3" y="4" width="2" height="2"/><rect x="2" y="6" width="4" height="1"/>
+        </svg>
+        <span>叫地主</span>
+      </button>
+      <button id="btnBidPass" class="act-btn ghost" type="button">
+        <svg class="ico" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true">
+          <rect x="1" y="1" width="1" height="1"/><rect x="6" y="1" width="1" height="1"/>
+          <rect x="2" y="2" width="1" height="1"/><rect x="5" y="2" width="1" height="1"/>
+          <rect x="3" y="3" width="2" height="2"/>
+          <rect x="2" y="5" width="1" height="1"/><rect x="5" y="5" width="1" height="1"/>
+          <rect x="1" y="6" width="1" height="1"/><rect x="6" y="6" width="1" height="1"/>
+        </svg>
+        <span>不叫</span>
+      </button>
+      <button id="btnBidRob" class="act-btn primary" type="button">
+        <svg class="ico" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true">
+          <rect x="3" y="0" width="2" height="2"/><rect x="1" y="2" width="6" height="2"/>
+          <rect x="3" y="4" width="2" height="2"/><rect x="2" y="6" width="4" height="1"/>
+        </svg>
+        <span>抢地主</span>
+      </button>
+      <button id="btnBidNoRob" class="act-btn ghost" type="button">
+        <svg class="ico" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true">
+          <rect x="1" y="1" width="1" height="1"/><rect x="6" y="1" width="1" height="1"/>
+          <rect x="2" y="2" width="1" height="1"/><rect x="5" y="2" width="1" height="1"/>
+          <rect x="3" y="3" width="2" height="2"/>
+          <rect x="2" y="5" width="1" height="1"/><rect x="5" y="5" width="1" height="1"/>
+          <rect x="1" y="6" width="1" height="1"/><rect x="6" y="6" width="1" height="1"/>
+        </svg>
+        <span>不抢</span>
+      </button>
+    </div>
+    <!-- 牌局结束：亮出对面底牌后出现的「继续」，点了才进入结算 -->
+    <div class="action-group" id="continueActions">
+      <button id="btnContinue" class="act-btn primary" type="button">
+        <svg class="ico" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true">
+          <rect x="1" y="3" width="4" height="2"/><rect x="4" y="1" width="1" height="1"/><rect x="5" y="2" width="1" height="1"/>
+          <rect x="6" y="3" width="1" height="2"/><rect x="5" y="5" width="1" height="1"/><rect x="4" y="6" width="1" height="1"/>
+        </svg>
+        <span>继续</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- 玩家手牌 -->
+  <div id="handWrap" class="hand-wrap">
+    <div id="hand" class="hand"></div>
+  </div>
+
+  <!-- 左侧：卡包（和右侧图鉴 / 卡牌藏馆同一条水平线、同一套按钮样式；点了直接打开开包界面） -->
+  <div class="to-links left" id="packLinks">
+    <button id="btnPack" class="to-cards" type="button" aria-label="打开卡包">
+      <svg class="to-cards-px" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true">
+        <!-- 上下两端的锯齿封口：一眼能看出是卡包，和「卡牌藏馆」的卡牌图标区分开 -->
+        <rect x="1" y="0" width="1" height="1" fill="#fff"/><rect x="3" y="0" width="1" height="1" fill="#fff"/><rect x="5" y="0" width="1" height="1" fill="#fff"/>
+        <rect x="1" y="1" width="6" height="1" fill="#fff"/>
+        <rect class="bar" x="1" y="2" width="1" height="1" fill="#ff9a3c"/><rect class="bar" x="3" y="2" width="1" height="1" fill="#ff9a3c"/><rect class="bar" x="5" y="2" width="1" height="1" fill="#ff9a3c"/>
+        <rect x="1" y="3" width="6" height="1" fill="#fff"/><rect x="1" y="4" width="6" height="1" fill="#fff"/>
+        <rect x="1" y="5" width="6" height="1" fill="#fff"/><rect x="1" y="6" width="6" height="1" fill="#fff"/>
+        <rect x="1" y="7" width="1" height="1" fill="#fff"/><rect x="3" y="7" width="1" height="1" fill="#fff"/><rect x="5" y="7" width="1" height="1" fill="#fff"/>
+        <rect class="art" x="3" y="4" width="2" height="2" fill="#3ea0ff"/>
+      </svg>
+      <span class="to-cards-text">卡包</span>
+    </button>
+  </div>
+
+  <!-- 右下角：图鉴 / 卡牌藏馆（图鉴网页同款像素细框按钮，两个等宽右对齐） -->
+  <div class="to-links" id="binderLinks">
+    <button id="btnDex" class="to-cards" type="button" aria-label="打开宝可梦图鉴">
+      <svg class="to-cards-px" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true">
+        <rect x="2" y="0" width="4" height="1" fill="#fff"/><rect x="1" y="1" width="6" height="1" fill="#fff"/>
+        <rect x="0" y="2" width="8" height="1" fill="#fff"/><rect x="0" y="3" width="3" height="1" fill="#fff"/>
+        <rect x="5" y="3" width="3" height="1" fill="#fff"/><rect x="0" y="4" width="8" height="1" fill="#ff9a3c"/>
+        <rect x="0" y="5" width="8" height="1" fill="#fff"/><rect x="1" y="6" width="6" height="1" fill="#fff"/>
+        <rect x="2" y="7" width="4" height="1" fill="#fff"/><rect class="lens" x="3" y="3" width="2" height="1" fill="#3ea0ff"/>
+      </svg>
+      <span class="to-cards-text">图鉴</span>
+    </button>
+    <button id="btnVault" class="to-cards" type="button" aria-label="打开卡牌藏馆">
+      <svg class="to-cards-px" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true">
+        <rect x="2" y="1" width="4" height="1" fill="#fff"/>
+        <rect x="2" y="2" width="1" height="4" fill="#fff"/>
+        <rect x="5" y="2" width="1" height="4" fill="#fff"/>
+        <rect x="2" y="6" width="4" height="1" fill="#fff"/>
+        <rect class="art" x="3" y="2" width="2" height="2" fill="#3ea0ff"/>
+        <rect class="bar" x="3" y="5" width="2" height="1" fill="#ff9a3c"/>
+      </svg>
+      <span class="to-cards-text">卡牌藏馆</span>
+    </button>
+  </div>
+</div>
+
+<!-- 输牌夺卡动画层：被拿走的卡从画面下方升起，再飞到对面宝可梦身上（由 game.js 填充） -->
+<div id="lootLayer" class="loot-layer" aria-hidden="true"></div>
+
+<div id="toast" class="toast" role="status"></div>
+
+<!-- 启动加载（样式与绘制在 assets/boot/，三个页面共用一套版式） -->
+<div id="boot" class="boot" data-boot="duel">
+  <canvas class="boot-bg" aria-hidden="true"></canvas>
+  <div class="boot-stage">
+    <div class="boot-mid">
+      <div class="boot-icon-wrap"><canvas class="boot-icon" aria-hidden="true"></canvas></div>
+      <h1 class="boot-title" data-text="宝可梦斗地主">宝可梦斗地主</h1>
+      <div class="boot-sub"><i></i><span>POKÉ CARD DUEL</span><i></i></div>
+      <div class="boot-prog">
+        <div class="boot-bar"><i id="bootBar"></i></div>
+        <div class="boot-glow" aria-hidden="true"></div>
+        <div class="boot-segs" aria-hidden="true"></div>
+      </div>
+      <div class="boot-foot">
+        <div class="boot-status" id="bootStatus">正在读取图鉴数据…</div>
+        <div class="boot-pct" id="bootPct">0%</div>
+      </div>
+    </div>
+  </div>
+  <canvas class="boot-logo" aria-hidden="true"></canvas>
+  <div class="boot-tr">
+    <div class="boot-no"><span>NO. <b>03</b></span><i></i></div>
+    <svg class="boot-ball" viewBox="0 0 48 48" aria-hidden="true">
+      <circle cx="24" cy="24" r="22" fill="none" stroke="#fff" stroke-width="2.6"/>
+      <path d="M2 24a22 22 0 0 1 44 0z" fill="#fff"/>
+      <rect x="1" y="22.7" width="46" height="2.6" fill="#07070f"/>
+      <circle cx="24" cy="24" r="7.4" fill="#07070f" stroke="#fff" stroke-width="2.6"/>
+      <circle cx="24" cy="24" r="2.8" fill="#fff"/>
+    </svg>
+  </div>
+  <i class="boot-corner tl"></i><i class="boot-corner tr"></i><i class="boot-corner bl"></i><i class="boot-corner br"></i>
+  <div class="boot-scan" aria-hidden="true"></div>
+</div>
+<script src="./assets/boot/boot.js"></script>
+
+<!-- 规则说明 -->
+<div id="modalRules" class="modal hidden" role="dialog" aria-modal="true" aria-label="玩法规则">
+  <div class="modal-card rules-card">
+    <div class="modal-head">
+      <div><b>玩法规则</b><i>HOW TO PLAY</i></div>
+      <button id="btnCloseRules" class="btn-text" type="button">关闭</button>
+    </div>
+    <div class="rules-body">
+      <section>
+        <h4>三人斗地主</h4>
+        <p>一副 54 张牌，每人 17 张，留 3 张底牌。随机首家开始「叫地主 / 抢地主」，每次抢地主倍数 ×2；连续两家不抢则最后叫 / 抢者成为地主并拿走 3 张底牌，地主先出牌。</p>
+      </section>
+      <section>
+        <h4>牌型</h4>
+        <p>单张、对子、三张、三带一、三带一对、顺子（≥5 张，不含 2 和王）、连对（≥3 对）、飞机（带单 / 带对）、四带二（两单 / 两对）、炸弹、王炸。点数 3 &lt; 4 &lt; … &lt; A &lt; 2 &lt; 小王 &lt; 大王。</p>
+      </section>
+      <section>
+        <h4>倍数与结算</h4>
+        <p>每出一个炸弹 / 王炸，全场倍数 ×2；地主走完且两位农民一张未出（春天），或农民走完且地主只出过一手（反春天），再 ×2。叫抢阶段不叫满三家时重新发牌。</p>
+      </section>
+      <section class="rules-capture">
+        <h4>精灵球收复</h4>
+        <p>你是地主并获胜：可以用精灵球依次收复两位对手宝可梦，它们会化为 <b>UR 传说卡</b>。对手是地主、你作为农民获胜：可以收复那只地主宝可梦。收复得到的 UR 卡在「卡牌藏馆」里可查看完整视差与 3D 模型。</p>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- 对局记录：刷新网页保留，网站更新才清空 -->
+<div id="modalMatches" class="modal hidden" role="dialog" aria-modal="true" aria-label="对局记录">
+  <div class="modal-card rules-card matches-card">
+    <div class="modal-head">
+      <div><b>对局记录</b><i>MATCH HISTORY</i></div>
+      <button id="btnCloseMatches" class="btn-text" type="button">关闭</button>
+    </div>
+    <div class="rules-body">
+      <div class="matches-sum" id="matchesSum"></div>
+      <div class="matches-list" id="matchesList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 结算：透明底大字 + 胜利金光 / 惜败冷色故障特效 -->
+<div id="modalResult" class="modal result-modal hidden" role="dialog" aria-modal="true" aria-label="牌局结算">
+  <div class="result-card">
+    <div class="result-fx" aria-hidden="true">
+      <i class="rf-burst"></i>
+      <i class="rf-rays"></i>
+      <i class="rf-ring"></i>
+      <i class="rf-ring rf-ring-2"></i>
+      <i class="rf-scan"></i>
+      <div class="rf-parts" id="resParts"></div>
+    </div>
+    <div class="result-inner">
+      <div class="result-kicker" id="resKicker">ROUND OVER</div>
+      <h2 id="resTitle" data-text="胜利">胜利</h2>
+      <p class="result-sub" id="resSub"></p>
+      <div class="result-grid" id="resGrid"></div>
+      <div class="result-xp hidden" id="resXp"></div>
+      <div class="result-captures hidden" id="resCaptures"></div>
+      <div class="result-actions" id="resActions"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 收复 UR 卡展示台（卡牌藏馆聚焦页同款界面；默认平面视差卡，可切换 3D 卡牌） -->
+<div id="captureLayer" class="capture-layer hidden" aria-hidden="true">
+  <canvas id="captureCanvas" aria-label="UR 卡牌展示"></canvas>
+  <header class="cap-top">
+    <div class="cap-brand">
+      <span class="cap-ball" aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          <path d="M1.6 12a10.4 10.4 0 0 1 20.8 0z" fill="#e5322b"/>
+          <path d="M1.6 12a10.4 10.4 0 0 0 20.8 0z" fill="#f6f6f8"/>
+          <rect x="0" y="11.15" width="24" height="1.7" fill="#050507"/>
+          <circle cx="12" cy="12" r="10.4" fill="none" stroke="#050507" stroke-width="1.4"/>
+          <circle cx="12" cy="12" r="3.7" fill="#050507"/>
+          <circle cx="12" cy="12" r="1.9" fill="#f6f6f8"/>
+        </svg>
+      </span>
+      <div class="cap-brand-text">
+        <b>CAPTURE COMPLETE</b>
+        <i>收服成功 · UR 传说卡牌收录</i>
+      </div>
+    </div>
+    <div class="cap-rarity tag rarity">UR · 传说</div>
+  </header>
+  <section class="cap-info">
+    <div class="cap-index-row"><span id="capIndex">01 / 01</span></div>
+    <h1 id="capName">—</h1>
+    <div class="cap-sub"><span id="capEn"></span><span id="capGenus"></span></div>
+    <div class="cap-tags" id="capTags"></div>
+    <div class="cap-caption">
+      <p id="capDesc"></p>
+      <div class="cap-stats" id="capStats"></div>
+    </div>
+  </section>
+  <div class="cap-hint"><span id="capHint">按住左键拖拽转动卡牌 · 点击「转为 3D」查看卡内模型</span></div>
+  <div class="cap-actions">
+    <button id="btnCapVault" class="btn btn-ghost hidden" type="button">打开卡牌藏馆</button>
+    <button id="btnCap3d" class="btn btn-ghost mode3d" type="button" aria-pressed="false">转为 3D</button>
+    <button id="btnCapNext" class="btn btn-gold" type="button">继续</button>
+  </div>
+</div>
+
+<!-- 图鉴 / 卡牌藏馆 覆盖层：两个子页各自装进 Shadow DOM（样式隔离、资源常驻），不再跳转网页 -->
+<div id="pageLayer" class="page-layer hidden" aria-hidden="true">
+  <div id="pageLoading" class="page-loading"><span class="spinner"></span><b id="pageLoadingText">加载中…</b></div>
+  <div id="dexApp" class="page-app" hidden></div>
+  <div id="vaultApp" class="page-app" hidden></div>
+</div>
+
+<div id="crt" class="crt" aria-hidden="true"><i></i></div>
+
+<script type="module" src="./src/game/game.js?v=41"></script>
+</body>
+</html>
