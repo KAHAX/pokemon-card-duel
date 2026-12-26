@@ -104,11 +104,13 @@
     session?.abort();
   }
 
-  function update({count, bytes, received, stalled, name, retry, step}) {
+  function update({count, bytes, remaining, speed, stalled, name, retry, step}) {
     progress(count, bytes);
     $('title').textContent = retry ? '正在重试' : '正在下载并校验';
-    const status = stalled >= 3 ? '等待网络 ' + stalled + ' 秒，超时自动重试'
-      : [name, step, received ? '已接收 ' + mb(received) : '正在连接'].filter(Boolean).join(' · ');
+    const rate = speed > 1e6 ? mb(speed) + '/s' : Math.max(1, Math.round(speed / 1000)) + ' KB/s';
+    const status = stalled >= 3 ? '等待响应 ' + stalled + ' 秒，超时自动重试'
+      : !speed ? '正在连接…'
+      : [rate, '剩余约 ' + mb(remaining), name].filter(Boolean).join(' · ');
     if ($('note').textContent !== status) $('note').textContent = status;
   }
 

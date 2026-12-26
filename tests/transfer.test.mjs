@@ -13,7 +13,7 @@ const pack = JSON.parse(read('/mobile/resources.json'));
 const file = suffix => pack.files.find(f => f.url.endsWith(suffix));
 const chunkURL = part => '/mobile/parts/' + part.hash + '.bin';
 const hash = data => createHash('sha256').update(data).digest('hex');
-const subset = (...files) => ({...pack, files, total: files.reduce((n, f) => n+f.size, 0)});
+const subset = (...files) => ({...pack, bundles:undefined, files, total: files.reduce((n, f) => n+f.size, 0)});
 function fakeCache() {
   const saved = new Map();
   return {
@@ -128,4 +128,110 @@ test('等待响应或本机存储时也能超时，取消不依赖网络主动�
   const task = transfer.bounded(hang,1000,stop.signal);
   stop.abort();
   await assert.rejects(task,{name:'AbortError'});
+});
+
+const bundleURL = b => '/mobile/bundles/' + b.hash + '.bin';
+
+test('全新安装只请求 20 个合并文件，还原每一项且不写临时分段', async t => {
+  const cache = fakeCache();
+  const urls = [];
+  t.mock.method(globalThis,'fetch', async url => {
+    const path = url.split('?')[0];
+    urls.push(path);
+    return new Response(read(path));
+  });
+  const failed = await transfer.run(cache,pack,{signal:new AbortController().signal});
+  assert.deepEqual(failed,[]);
+  assert.deepEqual(urls.sort(),pack.bundles.map(bundleURL).sort());
+  assert.ok(urls.length <= 20);
+  assert.equal((await transfer.plan(cache,pack)).remaining,0);
+  const keys = await lib.paths(cache);
+  assert.ok([...keys].every(path => path.startsWith('/__pk_assets/')));
+  for (const f of pack.files) {
+    const found = await cache.match(lib.key(f));
+    assert.equal(found.headers.get('Content-Type'),f.type);
+    assert.equal(hash(new Uint8Array(await found.arrayBuffer())), f.hash, f.url);
+  }
+});
+
+test('合并下载在半首音乐处断开，只请求剩余分段', async t => {
+  const cache = fakeCache();
+  const song = file('/duel-boss.mp3');
+  const group = pack.bundles.find(b => b.items.includes(pack.files.indexOf(song)));
+  const target = {...subset(song), bundles:[{...group,items:[0]}]};
+  const urls = [];
+  t.mock.method(globalThis,'fetch', async url => {
+    const path = url.split('?')[0];
+    urls.push(path);
+    if (path === bundleURL(group)) {
+      const bytes = read(path).subarray(0,song.parts[0].size*8+705);
+      return new Response(new ReadableStream({start(c){c.enqueue(bytes);}}));
+    }
+    return new Response(read(path));
+  });
+  const failed = await transfer.run(cache,target,{signal:new AbortController().signal,idleMs:50});
+  assert.deepEqual(failed,[]);
+  assert.deepEqual(urls,[bundleURL(group),...song.parts.slice(8).map(chunkURL)]);
+  assert.equal((await transfer.plan(cache,target)).remaining,0);
+});
+
+test('合并下载有一段损坏，仅补该段，不重传其他模型', async t => {
+  const cache = fakeCache();
+  const bundle = pack.bundles.find(b => b.items.includes(pack.files.indexOf(file('/0001.glb'))));
+  const entries = bundle.items.map(i => pack.files[i]);
+  const target = {...subset(...entries),bundles:[{...bundle,items:entries.map((_,i)=>i)}]};
+  const urls = [];
+  t.mock.method(globalThis,'fetch', async url => {
+    const path = url.split('?')[0];
+    urls.push(path);
+    const data = read(path);
+    if (path === bundleURL(bundle)) data[80] ^= 1;
+    return new Response(data);
+  });
+  assert.deepEqual(await transfer.run(cache,target,{signal:new AbortController().signal}),[]);
+  assert.deepEqual(urls,[bundleURL(bundle),chunkURL(entries[0].parts[0])]);
+  assert.equal((await transfer.plan(cache,target)).count,entries.length);
+});
+
+test('旧版 215 个文件和三个模型分段可续传，跳过已经保存的内容', async t => {
+  const cache = fakeCache();
+  const pending = [];
+  const done = pack.files.filter(f => !f.parts || f.url.startsWith('/assets/') ||
+    f.url.startsWith('/mobile/bgm/') || f.url.endsWith('.glb') && f.url < '/mobile/models/0026.glb');
+  assert.equal(done.length,215);
+  const installed = new Set();
+  for (const f of done) {
+    await cache.put(lib.key(f),new Response(read(f.url + (f.url.endsWith('/') ? 'index.html' : ''))));
+    installed.add(f.url);
+    for (const p of f.parts || []) installed.add(chunkURL(p));
+  }
+  for (const suffix of ['0026.glb','0039.glb','0059.glb']) {
+    const p = file(suffix).parts[0];
+    await cache.put(lib.partKey(p),new Response(read(chunkURL(p))));
+    installed.add(chunkURL(p));
+  }
+  const before = await transfer.plan(cache,pack);
+  assert.equal(before.count,215);
+  assert.ok(before.bytes/pack.total > .39 && before.bytes/pack.total < .4);
+  let received = 0;
+  t.mock.method(globalThis,'fetch',async url => {
+    const path = url.split('?')[0];
+    pending.push(path);
+    const data = read(path);
+    received += data.length;
+    return new Response(data);
+  });
+  assert.deepEqual(await transfer.run(cache,pack,{signal:new AbortController().signal}),[]);
+  assert.ok(pending.every(p => !installed.has(p)));
+  assert.ok(pending.length <= 25);
+  assert.equal(received,before.remaining);
+  assert.equal((await transfer.plan(cache,pack)).remaining,0);
+});
+
+test('合并清单拒绝重复条目、越界索引、无效哈希或不一致的总长度，并兼容旧清单', () => {
+  const first = pack.bundles[0];
+  assert.ok(lib.valid({...pack,bundles:undefined}));
+  for (const bad of [{size: 3}, {hash:'../outside'}, {items:[]}, {items:[-1]}, {items:[pack.files.length]}])
+    assert.ok(!lib.valid({...pack,bundles:[{...first,...bad}]}));
+  assert.ok(!lib.valid({...pack,bundles:[first,first]}));
 });

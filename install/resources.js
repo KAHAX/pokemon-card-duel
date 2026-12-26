@@ -15,12 +15,29 @@
     const size = f.parts.reduce((n, part) => n + part.size, 0);
     return f.gzip === true ? size < f.size : !('gzip' in f) && size === f.size;
   };
+  const validBundles = pack => {
+    if (pack.bundles === undefined) return true; // Installed v1 and partial downloads.
+    if (!Array.isArray(pack.bundles)) return false;
+    const used = new Set();
+    return pack.bundles.every(b => {
+      if (!b || !/^[a-f0-9]{64}$/.test(b.hash) || !Array.isArray(b.items) || !b.items.length
+          || !Number.isSafeInteger(b.size) || b.size < 1 || b.size > 8 * 1024 * 1024) return false;
+      let size = 0;
+      for (const i of b.items) {
+        if (!Number.isSafeInteger(i) || !pack.files[i] || used.has(i)) return false;
+        used.add(i);
+        const f = pack.files[i];
+        size += f.parts ? f.parts.reduce((sum, p) => sum + p.size, 0) : f.size;
+      }
+      return size === b.size;
+    });
+  };
   const valid = p => p?.schema === 1 && typeof p.stamp === 'string' && /^[a-f0-9]{16}$/.test(p.version)
     && Array.isArray(p.files) && p.files.length > 0 && p.files.every(f => f && typeof f.url === 'string' &&
       /^\/(?:[a-zA-Z0-9_./-]+)?$/.test(f.url) && !f.url.startsWith('//') && !f.url.includes('..')
       && Number.isSafeInteger(f.size) && f.size > 0 && /^[0-9a-f]{64}$/.test(f.hash)
       && /^[a-z]+\/[a-z0-9.+-]+$/.test(f.type) && validParts(f))
-    && p.files.reduce((n, f) => n + f.size, 0) === p.total && p.files.some(f => f.url === '/');
+    && p.files.reduce((n, f) => n + f.size, 0) === p.total && p.files.some(f => f.url === '/') && validBundles(p);
   const snapshot = async (cache, path = currentKey) => {
     const res = await cache.match(path);
     if (!res) return null;
