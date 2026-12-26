@@ -1,5 +1,5 @@
 // 图鉴数据 → 卡牌定义
-import { mixHex } from './util.js?v=42';
+import { mixHex } from './util.js?v=43';
 import { loadShinyConfig } from './shiny.js';
 
 export const RARITY = [

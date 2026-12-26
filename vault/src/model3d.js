@@ -7,8 +7,8 @@
 // 描边断断续续；遮罩只认剪影，和网格拓扑无关，所以每一只都能连成一圈。
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { PORTAL_LAYOUT, CARD_W, CARD_H } from './card.js?v=42';
-import { lerp, clamp, ease, smoothstep } from './util.js?v=42';
+import { PORTAL_LAYOUT, CARD_W, CARD_H } from './card.js?v=43';
+import { lerp, clamp, ease, smoothstep } from './util.js?v=43';
 
 // 遮罩通道专用图层：只有模型网格和窗口模板在这一层，主通道照常画全部图层
 const MASK_LAYER = 7;
@@ -652,7 +652,7 @@ export class ModelStage {
       this.cache.delete(id);
       if (globalThis.__PK_MOBILE_LANDSCAPE) {
         entry.mixer?.stopAllAction();
-        import('../../mobile/runtime.js?v=42').then(m => m.releaseModel(entry.holder));
+        import('../../mobile/runtime.js?v=43').then(m => m.releaseModel(entry.holder));
         continue;
       }
       entry.holder.traverse((o) => {
@@ -671,11 +671,11 @@ export class ModelStage {
         .catch(() => null)
       : Promise.resolve(null);
     const model = globalThis.__PK_MOBILE_LANDSCAPE
-      ? import('../../mobile/runtime.js?v=42').then(m => m.phoneGLTF(this.loader, card.model, signal))
+      ? import('../../mobile/runtime.js?v=43').then(m => m.phoneGLTF(this.loader, card.model, signal))
       : this.loader.loadAsync(card.model);
     const [gltf, fly] = await Promise.all([model, flyP]);
     if (signal?.aborted) {
-      (await import('../../mobile/runtime.js?v=42')).releaseModel(gltf.scene);
+      (await import('../../mobile/runtime.js?v=43')).releaseModel(gltf.scene);
       throw new DOMException('Cancelled', 'AbortError');
     }
     const root = gltf.scene;
@@ -913,7 +913,7 @@ export class ModelStage {
     } catch (err) {
       if (globalThis.__PK_MOBILE_LANDSCAPE) {
         if (slot.cardId !== card.id) return;
-        slot.retryAt = performance.now() + (err?.name === 'AbortError' ? 200 : 12000);
+        slot.retryAt = performance.now() + (err?.name === 'AbortError' ? 160 : 1800);
         if (err?.name === 'AbortError') return;
       }
       console.warn('[card-vault] 3D 模型加载失败', card.id, err);

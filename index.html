@@ -5,10 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
 <title>POKÉ CARD DUEL · 3D 宝可梦斗地主</title>
 <link rel="icon" href="data:," />
+<link rel="manifest" href="/app.webmanifest" />
+<link rel="apple-touch-icon" sizes="180x180" href="/install/icon-180.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="宝可梦斗地主" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <link rel="stylesheet" href="./src/game/styles.css?v=17" />
 <link rel="stylesheet" href="./assets/boot/boot.css" />
 <link rel="preload" as="audio" media="(pointer: fine)" href="./assets/bgm/duel-casual.mp3" crossorigin />
-<script src="./src/lib/mobile-landscape.js?v=42"></script>
+<script src="./src/lib/mobile-landscape.js?v=43"></script>
 <script type="importmap">
 {
   "imports": {
@@ -20,7 +25,7 @@
 </head>
 <body class="game">
 <script type="module">
-  import { bgm } from './src/lib/bgm.js?v=42';
+  import { bgm } from './src/lib/bgm.js?v=43';
   bgm.setScene('duel');
   bgm.setTrack('duel-casual');
 </script>
@@ -431,6 +436,6 @@
 
 <div id="crt" class="crt" aria-hidden="true"><i></i></div>
 
-<script type="module" src="./src/game/game.js?v=42"></script>
+<script type="module" src="./src/game/game.js?v=43"></script>
 </body>
 </html>

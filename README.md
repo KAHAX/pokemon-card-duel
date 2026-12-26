@@ -4,6 +4,15 @@
 
 [在线体验](https://pokemon-card-duel.pages.dev/) · [下载源码 ZIP](https://github.com/KAHAX/pokemon-card-duel/archive/refs/heads/main.zip)
 
+## 手机安装与离线使用
+
+用手机打开[离线资源页](https://pokemon-card-duel.pages.dev/install/)。移动版约 60 MB，包含 51 个可动画的 3D 模型、立绘、头像、牌面、音乐、字体以及三个页面所需的程序。正式站点使用 HTTPS。可在浏览器用 `localhost` 或 `127.0.0.1` 测试离线功能，手机用普通 HTTP 局域网地址访问时不能注册 Service Worker。
+
+1. 在 iPhone 上用 Safari 点「共享」→「添加到主屏幕」。如果出现「作为网页 App 打开」，开启后点「添加」。可参考[苹果操作说明](https://support.apple.com/zh-cn/guide/iphone/iphea86e5236/ios)。在 Android 的 Chrome 菜单里选择安装或添加到主屏幕。
+2. **从主屏幕图标打开**，点「下载全部资源」，等到「离线资源已就绪」再进入游戏。Safari 浏览器和主屏幕 App 可能分别保存[资源和本地存档](https://webkit.org/blog/14787/webkit-features-in-safari-17-2/)。下载时保持前台，暂停或中断后可按文件续传。
+3. 再次从图标启动会优先使用本机资源。离线可打开牌局、图鉴和卡牌藏馆。模型解析和 WebGL 初始化仍在设备上进行。若清除了网站数据，或系统回收了存储空间，需要联网补齐资源。
+4. 在手机牌局「规则」→「离线资源 · 下载与更新」手动检查更新。进入资源页会离开当前对局。已校验且未变更的文件会复用，全部下载成功后才切换版本。正常访问网页版无需安装。
+
 ## 本地运行
 
 从 GitHub 的 **Code → Download ZIP** 下载并解压，或克隆仓库。在包含 `index.html` 的目录里运行以下命令。需要 Python 3.9 或更新版本。
@@ -24,11 +33,14 @@ python serve.py 8127
 
 ```sh
 npm ci
+npm run offline:build
 npm test
 npm run serve
 ```
 
-`npm test` 运行牌型、对手决策、星级、手机资源完整性与加载恢复测试。`npm run serve` 与上面的 Python 命令任选其一。
+更改网页或资源后运行 `npm run offline:build`，将生成的 `mobile/resources.json` 与改动一起提交。清单包含各文件的路径、大小、类型与 SHA-256，生产环境直接读取已提交的清单。
+
+`npm test` 运行牌型、对手决策、星级、手机资源完整性、断点续传与音频分段读取测试。`npm run serve` 与上面的 Python 命令任选其一。
 
 ## Cloudflare Pages
 
@@ -41,7 +53,7 @@ npm run serve
 | 构建命令 | 留空 |
 | 输出目录 | `.` |
 
-请将站点部署到域名根路径，保留 `assets/`、`mobile/`、`src/`、`vendor/`、`dex/`、`vault/` 和 `__site_stamp.json`。不要把本地密钥或环境变量文件加入静态目录。
+请将站点部署到域名根路径，保留 `assets/`、`mobile/`、`src/`、`vendor/`、`dex/`、`vault/`、`install/`、`sw.js`、`app.webmanifest` 和 `__site_stamp.json`。不要把本地密钥或环境变量文件加入静态目录。
 
 ## 目录与存档
 

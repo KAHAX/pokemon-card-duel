@@ -12,10 +12,32 @@
   const uaMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
   const coarse = !!window.matchMedia?.('(pointer: coarse)').matches;
   const realShort = Math.min(window.innerWidth, window.innerHeight);
-  const isMobile = (coarse || uaMobile) && realShort <= 768;
+  const standalone = navigator.standalone || window.matchMedia?.('(display-mode: standalone)').matches;
+  const isMobile = ((coarse || uaMobile) && realShort <= 768) || standalone && (coarse || uaMobile);
   if (!isMobile) return; // 桌面网页端零干预
 
   window.__PK_MOBILE_LANDSCAPE = true;
+
+  // Some iOS versions reopen the saved URL instead of the manifest's start_url.
+  if (standalone && location.pathname === '/' && !navigator.serviceWorker?.controller &&
+      !new URLSearchParams(location.search).has('online')) {
+    location.replace('/install/?launch=1');
+    return;
+  }
+  document.addEventListener('DOMContentLoaded', () => {
+    const rules = document.querySelector('#modalRules .rules-body');
+    if (!rules) return;
+    const section = document.createElement('section');
+    const link = document.createElement('a');
+    link.href = '/install/?manage=1';
+    link.style.cssText = 'display:inline-block;padding:6px 0;color:#ffdc96;text-underline-offset:4px';
+    link.textContent = '离线资源 · 下载与更新';
+    const hint = document.createElement('small');
+    hint.textContent = '打开资源页会离开本局';
+    hint.style.cssText = 'margin-left:12px;opacity:.7';
+    section.append(link, hint);
+    rules.prepend(section);
+  }, { once: true });
 
   // DOM portraits use smaller variants. Fall back only once per failed URL.
   window.addEventListener('error', event => {

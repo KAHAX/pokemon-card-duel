@@ -6,6 +6,7 @@
   "description": "第一人称 3D 宝可梦卡牌斗地主（本地静态站点）",
   "scripts": {
     "serve": "python serve.py 8127",
-    "test": "node --test tests/rules.test.mjs tests/strength.test.mjs tests/mobile.test.mjs"
+    "offline:build": "node scripts/build-offline.mjs",
+    "test": "node --test tests/rules.test.mjs tests/strength.test.mjs tests/mobile.test.mjs tests/offline.test.mjs"
   }
 }

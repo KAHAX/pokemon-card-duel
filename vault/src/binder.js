@@ -1,11 +1,11 @@
 // 「卡包」收藏页：从卡包开出来的卡牌阵列（排序 / 数量角标 / 放大展示）
 // 卡面统一用主界面的 CardView 着色器离屏渲染：阵列是正视静态图，放大层是实时可交互卡牌（视差 + 动效）
 import * as THREE from 'three';
-import { CardAssets, CardView } from './card.js?v=42';
+import { CardAssets, CardView } from './card.js?v=43';
 import { RARITY, defaultRank } from './data.js?v=2';
 import { strengthOf, isDivine } from '../../src/lib/strength.js';
 import { sfx } from '../../src/lib/sfx.js';
-import { clamp } from './util.js?v=42';
+import { clamp } from './util.js?v=43';
 
 const BINDER_STACK_KEY = 'cardvault.binder.stacks.v1';
 const RANK_ORDER = ['3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A', '2', '月', '日'];

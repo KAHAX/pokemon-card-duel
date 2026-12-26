@@ -928,56 +928,47 @@ export class Stage {
   _ensurePhone(index) {
     if (this.loading.has(index)) return this.loading.get(index);
     const st = this.stages.get(index) || this._buildStage(index);
-    if ((st.ready && !st.retryAt) || performance.now() < st.retryAt) return Promise.resolve(st);
+    if (st.ready || performance.now() < st.retryAt) return Promise.resolve(st);
     this.stages.set(index, st);
     const ctrl = st.request = new AbortController();
     const live = () => !ctrl.signal.aborted && this.stages.get(index) === st;
-    const item = st.item;
-    let first;
-    const shown = new Promise(resolve => { first = resolve; });
-    const display = (holder, preview) => {
-      if (!live() || (preview && st.holder)) {
+    const task = this._loadModel(st.item, ctrl.signal).then(holder => {
+      if (!live()) {
         this._releaseHolder(holder);
-        return;
+        return null;
       }
-      if (st.holder) this._releaseHolder(st.holder);
       this._adopt(st, holder);
-      st.preview = preview;
-      first(st);
-    };
-    const load = async () => {
-      // Give a cached model a head start, then show a portrait on slow networks.
-      const model = item.model ? this._loadModel(item, ctrl.signal).then(h => {
-        display(h, false);
-        st.retryAt = 0;
-      }).catch(err => {
-        if (!live()) return;
-        st.retryAt = performance.now() + 12000;
-        console.warn('[stage] model unavailable', item.num, err);
-      }) : null;
-      if (model) await Promise.race([model, new Promise(r => setTimeout(r, 120))]);
-      if (live() && !st.holder && item.image) {
-        try { display(await this._fallback(item), true); }
-        catch { if (live() && !st.holder) st.retryAt = performance.now() + 2500; }
-      }
-      await model;
-      if (live() && !st.holder) st.retryAt = performance.now() + 2500;
-    };
-    this.loading.set(index, shown);
-    load().catch(err => {
-      st.retryAt = performance.now() + 2500;
-      console.warn('[stage] load interrupted', err);
+      st.retryAt = 0;
+      return st;
+    }).catch(err => {
+      if (!live()) return null;
+      if (st.holder) this._releaseHolder(st.holder);
+      st.holder = null;
+      st.ready = false;
+      st.retryAt = performance.now() + 1500;
+      console.warn('[stage] retrying 3D model', st.item.num, err);
+      return st;
     }).finally(() => {
-      first(live() ? st : null);
-      if (this.loading.get(index) === shown) this.loading.delete(index);
+      if (this.loading.get(index) === task) this.loading.delete(index);
     });
-    return shown;
+    this.loading.set(index, task);
+    return task;
+  }
+
+  requestPhoneModel(index) {
+    this.requested = index;
+    const stage = this.stages.get(index);
+    if (stage?.ready) return true;
+    if (!this.loading.has(index) && (!stage?.retryAt || performance.now() >= stage.retryAt)) {
+      this._ensurePhone(index);
+    }
+    return false;
   }
 
   _releaseHolder(holder) {
     holder.removeFromParent();
     holder.userData.mixer?.stopAllAction();
-    import('../../mobile/runtime.js?v=42').then(m => m.releaseModel(holder));
+    import('../../mobile/runtime.js?v=43').then(m => m.releaseModel(holder));
   }
 
   async ensure(index) {
@@ -1284,7 +1275,7 @@ export class Stage {
 
   async _loadModel(item, signal) {
     const gltf = globalThis.__PK_MOBILE_LANDSCAPE
-      ? await (await import('../../mobile/runtime.js?v=42')).phoneGLTF(this.loader, item.model, signal)
+      ? await (await import('../../mobile/runtime.js?v=43')).phoneGLTF(this.loader, item.model, signal)
       : await this.loader.loadAsync(item.model);
     const root = gltf.scene;
     // 只保留默认睁眼状态，隐藏叠放的闭眼 / 眨眼 / 眼睑网格（如呱呱泡蛙 #656 等带有 eye_a/eye_b/eye_c/eyelid 多态网格的模型）
@@ -1407,7 +1398,7 @@ export class Stage {
       holder.add(body, head, earL, earR);
     } else if (item.image) {
       const tex = globalThis.__PK_MOBILE_LANDSCAPE
-        ? new THREE.Texture(await (await import('../../mobile/runtime.js?v=42')).phoneImage(item.image))
+        ? new THREE.Texture(await (await import('../../mobile/runtime.js?v=43')).phoneImage(item.image))
         : await this.texLoader.loadAsync(item.image);
       if (globalThis.__PK_MOBILE_LANDSCAPE) tex.needsUpdate = true;
       tex.colorSpace = THREE.SRGBColorSpace;
@@ -1431,6 +1422,7 @@ export class Stage {
     const N = this.data.length;
     const keepRange = this.isMobile ? 1.35 : 2.2;
     for (const [i, st] of this.stages) {
+      if (globalThis.__PK_MOBILE_LANDSCAPE && i === this.requested) continue;
       const far = Math.abs(wrapDiff(i - center, N)) > keepRange;
       // 还在加载的舞台先不剔：模型马上就到，剔了会把刚加载好的模型挂到已释放的舞台上
       if (far && (globalThis.__PK_MOBILE_LANDSCAPE || st.ready || !this.loading.has(i))) {
@@ -1488,7 +1480,7 @@ export class Stage {
         this.ensure(center);
       }
       // Avoid a burst of full GLB decodes during a long flick.
-      if (time - this.stationarySince > 0.24 && st?.ready && !this.loading.has(center)) {
+      if (time - this.stationarySince > 0.16 && this.requested === center && st?.ready && !this.loading.size) {
         for (const k of [1, -1]) {
           const i = mod(center + k, N);
           if (!this.stages.has(i)) { this.ensure(i); break; }
@@ -1565,7 +1557,7 @@ export class Stage {
       // 循环域：第 N 只往下滚就是第 1 只
       const d = wrapDiff(i - pos, N);
       st.group.position.y = d * spacing;
-      st.group.visible = Math.abs(d) < 1.7;
+      st.group.visible = Math.abs(d) < 1.7 && (!globalThis.__PK_MOBILE_LANDSCAPE || st.ready);
       if (!st.ready || !st.holder) continue;
       if (globalThis.__PK_MOBILE_LANDSCAPE && Math.abs(d) > 0.92) {
         st.group.visible = false;

@@ -136,6 +136,48 @@ function modelBytes(url, signal) {
   return load;
 }
 
+// A browser can resolve a GLTF despite a failed embedded image. Check the
+// materials actually used by each mesh, including small eye and face meshes.
+function completeModel(gltf) {
+  const materials = gltf.parser?.json?.materials;
+  let seen = 0, mapped = false, missing = false;
+  gltf.scene.traverse(o => {
+    if (!o.isMesh || !o.geometry?.attributes?.position) return;
+    seen++;
+    for (const material of [o.material].flat()) {
+      const index = gltf.parser?.associations?.get(material)?.materials;
+      const expectsColor = materials?.[index]?.pbrMetallicRoughness?.baseColorTexture;
+      if (material?.map?.image?.width > 0) mapped = true;
+      else if (expectsColor) missing = true;
+    }
+  });
+  return seen > 0 && !missing && (mapped || !materials?.some(m => m.pbrMetallicRoughness?.baseColorTexture));
+}
+
+async function parseModel(loader, data, signal) {
+  async function decode(parser) {
+    if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
+    const gltf = await parser.parseAsync(data, '');
+    if (!signal?.aborted && completeModel(gltf)) return gltf;
+    releaseModel(gltf.scene);
+    if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
+    throw new Error('Incomplete model or missing textures');
+  }
+  try { return await decode(loader); }
+  catch (err) {
+    if (signal?.aborted || !loader.register || !globalThis.createImageBitmap) throw err;
+    // Reuse the exact GLB bytes, but let an HTML image element decode its
+    // embedded textures. Use a fresh parser so concurrent loads are untouched.
+    const { TextureLoader } = await import('../vendor/three/build/three.module.js');
+    const alternate = new loader.constructor(loader.manager);
+    alternate.register(parser => {
+      parser.textureLoader = new TextureLoader(parser.options.manager);
+      return { name: 'DuelHTMLTexture' };
+    });
+    return decode(alternate);
+  }
+}
+
 export async function phoneGLTF(loader, source, signal) {
   const src = new URL(source, document.baseURI);
   const small = src.pathname.replace('/assets/models/', '/mobile/models/');
@@ -147,25 +189,7 @@ export async function phoneGLTF(loader, source, signal) {
       const data = await modelBytes(url, signal);
       if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
       // Each consumer owns its GLTF instance and may dispose it independently.
-      const gltf = await loader.parseAsync(data, '');
-      let count = 0;
-      let mapped = false;
-      gltf.scene.traverse(o => {
-        if (!o.isMesh || !o.geometry?.attributes?.position) return;
-        count++;
-        if ([o.material].flat().some(m => m?.map?.image?.width > 0)) mapped = true;
-      });
-      // Some WebKit decoders return a mesh with an empty map instead of
-      // rejecting parseAsync. Do not treat it as an available 3D character.
-      if (!count || (!mapped && gltf.parser?.json?.materials?.some(m => m.pbrMetallicRoughness?.baseColorTexture))) {
-        releaseModel(gltf.scene);
-        throw new Error('Incomplete model or missing textures');
-      }
-      if (signal?.aborted) {
-        releaseModel(gltf.scene);
-        throw new DOMException('Cancelled', 'AbortError');
-      }
-      return gltf;
+      return await parseModel(loader, data, signal);
     } catch (err) {
       if (signal?.aborted) throw err;
       models.delete(url);
@@ -195,20 +219,4 @@ export function releaseModel(root) {
   });
   for (const x of garbage) x?.dispose?.();
   for (const b of bitmaps) b.close();
-}
-
-// Keep the correct character visible if a device cannot decode a 3D asset.
-export async function portraitModel(THREE, url) {
-  const img = await phoneImage(url);
-  const map = new THREE.Texture(img);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.needsUpdate = true;
-  const mat = new THREE.MeshStandardMaterial({
-    map, alphaTest: 0.12, side: THREE.DoubleSide, roughness: 0.85,
-  });
-  const scene = new THREE.Group();
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
-  mesh.position.y = 0.5;
-  scene.add(mesh);
-  return { scene, animations: [], portrait: true };
 }

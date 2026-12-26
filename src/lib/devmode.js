@@ -5,7 +5,7 @@ import {
   DEFAULT_SHINY_POKEMON_RATE, DEFAULT_SHINY_CARD_RATE,
 } from './shiny.js';
 import { buildCards, rankList, variantTotal } from './data.js';
-import { loadPack, savePack, CAPTURE_KEY } from './util.js?v=42';
+import { loadPack, savePack, CAPTURE_KEY } from './util.js?v=43';
 import { sfx } from './sfx.js';
 
 let cachedCards = null;

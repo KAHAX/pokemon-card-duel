@@ -1,7 +1,7 @@
 // 卡框 / 卡面文字 / 属性图标 / 卡包封面 的 Canvas 绘制
 import * as THREE from 'three';
 import { RARITY, typeInfo, defaultRank } from './data.js';
-import { mixHex } from './util.js?v=42';
+import { mixHex } from './util.js?v=43';
 
 export const FRAME_W = 800;
 export const FRAME_H = 1120;

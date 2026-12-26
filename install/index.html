@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#090d17">
+<title>离线资源包 · 宝可梦斗地主</title>
+<link rel="manifest" href="/app.webmanifest" />
+<link rel="apple-touch-icon" sizes="180x180" href="/install/icon-180.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="宝可梦斗地主" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<link rel="icon" href="/install/icon-192.png">
+<link rel="stylesheet" href="/install/main.css">
+<script>
+  // Avoid briefly flashing the download form on a normal home-screen launch.
+  if (!location.search.includes('manage') && (navigator.standalone || matchMedia('(display-mode: standalone)').matches || location.search.includes('launch'))) {
+    document.documentElement.classList.add('launching');
+  }
+</script>
+<script defer src="/install/resources.js"></script>
+<script defer src="/install/main.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <img src="/install/icon-192.png" width="38" height="38" alt="">
+    <div><b>POKÉ CARD DUEL</b><span>宝可梦斗地主</span></div>
+    <span class="device" id="mode">MOBILE</span>
+  </header>
+  <section id="scan" hidden>
+    <h1>扫码安装到手机</h1>
+    <p>下载约 60 MB 资源，离线玩牌、看图鉴和收藏卡牌。</p>
+    <div class="code"><img width="246" height="246" alt="宝可梦斗地主手机安装二维码"></div>
+    <h2>iPhone 用相机扫码，在 Safari 中打开</h2>
+    <p>点「共享」→「添加到主屏幕」，从新图标进入后<br>点「下载全部资源」。</p>
+    <p>Android 可从 Chrome 菜单安装到主屏幕。</p>
+    <a href="/">在电脑上直接玩</a>
+  </section>
+  <div class="hero" aria-hidden="true">
+    <svg viewBox="0 0 320 174">
+      <defs>
+        <linearGradient id="shine" x1="0" x2="0.8" y1="0" y2="1">
+          <stop stop-color="#fff9db"/><stop offset=".45" stop-color="#ffd684"/><stop offset="1" stop-color="#f89543"/>
+        </linearGradient>
+        <linearGradient id="ice"><stop stop-color="#9fc7f9"/><stop offset="1" stop-color="#63e9ef"/></linearGradient>
+        <pattern id="scan" width="4" height="3" patternUnits="userSpaceOnUse">
+          <path stroke="#04060f" stroke-width=".7" d="M0 0H4"/>
+        </pattern>
+        <path id="spark" d="M0-6 1.5-1.5 6 0 1.5 1.5 0 6-1.5 1.5-6 0-1.5-1.5Z" fill="currentColor"/>
+      </defs>
+      <g transform="translate(160 87)" fill="none">
+        <g stroke="#6484a4">
+          <circle r="79" opacity=".19"/><circle r="73" stroke-dasharray="1 5.37" stroke-width="5" opacity=".48"/>
+          <circle r="63" stroke-dasharray="38 6 2 6 116 30" opacity=".45"/>
+        </g>
+        <g transform="rotate(-16)">
+          <ellipse rx="142" ry="30" stroke="url(#ice)" opacity=".47"/>
+          <ellipse rx="127" ry="25" stroke="#deecff" opacity=".27" stroke-dasharray="1 5"/>
+          <circle r="2" cx="-119" cy="16.5" fill="#9defff"/>
+          <circle r="3" cx="124" cy="-14.5" fill="#ffdd8f"/>
+        </g>
+        <circle r="55" fill="#0c1524"/>
+        <path d="M-52-4a52.2 52.2 0 0 1 104 0H-52" fill="url(#shine)"/>
+        <path d="M-50 4a50.2 50.2 0 0 0 100 0" stroke="url(#ice)" stroke-width="4.5"/>
+        <circle r="21" fill="#0c1524"/>
+        <circle r="14" stroke="#fff4cc" stroke-width="4"/><circle r="6" fill="url(#shine)"/>
+        <circle r="55" fill="url(#scan)"/>
+        <use href="#spark" x="94" y="30" color="#e3c285"/><use href="#spark" x="-88" y="-34" color="#90e1ff"/>
+        <use href="#spark" x="62" y="-62" color="#ffe2a8"/>
+      </g>
+    </svg>
+  </div>
+  <section class="intro">
+    <h1>离线资源包</h1>
+    <p>一次下载，离线畅玩牌局、图鉴和卡牌藏馆。</p>
+  </section>
+  <section id="steps" hidden>
+    <h2>iPhone 先添加到主屏幕</h2>
+    <ol>
+      <li>Safari 点「共享」→「添加到主屏幕」。</li>
+      <li>开启「作为网页 App 打开」（如有），点「添加」。</li>
+      <li>从主屏幕打开游戏，再点「下载全部资源」。</li>
+    </ol>
+    <p>浏览器与主屏幕 App 的资源和存档可能分开保存。</p>
+  </section>
+  <section class="pack">
+    <div class="row"><b id="title">正在检查资源…</b><span id="percent"></span></div>
+    <div id="meter" role="progressbar" aria-label="资源下载" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="bar"></div></div>
+    <div class="row info"><span id="count">3D 模型 · 立绘 · 卡面 · 音乐</span><span id="size"></span></div>
+    <button id="action" type="button" disabled>读取清单中…</button>
+    <p id="note" role="status">正在检查本机已保存的文件。</p>
+    <a href="/?online=1" id="online">直接进入游戏</a>
+  </section>
+  <noscript>请开启 JavaScript 后重新打开本页。</noscript>
+</main>
+</body>
+</html>

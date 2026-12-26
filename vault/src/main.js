@@ -8,16 +8,16 @@
 //        loadGallery() 展厅舞台 / 830 张卡牌 / 3D 模型 / 后期 / 帧循环 —— 点「卡牌藏馆」或空闲时再加载。
 //      两段都只跑一次，结果常驻内存；失败会清掉缓存的 Promise，下次点击重试。
 import { setCardViewing } from '../../src/lib/sfx.js';
-import { bgm } from '../../src/lib/bgm.js?v=42';
+import { bgm } from '../../src/lib/bgm.js?v=43';
 import { initDevMode } from '../../src/lib/devmode.js?v=2';
 import * as THREE from 'three';
 import { buildCards, typeInfo, defaultRank, rankList, variantTotal } from './data.js?v=2';
-import { CardAssets, CardView, SETTING_DEFS } from './card.js?v=42';
-import { loadRankIcons } from './frames.js?v=42';
+import { CardAssets, CardView, SETTING_DEFS } from './card.js?v=43';
+import { loadRankIcons } from './frames.js?v=43';
 import { BG_VERT, BG_FRAG } from './shaders.js?v=7';
-import { UI } from './ui.js?v=42';
-import { Binder, createOffRenderer } from './binder.js?v=42';
-import { clamp, lerp, damp, smoothDamp, smoothstep, wrapDiff, mod, ease, Tweens, loadStore, saveStore, mixHex, CAPTURE_KEY, loadPack, savePack, syncSiteStamp } from './util.js?v=42';
+import { UI } from './ui.js?v=43';
+import { Binder, createOffRenderer } from './binder.js?v=43';
+import { clamp, lerp, damp, smoothDamp, smoothstep, wrapDiff, mod, ease, Tweens, loadStore, saveStore, mixHex, CAPTURE_KEY, loadPack, savePack, syncSiteStamp } from './util.js?v=43';
 
 const FOV = 30;
 const TAN = Math.tan((FOV * Math.PI) / 360);
@@ -315,7 +315,7 @@ class App {
       const N = this.cards.length;
       ui.progress(0.55, '搭建舞台…');
       // 后期 / 3D 模型 / 开包场景都是大块头：到这里才按需加载
-      const [{ PostFX }, { ModelStage }] = await Promise.all([import('./post.js?v=3'), import('./model3d.js?v=42')]);
+      const [{ PostFX }, { ModelStage }] = await Promise.all([import('./post.js?v=3'), import('./model3d.js?v=43')]);
       this.initStage(PostFX);
       this.model3d = new ModelStage(this);
       this.views = this.cards.map((card, i) => {
@@ -667,6 +667,16 @@ class App {
     if (globalThis.__PK_MOBILE_LANDSCAPE && this.assets) {
       // Reprioritize pending art as a flick crosses multiple cards.
       this.assets.prioritize(this.cards, i);
+      // For the local edition only, prepare one model if the user stops on a card.
+      clearTimeout(this.phoneWarm);
+      if (navigator.serviceWorker?.controller && this.mode3d) {
+        this.phoneWarm = setTimeout(() => {
+          if (this.active && this.mode === 'gallery' && this.mode3d && this.index === i
+            && !this.binderOpen && !document.hidden && !this.model3d?.pending.size) {
+            this.model3d?.preload(this.cards, i, 0);
+          }
+        }, 360);
+      }
     }
     const rarity = this.rarityOf(card);
     const rank = this.rankOf(card, rarity);
@@ -787,7 +797,7 @@ class App {
     try {
       if (!this.pack) {
         // 开包场景按需加载
-        const { PackScene } = await import('./pack.js?v=42');
+        const { PackScene } = await import('./pack.js?v=43');
         this.pack = new PackScene(this);
       }
       if (this.binderOpen || (!this.active && !force)) return;

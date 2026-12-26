@@ -1,21 +1,21 @@
 // POKÉ CARD DUEL —— 第一人称 3D 三人斗地主主流程
 import * as THREE from 'three';
-import { GameScene, TIER_CFG } from './scene.js?v=42';
-import { loadDeck, resolveFaceDefs } from './card-baker.js?v=42';
-import { CaptureStage } from './capture-stage.js?v=42';
+import { GameScene, TIER_CFG } from './scene.js?v=43';
+import { loadDeck, resolveFaceDefs } from './card-baker.js?v=43';
+import { CaptureStage } from './capture-stage.js?v=43';
 import { buildCards, typeInfo, RARITY } from '../lib/data.js';
-import { CAPTURE_KEY, syncSiteStamp, loadMatches, addMatch, patchMatch, loadMode, saveMode, loadPack, savePack, loadStore, saveStore } from '../lib/util.js?v=42';
+import { CAPTURE_KEY, syncSiteStamp, loadMatches, addMatch, patchMatch, loadMode, saveMode, loadPack, savePack, loadStore, saveStore } from '../lib/util.js?v=43';
 import { strengthOf, strengthLabel, starsText, modeInfo, modeWeights, pickByStars, isDivine, MODES, DEFAULT_MODE, MODE_KEYS, fateProgress, FATE_RAMP } from '../lib/strength.js';
 import { loadTrainer, applyRoundXp } from '../lib/trainer.js';
 import { loadCrystal, addCapturePoints, deductLossPoints, hasCrystalOrb, ORB_THRESHOLD } from '../lib/crystal.js';
-import { mountCrystalOrb } from '../lib/crystal-orb.js?v=42';
+import { mountCrystalOrb } from '../lib/crystal-orb.js?v=43';
 import { initDevMode } from '../lib/devmode.js?v=2';
 import { rollShinyPokemon } from '../lib/shiny.js';
 import { skillOf } from './skills.js?v=3';
 import { quoteFor } from './quotes.js?v=2';
 import { sfx, startWithSound, setCardViewing } from '../lib/sfx.js';
-import { bgm } from '../lib/bgm.js?v=42';
-import { Pages } from './pages.js?v=42';
+import { bgm } from '../lib/bgm.js?v=43';
+import { Pages } from './pages.js?v=43';
 import {
   createDeck, shuffle, dealDeck, sortHand, sortAsc, parseCombo, canBeat, chooseAIMove, aiBid, hintMove,
   springMultiplier, COMBO_NAMES, RANK_LABELS,
@@ -157,8 +157,9 @@ class Game {
       this.setBoot(0.10, '搭建星盘牌桌与第一人称视角…');
       // 在同步初始化 3D 场景与烘焙牌面贴图之前，先让首支 BGM 抢先完成音频线程起播（最多让出 280ms），
       // 这样加载进度条和 3D 渲染初始化期间音乐就会持续响起，不会出现开局 2~3 秒无声。
-      await bgm.readyOnce?.(280);
+      if (!globalThis.__PK_MOBILE_LANDSCAPE) await bgm.readyOnce?.(280);
       this.scene = new GameScene($('stage'));
+      if (globalThis.__PK_MOBILE_LANDSCAPE) this.getPhonePair();
       this.captureStage = new CaptureStage($('captureCanvas'));
       this.bindUI();
       this.bindZoneLimits();
@@ -573,7 +574,62 @@ class Game {
     return picked.map((p) => this.byId.get(p.id)).filter(Boolean);
   }
 
+  // 手机只多保留下一局的两只，避免把整个图鉴解码进内存。
+  getPhonePair() {
+    const key = modeWeights(this.mode, this.matchCount).join(',');
+    if (this.phoneNext?.key === key) return this.phoneNext;
+    if (this.phoneNext) {
+      const old = this.phoneNext;
+      old.controller.abort();
+      for (const model of old.models) if (model) this.scene.releasePrepared(model);
+    }
+    const cards = this.pickOpponents().filter(Boolean);
+    if (cards.length < 2) {
+      for (const card of this.cards) {
+        if (!cards.some(c => c.id === card.id)) cards.push(card);
+        if (cards.length === 2) break;
+      }
+    }
+    const pair = this.phoneNext = { key, cards, models: [], controller: new AbortController() };
+    pair.ready = this.preparePair(pair);
+    return pair;
+  }
+
+  async preparePair(pair) {
+    const { signal } = pair.controller;
+    await Promise.all(pair.cards.map(async (card, i) => {
+      if (pair.models[i] || signal.aborted) return;
+      try {
+        const model = await this.scene.prepareOpponent(card, signal);
+        if (signal.aborted) this.scene.releasePrepared(model);
+        else pair.models[i] = model;
+      } catch (err) {
+        if (!signal.aborted) console.warn('[game] model pending', card.id, err);
+      }
+    }));
+    return !!(pair.models[0] && pair.models[1]);
+  }
+
+  async takePhonePair(token, first) {
+    const pair = this.getPhonePair();
+    this.phoneNext = null;
+    this.openingPair = pair;
+    while (!(await pair.ready)) {
+      if (this.state.token !== token || pair.controller.signal.aborted) return null;
+      const msg = '3D 模型未加载完成，正在重试…';
+      if (first) this.setBoot(.85, msg);
+      else this.setHandInfo(msg, '检查网络或在离线版补齐资源');
+      await this.sleep(1.5);
+      if (this.state.token !== token || pair.controller.signal.aborted) return null;
+      pair.ready = this.preparePair(pair);
+    }
+    this.openingPair = null;
+    return pair;
+  }
+
   async startRound(first = false) {
+    const phone = globalThis.__PK_MOBILE_LANDSCAPE;
+    if (phone && this.openingPair) return;
     const s = this.state;
     const token = ++s.token;
     this.cancelPending();
@@ -606,7 +662,9 @@ class Game {
     $('bcList').innerHTML = '';
 
     // 按难度模式抽两位不同的宝可梦：1 号位（右 / 下家）与 2 号位（左 / 上家）
-    const picked = this.pickOpponents();
+    const plan = phone ? await this.takePhonePair(token, first) : null;
+    if (token !== s.token || (phone && !plan)) return;
+    const picked = plan?.cards || this.pickOpponents();
     if (picked.length < 2) {
       // 理论上不会发生（卡池 50 只），兜底：均匀抽
       const pool = this.cards.slice();
@@ -632,7 +690,15 @@ class Game {
     this.syncDuelBgm({ newRound: true });
     this.scene.setActiveSeat(null);
 
-    try {
+    if (plan) {
+      this.scene.placePrepared('right', monR, plan.models[0]);
+      this.scene.placePrepared('left', monL, plan.models[1]);
+      plan.models.length = 0;
+      // 等首帧显示后再解码下一局，切换难度时重新抽取。
+      setTimeout(() => {
+        if (token === s.token && !this.openingPair) this.getPhonePair();
+      }, 350);
+    } else try {
       await Promise.all([
         this.scene.loadOpponent('right', monR),
         this.scene.loadOpponent('left', monL),
@@ -647,7 +713,7 @@ class Game {
       this.setBoot(1, '准备就绪');
       startWithSound();
       this.hideBoot();
-      await this.sleep(.28);
+      if (!phone) await this.sleep(.28);
       if (token !== s.token) return;
     }
     this.scene.holdIntro = false;
@@ -659,7 +725,7 @@ class Game {
     const bossHasShiny = bosses.some((m) => m && m.shiny);
     if (bosses.length) {
       this.showBossBanner(bosses, divines.length > 0, bossHasShiny);
-      await this.sleep(divines.length ? 0.95 : 0.72);
+      await this.sleep(phone ? .24 : divines.length ? 0.95 : 0.72);
       if (token !== s.token) return;
     } else {
       this.hideBossBanner();
@@ -755,14 +821,15 @@ class Game {
     const s = this.state;
     this.setHandInfo('正在发牌…', '');
     // Wait for the actual scan and landing even when rendering below 20 fps.
-    for (let i = 0; i < 160; i++) {
+    const phone = globalThis.__PK_MOBILE_LANDSCAPE;
+    for (let i = 0; i < (phone ? 10 : 160); i++) {
       const seats = this.scene.seats || {};
-      if (['left', 'right'].every((k) => !seats[k] || seats[k].intro >= 1)) break;
-      await this.sleep(0.05);
+      if (['left', 'right'].every((k) => !seats[k] || seats[k].intro >= (phone ? .55 : 1))) break;
+      await this.sleep(phone ? .03 : .05);
       if (token !== s.token) return;
     }
     if (!this.paused) sfx('shuffle');
-    await this.sleep(.22);
+    if (!phone) await this.sleep(.22);
     if (token !== s.token) return;
     const bc = document.getElementById('bcList');
     const br = bc ? bc.getBoundingClientRect() : null;
@@ -777,6 +844,7 @@ class Game {
     for (let i = 0; i < 3; i++) order.push('bottom');
     const counts = { human: 0, right: 0, left: 0, bottom: 0 };
     await this.scene.dealAnimation({
+      ...(phone ? { stagger: .014, dur: .22 } : {}),
       order,
       bottomScreen,
       onLaunch: (kind, i) => {
@@ -796,7 +864,13 @@ class Game {
         counts[kind]++;
         this.scene.setFanCount(kind, counts[kind]);
         if (this.dealShow) this.dealShow[pid] = counts[kind];
-        this.renderOppPanel(pid);
+        if (phone) {
+          const el = $(pid === 1 ? 'panelRight' : 'panelLeft');
+          const counter = el.querySelector('.op-count b');
+          const bar = el.querySelector('.op-bar i');
+          if (counter) counter.textContent = counts[kind];
+          if (bar) bar.style.width = counts[kind] * 5 + '%';
+        } else this.renderOppPanel(pid);
         this.renderFanBadges();
       },
     });
@@ -1440,6 +1514,7 @@ class Game {
     });
     this.lastMatchUid = uid;
     this.matchCount = data.count;
+    if (globalThis.__PK_MOBILE_LANDSCAPE) this.getPhonePair();
   }
 
   // ---------- 输牌被夺卡 ----------
@@ -2423,6 +2498,7 @@ class Game {
     if (!MODE_KEYS.includes(key)) return;
     this.mode = key;
     saveMode(key);
+    if (globalThis.__PK_MOBILE_LANDSCAPE) this.getPhonePair();
     this.hideModeMenu();
     const label = $('modeName');
     if (label) label.textContent = modeInfo(key).name;

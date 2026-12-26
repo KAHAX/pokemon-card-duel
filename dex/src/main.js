@@ -5,11 +5,11 @@
 //      root 是子页的 ShadowRoot，host 是宿主元素（输入事件挂在它上面，子页不可见时收不到输入），
 //      加载完成后由宿主调用 show() / hide() 控制显示与帧循环。
 import { sfx } from '../../src/lib/sfx.js';
-import { bgm } from '../../src/lib/bgm.js?v=42';
+import { bgm } from '../../src/lib/bgm.js?v=43';
 import { initDevMode } from '../../src/lib/devmode.js?v=2';
-import { Stage } from './stage.js?v=42';
+import { Stage } from './stage.js?v=43';
 import { PostFX } from './post.js?v=2';
-import { UI } from './ui.js?v=42';
+import { UI } from './ui.js?v=43';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const mod = (v, n) => ((v % n) + n) % n;
@@ -82,6 +82,34 @@ export function createDexApp(opts = {}) {
   let active = false;
   let raf = 0;
   let last = performance.now();
+  let pendingSince = 0;
+  const phone = globalThis.__PK_MOBILE_LANDSCAPE;
+  const status = phone ? document.createElement('div') : null;
+  if (phone) {
+    status.setAttribute('role', 'status');
+    status.hidden = true;
+    status.style.cssText = 'position:absolute;z-index:35;pointer-events:none;left:50%;top:11%;transform:translateX(-50%);font:13px monospace;letter-spacing:.08em;padding:7px 12px;background:#081020df;color:#ffe2a7';
+    (root === document ? document.body : root).append(status);
+  }
+
+  // 目标模型准备好后才移动展台和切换名称，远距离点选跳过尚未加载的中间展台。
+  function moveToModel(now, dt) {
+    const next = mod(Math.round(target), N);
+    if (!stage.requestPhoneModel(next)) {
+      pendingSince ||= now;
+      if (now - pendingSince > 220) {
+        const text = stage.stages.get(next)?.retryAt ? '加载未完成，正在重试…' : '正在读取 3D 模型…';
+        if (status.textContent !== text) status.textContent = text;
+        status.hidden = false;
+      }
+      pos += (Math.round(pos) - pos) * (1 - Math.exp(-dt * 16));
+      return;
+    }
+    pendingSince = 0;
+    if (!status.hidden) status.hidden = true;
+    if (Math.abs(Math.round(target) - Math.round(pos)) > 1) pos = target;
+    else pos += (target - pos) * (1 - Math.exp(-dt * 12));
+  }
 
   // 走最短环路径跳到第 i 只（首尾相接：#50 再往下就是 #1）
   function goTo(i) {
@@ -184,7 +212,8 @@ export function createDexApp(opts = {}) {
         if (Math.abs(s - target) < 0.002) target = s;
       }
     }
-    pos += (target - pos) * (1 - Math.exp(-dt * 9.5));
+    if (phone) moveToModel(now, dt);
+    else pos += (target - pos) * (1 - Math.exp(-dt * 9.5));
     if (Math.abs(target - pos) < 0.0005) pos = target;
 
     // 循环域：位置越界就整体平移一个周期（所有布局都按环差计算，视觉上无跳变）
@@ -264,8 +293,14 @@ export function createDexApp(opts = {}) {
 
         progress(0.55, '正在加载模型…');
         try {
-          await stage.ensure(start);
-          if (!globalThis.__PK_MOBILE_LANDSCAPE) {
+          if (phone) {
+            stage.requested = start;
+            while (!(await stage.ensure(start))?.ready) {
+              progress(.65, '3D 模型未加载完成，正在重试…');
+              await new Promise(resolve => setTimeout(resolve, 1600));
+            }
+          } else {
+            await stage.ensure(start);
             await stage.ensure(mod(start + 1, N));
             await stage.ensure(mod(start - 1, N));
           }

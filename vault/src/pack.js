@@ -1,7 +1,7 @@
 // 开包场景：环形卡包 → 单独观察 → 横向滑动撕开封口 → 逐张展示 8 张卡牌 → 汇总
 import { sfx } from '../../src/lib/sfx.js';
 import { loadCrystal, spendCrystalOrb, hasCrystalOrb, ORB_THRESHOLD } from '../../src/lib/crystal.js';
-import { mountCrystalOrb } from '../../src/lib/crystal-orb.js?v=42';
+import { mountCrystalOrb } from '../../src/lib/crystal-orb.js?v=43';
 import * as THREE from 'three';
 import {
   PACK_VERT, PACK_FRAG, BURST_VERT, BURST_FRAG, SPARK_VERT, SPARK_FRAG,
@@ -9,12 +9,12 @@ import {
   PACK_BEAM_VERT, PACK_BEAM_FRAG, PACK_STAR_VERT, PACK_STAR_FRAG,
   SHINY_RING_VERT, SHINY_RING_FRAG,
 } from './shaders.js?v=7';
-import { drawPackArt, drawPackBackArt } from './frames.js?v=42';
-import { loadImage } from './art.js?v=42';
-import { CardView } from './card.js?v=42';
+import { drawPackArt, drawPackBackArt } from './frames.js?v=43';
+import { loadImage } from './art.js?v=43';
+import { CardView } from './card.js?v=43';
 import { rollPack, PACK_FEATURED, RARITY } from './data.js?v=2';
-import { rarityBadgeSvg } from './ui.js?v=42';
-import { clamp, lerp, damp, wrapDiff, mod, ease, hexToRgb, smoothstep } from './util.js?v=42';
+import { rarityBadgeSvg } from './ui.js?v=43';
+import { clamp, lerp, damp, wrapDiff, mod, ease, hexToRgb, smoothstep } from './util.js?v=43';
 
 const PACK_W = 2.0;
 const PACK_H = 3.0;

@@ -46,6 +46,42 @@ test('所有手机立绘、转盘头像、15 张牌面和牌背均完整', () =>
   }
 });
 
+test('局部贴图解码失败时只解析一次下载的数据，不让缺贴图的模型上场', async t => {
+  let downloads = 0;
+  let parses = 0;
+  browser(t, async () => { downloads++; return fixture(); });
+  const original = globalThis.createImageBitmap;
+  globalThis.createImageBitmap = () => {};
+  t.after(() => {
+    if (original) globalThis.createImageBitmap = original;
+    else delete globalThis.createImageBitmap;
+  });
+  class FakeGLTFLoader {
+    register(plugin) { this.plugin = plugin; }
+    async parseAsync(data) {
+      ++parses;
+      assert.equal(new DataView(data).getUint32(0, true), 0x46546c67);
+      const materials = [{ map: { image: { width: 32 } } }, {}];
+      const parser = {
+        options: {}, associations: new Map([[materials[1], { materials: 0 }]]),
+        json: { materials: [{ pbrMetallicRoughness: { baseColorTexture: { index: 0 } } }] }
+      };
+      if (this.plugin) {
+        this.plugin(parser);
+        assert.equal(parser.textureLoader.constructor.name, 'TextureLoader');
+        materials[1].map = { image: { width: 16 } };
+      }
+      return {parser, scene: {traverse(fn) {
+        for (const material of materials) fn({isMesh: true, geometry:{attributes:{position:{}}}, material});
+      }}};
+    }
+  }
+  const model = await phoneGLTF(new FakeGLTFLoader(), '/assets/models/0644.glb');
+  assert.ok(model.scene);
+  assert.equal(downloads, 1);
+  assert.equal(parses, 2);
+});
+
 function browser(t, fetchFn) {
   const orig = { fetch: globalThis.fetch, document: globalThis.document, Image: globalThis.Image };
   globalThis.document = { baseURI: 'https://example.invalid/vault/' };

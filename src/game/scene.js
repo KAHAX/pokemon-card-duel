@@ -3,9 +3,9 @@ import * as THREE from 'three';
 import { sfx } from '../lib/sfx.js';
 const seatPan = side => side === 'left' ? -.5 : side === 'right' ? .5 : 0;
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { PostFX } from '../lib/post.js?v=42';
+import { PostFX } from '../lib/post.js?v=43';
 import { COMMON } from '../lib/shaders.js';
-import { clamp, lerp, damp, ease } from '../lib/util.js?v=42';
+import { clamp, lerp, damp, ease } from '../lib/util.js?v=43';
 import {
   makeTableTexture, makePedestalTexture, makeFloorTexture,
   makeZonePadTexture,
@@ -712,7 +712,7 @@ const SEAT_TWEAK = {
   249: { scale: 1.38, dD: 0.48, clearFan: true }, // 洛奇亚：翼展极宽导致按宽缩放偏小且靠前，放大至 1.38 倍并明显后移以展现海神压迫感
   250: { scale: 1.5 },          // 凤王：放大到 1.5 倍
   487: { scale: 1.28, dD: 0.30, dy: -0.14, clearFan: true }, // 骑拉帝纳：翼展宽导致按宽缩放偏小，放大至 1.28 倍并略微后退下沉以完整展露头冠与双翼气场
-  644: { anchor: 'body', scale: 1.5, dD: 0.72, dy: -0.44, dA: -0.04, clearFan: true }, // 捷克罗姆：放大至原体型的 1.5 倍，略微后移下沉以完整展露头冠与双翼气场
+  644: { anchor: 'body', scale: 1.2, dD: 0.72, dy: 0, dA: -0.04, clearFan: true }, // 捷克罗姆：原倍率的 80%，脚底由当前动画姿势校正
   59: { scale: 0.8 },           // 风速狗：缩小到 0.8 倍
   // 暴飞龙：往左后方；身体最前点 2.9（翅膀朝前），扇面最多只能前伸 2.02，clearFan 让座位退到扇面后面。
   // 包围盒中心落在站台上时，四个脚掌的中点在它前面 1.2（尾巴贴地往后伸出近 3），身体压在站台靠桌一侧：
@@ -877,6 +877,48 @@ function disposeObject(root) {
       for (const m of mats) if (m && !m.userData?.shared) disposeMaterial(m);
     }
   });
+}
+
+// Only Zekrom needs a per-pose floor constraint. Test the skinned foot
+// vertices after pitch and roll so attacks cannot push the toes below the disc.
+function collectFootVertices(root) {
+  const parts = [];
+  root.traverse(mesh => {
+    if (!mesh.isSkinnedMesh || !mesh.visible) return;
+    const { skinIndex, skinWeight } = mesh.geometry.attributes;
+    const foot = mesh.skeleton.bones.map(b => /^(left|right)_foot/i.test(b.name));
+    if (!foot.some(Boolean)) return;
+    const ids = [];
+    for (let i = 0; i < skinIndex.count; i++) {
+      for (let j = 0; j < 4; j++) {
+        if (skinWeight.getComponent(i, j) > 0.05 && foot[skinIndex.getComponent(i, j)]) {
+          ids.push(i);
+          break;
+        }
+      }
+    }
+    if (ids.length) parts.push({ mesh, ids });
+  });
+  return parts;
+}
+
+const footPoint = new THREE.Vector3();
+function groundFeet(seat, lift) {
+  // SkinnedMesh only refreshes bindMatrixInverse in updateMatrixWorld().
+  // A stale inverse here feeds the previous frame's correction back into the pose.
+  seat.group.updateWorldMatrix(true, false);
+  seat.actor.updateMatrixWorld(true);
+  let low = Infinity;
+  for (const { mesh, ids } of seat.footSamples) {
+    for (const i of ids) {
+      mesh.getVertexPosition(i, footPoint);
+      low = Math.min(low, footPoint.applyMatrix4(mesh.matrixWorld).y);
+    }
+  }
+  if (Number.isFinite(low)) {
+    const floor = seat.group.matrixWorld.elements[13] + seat.supportY;
+    seat.actor.position.y += floor + Math.max(0, lift) - low;
+  }
 }
 
 export class GameScene {
@@ -1525,83 +1567,68 @@ export class GameScene {
   }
 
   // ------------------------------------------------------------------ 对手宝可梦
+  // Decode the next pair once, while the current round is still playable.
+  // The two instances stay outside the scene until the new game starts.
+  async prepareOpponent(pokemon, signal) {
+    const { phoneGLTF } = await import('../../mobile/runtime.js?v=43');
+    const motion = pokemon.fly
+      ? fetch(pokemon.fly, { signal }).then(r => r.ok ? r.json() : null).catch(() => null) : null;
+    const gltf = await phoneGLTF(new GLTFLoader(), pokemon.model, signal);
+    const fly = motion ? await Promise.race([motion, new Promise(r => setTimeout(r, 500, null))]) : null;
+    // Pose sampling and bounding-box calculations can be expensive on a phone.
+    // Finish them before the restart button needs either character.
+    if (this.seats.left && this.seats.right) {
+      await new Promise(resolve => {
+        if (window.requestIdleCallback) window.requestIdleCallback(resolve, { timeout: 400 });
+        else setTimeout(resolve, 20);
+      });
+    }
+    try {
+      if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
+      return this._preparePose(pokemon, gltf, fly);
+    } catch (err) {
+      this.releasePrepared({ root: gltf.scene });
+      throw err;
+    }
+  }
+
+  releasePrepared(model) {
+    model.mixer?.stopAllAction();
+    import('../../mobile/runtime.js?v=43').then(m => m.releaseModel(model.root));
+  }
+
+  placePrepared(side, pokemon, prepared) {
+    ++this.loadSeq[side];
+    const previous = this.seats[side];
+    if (previous) this.disposeSeat(previous);
+    this.seats[side] = null;
+    return this._mountOpponent(side, pokemon, prepared);
+  }
+
   async loadOpponent(side, pokemon) {
     const seq = ++this.loadSeq[side];
     if (this.seats[side]) {
       this.disposeSeat(this.seats[side]);
       this.seats[side] = null;
     }
-    if (!pokemon?.model && !(globalThis.__PK_MOBILE_LANDSCAPE && pokemon?.image)) throw new Error('宝可梦模型缺失');
-    // 飞行循环（凤王 / 洛奇亚）与模型并行加载
+    if (!pokemon?.model) throw new Error('宝可梦模型缺失');
     const flyUrl = pokemon.fly;
     const flyPromise = flyUrl
       ? fetch(flyUrl).then((r) => (r.ok ? r.json() : null)).catch(() => null)
       : Promise.resolve(null);
     const loader = new GLTFLoader();
-    if (globalThis.__PK_MOBILE_LANDSCAPE) {
-      this.phoneRequests ??= {};
-      this.phoneRequests[side]?.abort();
-      const ctrl = this.phoneRequests[side] = new AbortController();
-      const live = () => !ctrl.signal.aborted && !this.destroyed && this.loadSeq[side] === seq;
-      const { phoneGLTF, portraitModel, releaseModel } = await import('../../mobile/runtime.js?v=42');
-      if (!live()) return null;
-      const readModel = async () => {
-        if (!pokemon.model) return null;
-        try {
-          const gltf = await phoneGLTF(loader, pokemon.model, ctrl.signal);
-          const fly = flyUrl ? await Promise.race([flyPromise, new Promise(r => setTimeout(r, 600, null))]) : null;
-          return { gltf, fly };
-        } catch { return null; }
-      };
-      const incoming = readModel();
-      // Never hold up the deal for a multi-megabyte download. A portrait can
-      // win the race, but a subsequent 3D upgrade must keep the same hand.
-      const early = await Promise.race([incoming, new Promise(r => setTimeout(r, 1500, null))]);
-      if (!live()) {
-        incoming.then(result => { if (result) releaseModel(result.gltf.scene); });
-        return null;
-      }
-      if (early) return this._mountOpponent(side, pokemon, early.gltf, early.fly);
-      let fallback;
-      try { fallback = await portraitModel(THREE, pokemon.image); }
-      catch (err) {
-        const late = await incoming;
-        if (!live()) { if (late) releaseModel(late.gltf.scene); return null; }
-        if (late) return this._mountOpponent(side, pokemon, late.gltf, late.fly);
-        throw err;
-      }
-      if (!live()) {
-        releaseModel(fallback.scene);
-        incoming.then(result => { if (result) releaseModel(result.gltf.scene); });
-        return null;
-      }
-      const previous = this._mountOpponent(side, pokemon, fallback, null);
-      const upgrade = async () => {
-        const canSwap = () => live() && this.seats[side] === previous && !previous.captured && !previous.animLock;
-        let result = await incoming;
-        if (!result && pokemon.model && canSwap()) {
-          await new Promise(r => setTimeout(r, 12000));
-          if (canSwap()) result = await readModel();
-        }
-        if (!result) return;
-        if (!canSwap()) return releaseModel(result.gltf.scene);
-        this._mountOpponent(side, pokemon, result.gltf, result.fly, previous);
-      };
-      upgrade().catch(err => console.warn('[game] 保留立绘', err));
-      return previous;
-    }
     const gltf = await loader.loadAsync(pokemon.model);
     const fly = await flyPromise;
     if (this.destroyed || this.loadSeq[side] !== seq) {
       disposeObject(gltf.scene);
       return null;
     }
-    return this._mountOpponent(side, pokemon, gltf, fly);
+    return this._mountOpponent(side, pokemon, this._preparePose(pokemon, gltf, fly));
   }
 
-  _mountOpponent(side, pokemon, gltf, fly, previous = null) {
+  _preparePose(pokemon, gltf, fly) {
     const root = gltf.scene;
-    const yawFix = gltf.portrait ? 0 : MODEL_YAW_FIX[pokemon.id] || 0;
+    const yawFix = MODEL_YAW_FIX[pokemon.id] || 0;
     if (yawFix) root.rotation.y += yawFix;
     root.updateMatrixWorld(true);
 
@@ -1661,6 +1688,11 @@ export class GameScene {
     // 采样（同时覆盖待机动画的若干帧，保证脚底与活动范围都被包住）
     const sampled = sampleModel(root, mixer, clip);
     if (mixer) mixer.setTime(0);
+    return { root, mixer, clip, baseAction, idleActions, sampled, flyClip };
+  }
+
+  _mountOpponent(side, pokemon, prepared) {
+    const { root, mixer, clip, baseAction, idleActions, sampled, flyClip } = prepared;
 
     // 材质整理（三档分级：神兽闪光保持宏大光柱与全额光效；5★强敌闪光保持原5★强度仅改为炫彩；1~4★普通闪光克制轻柔）
     const isShiny = !!pokemon?.shiny;
@@ -1966,8 +1998,8 @@ export class GameScene {
       skillT: -1,
       isFly: !!flyClip, pokemon, tier,
       isShiny, isDivine, isGrand, isBoss, bossColor, bossFx, bossSparkAt: 0,
-      introDur: isGrand ? 1.95 : (isBoss ? 1.7 : INTRO_DUR),
-      introScan: isGrand ? 1.15 : (isBoss ? 1.02 : INTRO_SCAN),
+      introDur: globalThis.__PK_MOBILE_LANDSCAPE ? (isGrand ? .62 : .48) : isGrand ? 1.95 : (isBoss ? 1.7 : INTRO_DUR),
+      introScan: globalThis.__PK_MOBILE_LANDSCAPE ? (isGrand ? .30 : .22) : isGrand ? 1.15 : (isBoss ? 1.02 : INTRO_SCAN),
       intro: 0,
       holo: {
         uniforms: holoUniforms, beam: holoBeam, beamMat: holoBeamMat, late: holoLate,
@@ -1992,25 +2024,10 @@ export class GameScene {
       animTokens: {},
     };
 
-    if (previous) {
-      seat.fanCount = previous.fanCount;
-      seat.active = previous.active;
-      seat.intro = previous.intro;
-      seat.holo.started = previous.holo.started;
-      seat.holo.flashed = previous.holo.flashed;
-      if (seat.intro === 1) {
-        holoUniforms.uHolo.value = 0;
-        for (const o of holoLate) o.visible = true;
-        this.scene.remove(holoBeam);
-        holoBeamMat.dispose();
-        seat.holo.beam = seat.holo.beamMat = null;
-      }
-      this.disposeSeat(previous);
-    }
+    if (pokemon.id === 644) seat.footSamples = collectFootVertices(root);
     this.seats[side] = seat;
     this.scene.add(group);
     this.rebuildFan(seat, seat.fanCount);
-    if (previous) seat.fanGroup.visible = previous.fanGroup.visible;
     // 两位对手的扇面统一成镜像对称（另一位还没加载完时先按自己的自然锚点摆）
     this.syncSeats();
     return seat;
@@ -2116,7 +2133,7 @@ export class GameScene {
     // 模型自身的网格和材质
     if (globalThis.__PK_MOBILE_LANDSCAPE && seat.root) {
       seat.mixer?.stopAllAction();
-      import('../../mobile/runtime.js?v=42').then(m => m.releaseModel(seat.root));
+      import('../../mobile/runtime.js?v=43').then(m => m.releaseModel(seat.root));
     } else seat.root?.traverse((o) => {
       if (o.isMesh) {
         o.geometry?.dispose?.();
@@ -2154,6 +2171,10 @@ export class GameScene {
   rebuildFan(seat, count) {
     const fg = seat.fanGroup;
     if (!fg) return;
+    if (globalThis.__PK_MOBILE_LANDSCAPE && fg.children.length === FAN_SLOTS && count >= FAN_SLOTS) {
+      seat.fanCount = count;
+      return;
+    }
     while (fg.children.length) fg.remove(fg.children[0]);
     seat.fanCount = Math.max(0, count);
     if (!this.backMaterial) return;
@@ -2835,7 +2856,7 @@ export class GameScene {
     const qCam = this.camera.quaternion.clone();
     const cardW = 0.34;
     const cardH = cardW / CARD_ASPECT;
-    const LAYERS = 14;
+    const LAYERS = globalThis.__PK_MOBILE_LANDSCAPE ? 6 : 14;
     const baseMat = this.backMaterial || this.fanMaterial;
     // 牌堆凝结阶段用可独立淡入与暖金自发光的克隆材质，发牌飞行继续复用原材质
     const stackMat = baseMat ? baseMat.clone() : new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true });
@@ -2913,7 +2934,7 @@ export class GameScene {
 
     let condensedSound = false;
     await this.addTween({
-      dur: 0.90, easeFn: ease.linear,
+      dur: globalThis.__PK_MOBILE_LANDSCAPE ? 0.20 : 0.90, easeFn: ease.linear,
       update: (k) => {
         if (deal.canceled) return;
         haloU.uTime.value = this.time || 0;
@@ -3832,6 +3853,7 @@ export class GameScene {
       s.actor.rotation.x = k * 0.105 + qPitch + skPitch;
       s.actor.rotation.z = Math.sin(time * 0.55 + s.phase) * 0.007 + qRoll;
       s.actor.scale.setScalar(grow * (1 + k * 0.032 + qScale + skScale));
+      if (s.footSamples) groundFeet(s, qLift + skLift);
       s.fanGroup.scale.setScalar(Math.max(0.001, fanGrow));
 
       s.fanGroup.position.set(
@@ -3849,6 +3871,17 @@ export class GameScene {
   }
 
   updateCamera(dt, time) {
+    // 手机横屏的上沿较紧。脚放回底座后，为捷克罗姆的头冠和双翼留出空间。
+    if (globalThis.__PK_MOBILE_LANDSCAPE) {
+      const tall = this.seats.left?.footSamples || this.seats.right?.footSamples;
+      this.camTarget.y = damp(this.camTarget.y, tall ? .86 : .66, 12, dt);
+      const fov = tall ? 48.9 : 44;
+      if (Math.abs(this.camera.fov - fov) > .001) {
+        this.camera.fov = damp(this.camera.fov, fov, 12, dt);
+        if (Math.abs(this.camera.fov - fov) < .02) this.camera.fov = fov;
+        this.camera.updateProjectionMatrix();
+      }
+    }
     const p = this.pointer;
     p.sx = damp(p.sx, p.x, 3.2, dt);
     p.sy = damp(p.sy, p.y, 3.2, dt);
