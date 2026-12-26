@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#090b12">
+  <title>宝可梦斗地主 · 游戏下载与源码 | POKÉ CARD DUEL</title>
+  <meta name="description" content="电脑浏览器直接开局，安卓下载离线 APK，iPhone 用 Safari 安装到主屏幕。查看各端源码，下载完整工程。">
+  <link rel="canonical" href="https://pokemon-card-duel.pages.dev/download/">
+  <meta property="og:title" content="宝可梦斗地主 · 游戏下载与源码">
+  <meta property="og:description" content="3D 牌桌对战、宝可梦图鉴和卡牌藏馆。电脑、Android 和 iPhone 都能玩。">
+  <meta property="og:image" content="https://pokemon-card-duel.pages.dev/install/icon-512.png">
+  <meta property="og:url" content="https://pokemon-card-duel.pages.dev/download/">
+  <link rel="icon" href="/install/icon-192.png">
+  <link rel="apple-touch-icon" href="/install/icon-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script>
+    // Show the relevant platform first, before the layout is painted.
+    const ua = navigator.userAgent;
+    if (/iPhone|iPod|iPad/i.test(ua) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+      document.documentElement.dataset.device = 'iphone';
+    } else if (/Android/i.test(ua)) {
+      document.documentElement.dataset.device = 'android';
+    }
+  </script>
+  <script defer src="./page.js"></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+    <symbol id="ball" viewBox="0 0 24 24">
+      <path d="M1.6 12a10.4 10.4 0 0 1 20.8 0Z" fill="currentColor"/>
+      <rect x="0" y="11" width="24" height="2" fill="#070911"/>
+      <circle cx="12" cy="12" r="10.4" fill="none" stroke="currentColor" stroke-width="1.55"/>
+      <circle cx="12" cy="12" r="3.6" fill="#070911" stroke="currentColor" stroke-width="1.55"/>
+      <circle cx="12" cy="12" r="1.38" fill="currentColor"/>
+    </symbol>
+    <symbol id="git" viewBox="0 0 24 24">
+      <path fill="currentColor" d="M12 .7a11.6 11.6 0 0 0-3.67 22.61c.58.1.79-.24.79-.55v-2.15c-3.23.7-3.91-1.37-3.91-1.37-.53-1.34-1.29-1.69-1.29-1.69-1.06-.72.08-.71.08-.71 1.16.08 1.77 1.2 1.77 1.2 1.04 1.78 2.73 1.26 3.4.96.1-.75.4-1.26.73-1.55-2.58-.29-5.29-1.29-5.29-5.74 0-1.27.45-2.3 1.19-3.12-.12-.29-.52-1.47.11-3.07 0 0 .98-.31 3.19 1.19a11.1 11.1 0 0 1 5.81 0c2.22-1.5 3.19-1.19 3.19-1.19.63 1.6.23 2.78.11 3.07.74.82 1.19 1.85 1.19 3.12 0 4.46-2.72 5.44-5.31 5.73.42.36.79 1.07.79 2.16v3.16c0 .31.21.66.8.55A11.6 11.6 0 0 0 12 .7Z"/>
+    </symbol>
+    <symbol id="desk" viewBox="0 0 32 32">
+      <g fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.3">
+        <rect x="2" y="4.5" width="28" height="18.8" rx="2.5"/>
+        <path d="M10 28h12m-6-4v4"/>
+      </g>
+      <path fill="currentColor" d="M13.5 9.7v8.2a.8.8 0 0 0 1.24.67l6.13-4.12a.8.8 0 0 0 0-1.33L14.74 9a.8.8 0 0 0-1.24.7Z"/>
+    </symbol>
+    <symbol id="bot" viewBox="0 0 32 32">
+      <g fill="currentColor">
+        <path d="M1 24a15.1 15.1 0 0 1 30 0Z"/>
+        <path d="M5.6 5.8 10 13m16.4-7.2L22 13" stroke="currentColor" stroke-linecap="round" stroke-width="1.85"/>
+      </g>
+      <g fill="#0d201f"><circle cx="9.4" cy="18.3" r="1.46"/><circle cx="22.6" cy="18.3" r="1.46"/></g>
+    </symbol>
+    <symbol id="apple" viewBox="0 0 32 32">
+      <path fill="currentColor" d="M21.8 1.2a7.3 7.3 0 0 1-1.66 5.04A6.3 6.3 0 0 1 15.43 8.6a6.92 6.92 0 0 1 1.67-4.86c1.21-1.4 3.12-2.4 4.7-2.54ZM26.9 11.4a7.11 7.11 0 0 0-5.73-3.05c-2.42-.23-4.55 1.42-5.87 1.42-1.4 0-3.28-1.35-5.33-1.3a7.87 7.87 0 0 0-6.7 4.09C.44 17.52 2.57 24.7 5.4 28.12c1.31 1.65 2.49 2.84 4.25 2.77 1.84-.08 2.52-1.18 5.05-1.18s3.16 1.18 5.12 1.14c1.89-.04 3.2-1.57 4.36-3.16a17 17 0 0 0 2.76-5.54 6.19 6.19 0 0 1-.04-10.75Z" transform="translate(1 0)"/>
+    </symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="right" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+    <symbol id="share" viewBox="0 0 24 24"><path d="M12 15V2m-5 5 5-5 5 5M7 10H4v11h16V10h-3"/></symbol>
+    <symbol id="qr" viewBox="0 0 24 24"><path d="M3 3h6v6H3zm12 0h6v6h-6zM3 15h6v6H3zM14 14h2v3h-2m7-3v2m-3 5h3v-1m-7 1h.15"/></symbol>
+    <symbol id="code" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 4V3H4a1 1 0 0 0-1 1v11h1"/></symbol>
+    <symbol id="star" viewBox="0 0 20 20"><path fill="currentColor" d="M9 0h2v5h2v2h2v2h5v2h-5v2h-2v2h-2v5H9v-5H7v-2H5v-2H0V9h5V7h2V5h2z"/></symbol>
+  </svg>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand"><svg class="ico fill" aria-hidden="true"><use href="#ball"/></svg><span>POKÉ CARD DUEL</span></div>
+      <nav aria-label="项目与分享">
+        <a href="https://github.com/KAHAX/pokemon-card-duel" target="_blank" rel="noopener noreferrer"><svg class="ico fill" aria-hidden="true"><use href="#git"/></svg>GitHub<svg class="ico" aria-hidden="true"><use href="#expand"/></svg></a>
+        <button type="button" data-qr="share" aria-haspopup="dialog" hidden><svg class="ico" aria-hidden="true"><use href="#share"/></svg>分享</button>
+      </nav>
+    </header>
+    <main>
+      <section class="hero" aria-labelledby="title">
+        <div class="copy">
+          <div class="flourish" aria-hidden="true"><svg class="ico fill" aria-hidden="true"><use href="#star"/></svg><svg class="ico fill" aria-hidden="true"><use href="#star"/></svg><svg class="ico fill" aria-hidden="true"><use href="#star"/></svg></div>
+          <h1 id="title">宝可梦<span>斗地主</span></h1>
+          <p>3D 牌桌对战<i></i>宝可梦图鉴<i></i>卡牌藏馆</p>
+        </div>
+        <div class="showcase" aria-hidden="true">
+          <div class="emblem"><svg class="ico fill" aria-hidden="true"><use href="#ball"/></svg></div>
+          <div class="orbit"></div>
+          <div class="fan">
+            <div class="card mew"><img src="/mobile/deck/moon.webp" alt="" width="320" height="448"></div>
+            <div class="card greninja"><img src="/mobile/deck/A.webp" alt="" width="320" height="448"></div>
+            <div class="card charizard"><img src="/mobile/deck/K.webp" alt="" width="320" height="448" fetchpriority="high"></div>
+          </div>
+          <div class="sparks"><svg class="ico fill" aria-hidden="true"><use href="#star"/></svg><svg class="ico fill" aria-hidden="true"><use href="#star"/></svg><svg class="ico fill" aria-hidden="true"><use href="#star"/></svg><svg class="ico fill" aria-hidden="true"><use href="#star"/></svg><svg class="ico fill" aria-hidden="true"><use href="#star"/></svg><svg class="ico fill" aria-hidden="true"><use href="#star"/></svg><svg class="ico fill" aria-hidden="true"><use href="#star"/></svg></div>
+        </div>
+      </section>
+
+      <section aria-labelledby="platforms">
+        <div class="section-heading"><h2 id="platforms">选择平台</h2><span aria-hidden="true"></span></div>
+        <div class="platforms">
+        <article class="platform web" id="web" aria-labelledby="web-title">
+          <header>
+            <div class="platform-logo"><svg class="ico fill" aria-hidden="true"><use href="#desk"/></svg></div>
+            <div>
+              <h3 id="web-title">电脑网页版</h3>
+              <div class="metadata"><b>WEB</b><span>免安装</span></div>
+            </div>
+          </header>
+          <p>用鼠标出牌，拖动卡牌查看细节。</p>
+          <div class="actions">
+            <a class="primary" href="/"><svg class="ico" aria-hidden="true"><use href="#right"/></svg>进入游戏</a>
+          </div>
+          <div class="sources">
+            <a href="https://github.com/KAHAX/pokemon-card-duel/tree/main/src" target="_blank" rel="noopener noreferrer" aria-label="查看电脑网页版源码（main）"><svg class="ico" aria-hidden="true"><use href="#code"/></svg>查看源码</a>
+            <a href="https://github.com/KAHAX/pokemon-card-duel/archive/refs/heads/main.zip" aria-label="下载电脑网页版完整源码 ZIP（main）"><svg class="ico" aria-hidden="true"><use href="#download"/></svg>源码 ZIP</a>
+          </div>
+        </article>
+        <article class="platform android" id="android" aria-labelledby="android-title">
+          <header>
+            <div class="platform-logo"><svg class="ico fill" aria-hidden="true"><use href="#bot"/></svg></div>
+            <div>
+              <h3 id="android-title">安卓离线版</h3>
+              <div class="metadata"><b>APK</b><span>v1.0.0 · 47.1 MB</span></div>
+            </div>
+          </header>
+          <p>Android 8.0 及以上，资源全部内置。</p>
+          <div class="actions">
+            <a class="primary" href="https://github.com/KAHAX/pokemon-card-duel/releases/download/android-v1.0.0/PokeDuel-Offline.apk" target="_blank" rel="noopener noreferrer"><svg class="ico" aria-hidden="true"><use href="#download"/></svg>下载 APK</a>
+            <button type="button" class="scan" data-qr="android" title="扫码下载安卓 APK" aria-label="扫码下载安卓 APK" aria-haspopup="dialog" hidden><svg class="ico" aria-hidden="true"><use href="#qr"/></svg></button>
+          </div>
+          <div class="sources">
+            <a href="https://github.com/KAHAX/pokemon-card-duel/tree/android-v1.0.0/android" target="_blank" rel="noopener noreferrer" aria-label="查看安卓离线版源码（android-v1.0.0）"><svg class="ico" aria-hidden="true"><use href="#code"/></svg>查看源码</a>
+            <a href="https://github.com/KAHAX/pokemon-card-duel/archive/refs/tags/android-v1.0.0.zip" aria-label="下载安卓离线版完整源码 ZIP（android-v1.0.0）"><svg class="ico" aria-hidden="true"><use href="#download"/></svg>源码 ZIP</a>
+          </div>
+        </article>
+        <article class="platform iphone" id="iphone" aria-labelledby="iphone-title">
+          <header>
+            <div class="platform-logo"><svg class="ico fill" aria-hidden="true"><use href="#apple"/></svg></div>
+            <div>
+              <h3 id="iphone-title">iPhone 版</h3>
+              <div class="metadata"><b>PWA</b><span>首次下载约 42 MB</span></div>
+            </div>
+          </header>
+          <p>用 Safari 添加到主屏幕，再下载资源。</p>
+          <div class="actions">
+            <a class="primary" href="/install/"><svg class="ico" aria-hidden="true"><use href="#expand"/></svg>打开安装页</a>
+            <button type="button" class="scan" data-qr="iphone" title="扫码在 iPhone 上安装" aria-label="扫码在 iPhone 上安装" aria-haspopup="dialog" hidden><svg class="ico" aria-hidden="true"><use href="#qr"/></svg></button>
+          </div>
+          <div class="sources">
+            <a href="https://github.com/KAHAX/pokemon-card-duel/tree/main/install" target="_blank" rel="noopener noreferrer" aria-label="查看 iPhone 版源码（main）"><svg class="ico" aria-hidden="true"><use href="#code"/></svg>查看源码</a>
+            <a href="https://github.com/KAHAX/pokemon-card-duel/archive/refs/heads/main.zip" aria-label="下载 iPhone 版完整源码 ZIP（main）"><svg class="ico" aria-hidden="true"><use href="#download"/></svg>源码 ZIP</a>
+          </div>
+        </article>
+        </div>
+      </section>
+    </main>
+    <footer class="foot">
+      <p>电脑和 iPhone 共用网页源码，安卓源码对应 APK v1.0.0。</p>
+      <div>
+        <a href="https://github.com/KAHAX/pokemon-card-duel/releases/tag/android-v1.0.0" target="_blank" rel="noopener noreferrer">APK 发布页<svg class="ico" aria-hidden="true"><use href="#expand"/></svg></a>
+        <a href="https://github.com/KAHAX/pokemon-card-duel#readme" target="_blank" rel="noopener noreferrer">运行与构建<svg class="ico" aria-hidden="true"><use href="#expand"/></svg></a>
+      </div>
+    </footer>
+  </div>
+  <dialog id="qr-panel" aria-labelledby="qr-title" aria-describedby="qr-hint">
+    <form method="dialog"><button aria-label="关闭" autofocus><svg class="ico" aria-hidden="true"><use href="#close"/></svg></button></form>
+    <h2 id="qr-title"></h2>
+    <p id="qr-hint"></p>
+    <img id="qr-image" alt="" width="228" height="228">
+    <a id="qr-link"></a>
+    <button id="copy-link" type="button"><svg class="ico" aria-hidden="true"><use href="#copy"/></svg>复制链接</button>
+    <span id="result" role="status" aria-live="polite"></span>
+  </dialog>
+</body>
+</html>

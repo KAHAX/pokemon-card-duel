@@ -2,7 +2,17 @@
 
 进入牌桌与两位电脑对手对局，浏览 51 个图鉴条目，或到卡牌藏馆开包和查看卡牌。网页使用原生 HTML、CSS、JavaScript 与 Three.js，模型、图片、字体和音频均随项目提供。
 
-[在线体验](https://pokemon-card-duel.pages.dev/) · [下载源码 ZIP](https://github.com/KAHAX/pokemon-card-duel/archive/refs/heads/main.zip)
+[游戏、安装与源码入口](https://pokemon-card-duel.pages.dev/download/) · [在线体验](https://pokemon-card-duel.pages.dev/) · [下载源码 ZIP](https://github.com/KAHAX/pokemon-card-duel/archive/refs/heads/main.zip)
+
+## 按平台查看源码
+
+| 平台 | 游玩或安装 | 对应源码 | 完整工程 |
+| --- | --- | --- | --- |
+| 电脑网页 | [进入游戏](https://pokemon-card-duel.pages.dev/) | [牌桌](src/game/) · [共用模块](src/lib/) · [图鉴](dex/) · [卡牌藏馆](vault/) | [main ZIP](https://github.com/KAHAX/pokemon-card-duel/archive/refs/heads/main.zip) |
+| 安卓离线版 | [APK v1.0.0](https://github.com/KAHAX/pokemon-card-duel/releases/download/android-v1.0.0/PokeDuel-Offline.apk) | [Android 外壳与打包脚本](https://github.com/KAHAX/pokemon-card-duel/tree/android-v1.0.0/android) | [v1.0.0 ZIP](https://github.com/KAHAX/pokemon-card-duel/archive/refs/tags/android-v1.0.0.zip) |
+| iPhone 网页 App | [Safari 安装](https://pokemon-card-duel.pages.dev/install/) | [安装页与资源下载](install/) · [离线缓存](sw.js) · [网页 App 清单](app.webmanifest) · [手机运行代码](mobile/runtime.js) | [main ZIP](https://github.com/KAHAX/pokemon-card-duel/archive/refs/heads/main.zip) |
+
+电脑和 iPhone 使用同一套网页代码。安卓 ZIP 取自对应发行标签，内含该版本的游戏源码和构建工具，不含签名密钥。只想玩游戏时，选择上表中的游玩或安装链接即可。
 
 ## 安卓离线安装包
 
@@ -63,10 +73,11 @@ npm run serve
 | 构建命令 | 留空 |
 | 输出目录 | `.` |
 
-请将站点部署到域名根路径，保留 `assets/`、`mobile/`、`src/`、`vendor/`、`dex/`、`vault/`、`install/`、`sw.js`、`app.webmanifest` 和 `__site_stamp.json`。不要把本地密钥或环境变量文件加入静态目录。
+请将站点部署到域名根路径，保留 `download/`、`assets/`、`mobile/`、`src/`、`vendor/`、`dex/`、`vault/`、`install/`、`sw.js`、`app.webmanifest` 和 `__site_stamp.json`。不要把本地密钥或环境变量文件加入静态目录。
 
 ## 目录与存档
 
+- `download/` 是独立的下载与分享页。更新 APK 时同步修改版本、下载链接、源码标签、大小和安卓二维码。分享二维码指向线上整合页，iPhone 二维码复用 `install/phone.png`。
 - `index.html`、`src/game/` 包含牌桌、出牌规则、动画与界面。
 - `src/lib/` 包含卡牌、存档与音效等共用模块。
 - `dex/` 和 `vault/` 分别是图鉴和卡牌藏馆。
