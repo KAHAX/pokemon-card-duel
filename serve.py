@@ -16,8 +16,7 @@ HOST = '127.0.0.1'
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8123
 ROOT = os.path.dirname(os.path.abspath(__file__))
 
-# 参与版本戳的只有真正属于网站的文件；_dev / _ref / releases 这些开发副本不算，
-# 否则跑一次验证脚本、写个日志都会把玩家的卡包清掉。
+# 只统计网站文件，避免开发目录和日志改变资源版本戳。
 STAMP_URL = '/__site_stamp.json'
 SITE_FILES = ('index.html', 'serve.py')
 SITE_DIRS = ('dex', 'vault', 'src', 'assets', 'vendor')

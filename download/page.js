@@ -52,7 +52,7 @@
     android: {
       title: '扫码下载安卓 APK',
       alt: '安卓安装包下载二维码',
-      hint: '在安卓浏览器中打开。安装包约 69.9 MB，首次启动即可离线玩。已安装旧版请直接覆盖更新，网页存档不会自动导入。',
+      hint: '在安卓浏览器中打开。安装包约 69.9 MB，首次启动即可离线玩。请直接覆盖安装以保留进度。APK 与浏览器分别存档。',
       image: './android-qr.png',
       url: document.querySelector('#android .primary').href,
     },
