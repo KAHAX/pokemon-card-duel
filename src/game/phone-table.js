@@ -1,0 +1,88 @@
+import { Matrix4 } from 'three';
+
+// 手牌与落桌牌显示相同的高清角标。保留原牌面，大小王不用小字或颜色来区分。
+export function setPhoneRank(node, card) {
+  let tag = node.querySelector('.phone-rank');
+  if (!tag) {
+    tag = document.createElement('span');
+    tag.className = 'phone-rank';
+    tag.setAttribute('aria-hidden', 'true');
+    node.append(tag);
+  }
+  const label = card.rank >= 16 ? (card.rank === 17 ? '大王' : '小王') : card.faceKey;
+  if (tag.textContent !== label) tag.textContent = label;
+  tag.classList.toggle('court', card.rank >= 11);
+  tag.classList.toggle('joker', card.rank >= 16);
+  tag.classList.toggle('sun', card.rank === 17);
+}
+
+// 飞牌仍在 WebGL 中进行。落地后，按原 Three.js 牌面四角精确投影原图，
+// 跳过场景低分辨率缓冲、景深、色散和泛光。只在相机或牌面改变时写入样式。
+export class PhoneTable {
+  constructor(canvas) {
+    this.root = document.createElement('div');
+    this.root.className = 'phone-table';
+    this.root.setAttribute('aria-hidden', 'true');
+    canvas.after(this.root);
+    this.nodes = new Map();
+    this.pv = new Matrix4();
+    this.screen = new Matrix4();
+    this.cameraToScreen = new Matrix4();
+    this.transform = new Matrix4();
+    this.local = new Matrix4().makeScale(1/120, -1/168, 1).setPosition(-.5, .5, 0);
+  }
+
+  land(mesh, card, face) {
+    if (!mesh.parent || !face?.dataUrl || this.nodes.has(mesh)) return;
+    const node = document.createElement('div');
+    node.className = 'played-face';
+    node.style.zIndex = String(mesh.renderOrder);
+    const img = new Image();
+    img.alt = '';
+    img.onerror = () => this.remove(mesh);
+    img.src = face.dataUrl;
+    node.append(img);
+    setPhoneRank(node, card);
+    this.root.append(node);
+    this.nodes.set(mesh, { node, opacity: 1, placed: false });
+    // 位置矩阵仍由场景图更新。禁止重复绘制底下低清的 WebGL 牌面。
+    mesh.visible = false;
+  }
+
+  remove(mesh) {
+    const entry = this.nodes.get(mesh);
+    if (!entry) return;
+    entry.node.remove();
+    this.nodes.delete(mesh);
+    mesh.visible = true;
+  }
+
+  update(game) {
+    if (!this.nodes.size) return;
+    const { camera, width, height } = game;
+    const pv = this.pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    this.screen.set(width/2,0,0,width/2, 0,-height/2,0,height/2, 0,0,1,0, 0,0,0,1);
+    const view = this.screen.multiply(pv);
+    const moved = view.elements.some((n,i) => Math.abs(n-this.cameraToScreen.elements[i]) > .025);
+    if (moved) this.cameraToScreen.copy(view);
+    for (const [mesh, entry] of this.nodes) {
+      const { node } = entry;
+      const alpha = mesh.material.opacity;
+      if (alpha !== entry.opacity) {
+        entry.opacity = alpha;
+        node.style.opacity = String(alpha);
+      }
+      if (!moved && entry.placed) continue;
+      const m = this.transform.multiplyMatrices(view, mesh.matrixWorld).multiply(this.local);
+      const e = m.elements;
+      if (e[15] <= 0) { node.hidden = true; continue; }
+      node.hidden = false;
+      m.multiplyScalar(1/e[15]);
+      // CSS 的局部 z=0，按出牌区域和原 renderOrder 排序，避免前后裁剪。
+      e[2] = e[6] = e[8] = e[9] = e[11] = e[14] = 0;
+      e[10] = 1;
+      node.style.transform = 'matrix3d(' + e.join(',') + ')';
+      entry.placed = true;
+    }
+  }
+}

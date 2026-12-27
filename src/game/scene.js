@@ -1,5 +1,7 @@
 // 第一人称 3D 牌桌场景：虚空星海 + 镜面地板 + 圆桌精灵球纹章 + 宝可梦座位适配 + 无游戏视差的静态卡牌
 import * as THREE from 'three';
+import { phoneScene } from '../../mobile/table.js';
+import { PhoneTable } from './phone-table.js';
 import { sfx } from '../lib/sfx.js';
 const seatPan = side => side === 'left' ? -.5 : side === 'right' ? .5 : 0;
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -921,7 +923,7 @@ function groundFeet(seat, lift) {
   }
 }
 
-export class GameScene {
+class BaseGameScene {
   constructor(canvas) {
     this.canvas = canvas;
     this.destroyed = false;
@@ -935,7 +937,7 @@ export class GameScene {
     this.isMobile = isMobile;
     this.pixelRatio = Math.min(window.devicePixelRatio || 1, isMobile ? 1.1 : 1.6);
     if (globalThis.__PK_MOBILE_LANDSCAPE) {
-      this.pixelRatio = globalThis.__PK_PHONE_RATIO(1.25, 990000);
+      this.pixelRatio = globalThis.__PK_PHONE_RATIO(1.16, 820000);
       this.phoneFrames = this.phoneSeconds = 0;
     }
     this.tweens = [];
@@ -962,6 +964,7 @@ export class GameScene {
     this.ultTimer = 0;
 
     this._initRenderer();
+    if (globalThis.__PK_MOBILE_LANDSCAPE) this.phoneTable = new PhoneTable(this.canvas);
     this._initShared();
     this._buildLights();
     this._buildBackground();
@@ -979,7 +982,7 @@ export class GameScene {
     this.phoneSeconds += dt;
     if (++this.phoneFrames < 80) return;
     const avg = this.phoneSeconds / this.phoneFrames;
-    const max = globalThis.__PK_PHONE_RATIO(1.25, 990000);
+    const max = globalThis.__PK_PHONE_RATIO(1.16, 820000);
     const min = Math.min(max, 1);
     const next = avg > .038 ? Math.max(min, this.pixelRatio - .125)
       : avg < .020 ? Math.min(max, this.pixelRatio + .125) : this.pixelRatio;
@@ -995,7 +998,7 @@ export class GameScene {
       canvas: this.canvas,
       antialias: false,
       alpha: false,
-      stencil: true,
+      depth: !globalThis.__PK_MOBILE_LANDSCAPE, stencil: !globalThis.__PK_MOBILE_LANDSCAPE,
       powerPreference: 'high-performance',
     });
     r.setPixelRatio(this.pixelRatio);
@@ -2290,6 +2293,7 @@ export class GameScene {
     const p = new THREE.Vector3();
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const m of seat.fanGroup.children) {
+      if (m.isInstancedMesh) continue;
       if (!m.isMesh) continue;
       if (rest) { m.updateMatrix(); m4.multiplyMatrices(restM, m.matrix); }
       for (const [lx, ly] of [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]) {
@@ -2662,6 +2666,7 @@ export class GameScene {
           mesh.position.copy(end.pos);
           mesh.quaternion.copy(end.quat);
           mesh.scale.set(endW, endW / CARD_ASPECT, 1);
+          this.phoneTable?.land(mesh, card, this.faceTextures.get(card.faceKey));
         },
       });
       meshes.push(mesh);
@@ -2673,6 +2678,7 @@ export class GameScene {
     const arr = this.zones[player];
     if (arr) {
       for (const mesh of arr) {
+        this.phoneTable?.remove(mesh);
         this.playedGroup?.remove(mesh);
         // 人类出牌区用的是独立材质（见 showPlayedCards），随牌一起释放
         mesh.traverse((o) => { if (o.isMesh && o.material?.userData?.zoneGhost) o.material.dispose(); });
@@ -3977,6 +3983,7 @@ export class GameScene {
       focus.set(.5 + .5 * _v.x, .5 + .5 * _v.y, radius);
     }
     this.post.render(this.scene, this.camera, time);
+    this.phoneTable?.update(this);
     this._renderReflection();
     this._reflAutoTune();
   }
@@ -4081,8 +4088,8 @@ function seatY(seat) {
 }
 
 // playedGroup 延迟创建，确保在场景构建完成后可用
-const _origResize = GameScene.prototype.resize;
-GameScene.prototype.resize = function patchedResize(w, h) {
+const _origResize = BaseGameScene.prototype.resize;
+BaseGameScene.prototype.resize = function patchedResize(w, h) {
   if (!this.playedGroup) {
     this.playedGroup = new THREE.Group();
     this.playedGroup.name = 'played-cards';
@@ -4090,3 +4097,5 @@ GameScene.prototype.resize = function patchedResize(w, h) {
   }
   return _origResize.call(this, w, h);
 };
+
+export const GameScene = globalThis.__PK_MOBILE_LANDSCAPE ? phoneScene(BaseGameScene) : BaseGameScene;

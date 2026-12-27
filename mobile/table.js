@@ -147,15 +147,25 @@ export const phoneScene = Base => class AndroidTable extends Base {
   // The output, UI and hand stay at fixed resolution. Use hysteresis and
   // exclude app resumes, loading, deal and skill camera transitions.
   tunePhone(dt) {
-    if (!this.restCamera || this.deal || this.holdIntro || !(dt>0 && dt<.75)) return;
-    this.phoneSeconds += Math.min(dt,.15);
-    const reduced = this.pixelRatio <= 1.01;
-    if (++this.phoneFrames < (reduced ? 240 : 60) && (reduced || this.phoneSeconds < 2)) return;
+    if (!this.restCamera || this.deal || this.holdIntro || dt <= 0 || dt > .75) return;
+    this.phoneSeconds += Math.min(dt,.12);
+    this.phoneFrames++;
+    const limit = globalThis.__PK_PHONE_RATIO(1.16, 820000);
+    const reduced = this.pixelRatio < limit - .04;
+    // A slow device should not have to wait 240 frames to recover or slow down.
+    // Use staggered levels and a much longer recovery window to avoid reallocating
+    // render targets on every burst. Card labels and portraits on the table never rescale.
+    if (this.phoneFrames < 36 && this.phoneSeconds < 1.6) return;
     const avg = this.phoneSeconds / this.phoneFrames;
     this.phoneFrames = this.phoneSeconds = 0;
-    const limit = globalThis.__PK_PHONE_RATIO(1.16, 820000);
-    const scale = !reduced && avg>.038 ? 1 : reduced && avg<.019 ? limit : this.pixelRatio;
+    let scale = this.pixelRatio;
+    if (avg > .049) scale = Math.min(scale, .88);
+    else if (avg > .029) scale = Math.min(scale, 1);
+    this.stableWindows = avg < .020 && reduced ? (this.stableWindows || 0) + 1 : 0;
+    if (this.stableWindows >= 6) scale = scale < .98 ? 1 : limit;
+    scale = Math.min(limit,scale);
     if (Math.abs(scale-this.pixelRatio) < .04) return;
+    this.stableWindows = 0;
     this.pixelRatio = scale;
     this.post.setSize(this.width, this.height, scale);
   }

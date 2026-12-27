@@ -123,87 +123,11 @@ export function saveStore(data) {
   }
 }
 
-// ---------- 卡包存档 + 网站版本戳 ----------
-// 卡包（开包得到的卡）落盘：切到图鉴 / 刷新网页都保留；只有网站更新过才清空。
-export const CAPTURE_KEY = 'pk_ddz_captures_v1';
-const PACK_KEY = 'cardvault.pack.v1';
-const BINDER_STACK_KEY = 'cardvault.binder.stacks.v1';
-const TRAINER_KEY = 'pk_ddz_trainer_v1';
-const CRYSTAL_KEY = 'poke_duel_crystal_v1';
-const STAMP_KEY = 'cardvault.site-stamp.v1';
-// 对局记录（刷新网页保留，网站更新清空）与难度模式（玩家的选择，更新也不清）
+// 旧模块继续从 util 导入，共用同一套按卡片存储的读写逻辑。
+export { CAPTURE_KEY, loadPack, savePack } from './collection.js';
 export const MATCH_KEY = 'pk_ddz_matches_v1';
 export const MODE_KEY = 'pk_ddz_mode.v1';
 const MATCH_LIMIT = 60;
-
-// 读回卡包：每张卡一条 { id, r, rank, t }
-export function loadPack() {
-  try {
-    const raw = localStorage.getItem(PACK_KEY);
-    const data = raw ? JSON.parse(raw) : null;
-    const list = data && Array.isArray(data.collection) ? data.collection : [];
-    return list.filter((e) => e && Number.isFinite(Number(e.id)));
-  } catch {
-    return [];
-  }
-}
-
-export function savePack(entries) {
-  try {
-    localStorage.setItem(PACK_KEY, JSON.stringify({ v: 1, collection: entries }));
-  } catch {
-    /* 隐私模式等场景下忽略 */
-  }
-}
-
-// 每次网站更新时统一清空：卡牌背包（开包 + 收复 + 折叠态）、斗地主等级、水晶球积分与对局记录
-export function clearCollection() {
-  try {
-    localStorage.removeItem(PACK_KEY);
-    localStorage.removeItem(CAPTURE_KEY);
-    localStorage.removeItem(BINDER_STACK_KEY);
-    localStorage.removeItem(TRAINER_KEY);
-    localStorage.removeItem(CRYSTAL_KEY);
-    localStorage.removeItem(MATCH_KEY);
-    const store = loadStore();
-    if (store.rarityOverride || store.rankOverride) {
-      delete store.rarityOverride;
-      delete store.rankOverride;
-      saveStore(store);
-    }
-  } catch {
-    /* 忽略 */
-  }
-}
-
-// 网站版本戳：serve.py 的 /__site_stamp.json 把所有站点文件摘要成一个字符串。
-// 拿不到（换别的服务器 / 离线）就返回 null —— 这时一律不清空，避免误删卡包。
-export async function fetchSiteStamp() {
-  try {
-    const res = await fetch('/__site_stamp.json', { cache: 'no-store' });
-    if (!res.ok) return null;
-    const data = await res.json();
-    return data && typeof data.stamp === 'string' && data.stamp ? data.stamp : null;
-  } catch {
-    return null;
-  }
-}
-
-// 启动时调用：每次网站更新（戳变化）自动清空卡牌背包、斗地主等级、水晶球积分并记住新戳。返回是否清空。
-export async function syncSiteStamp() {
-  const stamp = await fetchSiteStamp();
-  if (!stamp) return false;
-  let saved = null;
-  try { saved = localStorage.getItem(STAMP_KEY); } catch { /* 忽略 */ }
-  // The local development server hashes mtimes. This phone-only release is
-  // compatible with existing 8127 saves, even after editing the shared modules.
-  const compatible = location.hostname === '127.0.0.1' && location.port === '8127'
-    && ['189:1aeb78e313f8401beed7', '189:1525bc06befdde62184e'].includes(saved);
-  const changed = !!saved && saved !== stamp && !compatible;
-  if (changed) clearCollection();
-  try { localStorage.setItem(STAMP_KEY, stamp); } catch { /* 忽略 */ }
-  return changed;
-}
 
 // ---------- 对局记录 + 难度模式 ----------
 // 只记「打完的牌局」：中途重新开局、关页面都不计入。

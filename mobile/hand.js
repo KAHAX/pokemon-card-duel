@@ -1,5 +1,7 @@
 // DOM hand: keep the image and button for each live ID, batch layout reads,
 // and never read layout while a finger is sweeping across the cards.
+import { setPhoneRank } from '../src/game/phone-table.js';
+
 function makeCard(game) {
   const node = document.createElement('button');
   node.type = 'button';
@@ -49,6 +51,7 @@ export function drawHand(game, opts) {
     const cls = c.rank === 16 ? ' joker-small' : c.rank === 17 ? ' joker-big' : '';
     b.className = 'hcard' + (game.state.selected.has(c.id) ? ' selected' : '') + cls;
     b.dataset.cid = id;
+    setPhoneRank(b,c);
     const u = n === 1 ? 0 : 2*i/(n-1)-1;
     b.style.setProperty('--dx',((i-(n-1)*.5)*step).toFixed(2));
     b.style.setProperty('--dy',(u*u*drop-4).toFixed(2));

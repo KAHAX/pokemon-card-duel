@@ -28,6 +28,7 @@ void main(){
 export const phonePost = Base => class AndroidPost extends Base {
   constructor(...args) {
     super(...args);
+    this.mCompose.defines.PHONE_BLOOM = 1;
     this.mBright.fragmentShader = GLOW;
     if (!this.depthTex) {
       // The focused card covers only part of a landscape display. The remaining

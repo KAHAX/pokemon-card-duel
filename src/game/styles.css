@@ -3679,3 +3679,94 @@ html.ml-land .cb-canvas { width: 31px; height: 31px; }
 }
 html.ml-land .skill-banner { top: 21%; }
 html.ml-land .skill-banner .sb-name { font-size: 24px; }
+
+/* 手机横屏 960 × 540 起，战果和奖励并排。操作与可滚动明细独立。 */
+html.ml-land .result-modal {
+  padding: 60px 18px 24px; grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  background: rgba(2,5,14,.76); backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+html.ml-land .result-card {
+  width: min(828px, 100%); height: min(356px, 100%); max-height: 100%;
+  border-radius: 20px; background: radial-gradient(ellipse at 15% 30%,#38271666,transparent 53%),#0a0d17f5;
+  border: 1px solid #ffd69454; box-shadow: 0 14px 40px #0007;
+  overflow: hidden; isolation: isolate;
+}
+html.ml-land .result-card.lose {
+  border-color: #83b9ff69; background: radial-gradient(ellipse at 15% 30%,#1935707a,transparent 53%),#0a0d17f5;
+}
+html.ml-land .result-inner {
+  height: 100%; box-sizing: border-box; display: grid; padding: 20px 26px 18px;
+  grid-template-columns: minmax(0, 36fr) minmax(0, 64fr); column-gap: 22px;
+  grid-template-rows: 64px 86px minmax(0,1fr) 64px;
+  grid-template-areas: "kicker stats" "title xp" "sub reward" "actions actions";
+}
+html.ml-land .result-inner > * { min-width: 0; animation: none; }
+html.ml-land .result-fx { left: 20%; top: 35%; }
+html.ml-land .result-fx > i { display: none; }
+html.ml-land .result-fx .rf-part { filter: none; animation-iteration-count: 1; }
+html.ml-land .result-kicker {
+  grid-area: kicker; align-self: end; margin: 0 0 6px; font-size: 12px; letter-spacing: .13em;
+}
+html.ml-land .result-kicker::before, html.ml-land .result-kicker::after { display: none; }
+html.ml-land .result-card h2 {
+  grid-area: title; align-self: center; margin: 0 auto; font-size: 72px;
+  filter: none; animation: resIn .24s ease-out both;
+}
+html.ml-land .result-card[data-kind="capture"] h2 { font-size: 52px; }
+html.ml-land .result-card h2::before { display: none; }
+html.ml-land .result-card h2::after { animation: none; filter: none; }
+html.ml-land .result-card.lose h2::after { background-image: linear-gradient(130deg,#f0f7ff,#8ddfff 44%,#6b8dff); }
+html.ml-land .result-sub {
+  grid-area: sub; align-self: start; margin: 4px 0; line-height: 1.6; font-size: 15px;
+  letter-spacing: .03em; color: #e0e4ee; text-wrap: balance;
+}
+html.ml-land .result-grid {
+  grid-area: stats; grid-template-columns: repeat(4,minmax(0,1fr)); width: 100%;
+  margin: 0; max-width: none; border-top: 0; align-items: center;
+}
+html.ml-land .res-cell { padding: 4px 0; gap: 6px; }
+html.ml-land .res-cell span { font-size: 12px; letter-spacing: .08em; color:#bbc1d2; }
+html.ml-land .result-grid .res-cell b { font-size: 23px; filter: none; }
+html.ml-land .result-grid .res-cell.total::before { display: none; }
+html.ml-land .result-xp { grid-area: xp; margin: 0; padding: 8px 10px; max-width: none; border-top: 0; }
+html.ml-land .rx-row { margin-bottom: 5px; gap: 6px; }
+html.ml-land .rx-title, html.ml-land .rx-sub { letter-spacing: .04em; font-size: 12px; }
+html.ml-land .rx-up { font-size: 11px; letter-spacing: 0; animation: none; }
+html.ml-land .rx-left { gap: 6px; }
+html.ml-land .rx-delta { letter-spacing: 0; font-size: 16px; white-space: nowrap; }
+html.ml-land .result-captures {
+  grid-area: reward; overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+  min-height: 0; touch-action: pan-y; margin: 8px 0 0; padding: 0 6px 0 12px;
+  border-color: var(--rc); font-size: 14px; line-height: 1.52; letter-spacing: .01em; color: #e6e9f5;
+}
+html.ml-land .result-captures b { color: var(--rc2); }
+html.ml-land .result-actions {
+  grid-area: actions; align-self: end; flex-wrap: nowrap; gap: 16px; margin: 0;
+  pointer-events: auto; touch-action: manipulation;
+}
+html.ml-land .result-actions .btn { height: 48px; min-width: 182px; font-size: 16px; border-radius: 10px; }
+html.ml-land body.result-open #pkBgmDock { visibility: hidden; }
+
+/* 牌面沿用真实透视和原始插画，独立于 3D 场景的动态分辨率。 */
+.phone-table { position: fixed; inset: 0; pointer-events: none; z-index: 2; overflow: hidden; contain: strict; }
+body.subpage-open .phone-table { display: none; }
+.played-face {
+  position: absolute; top: 0; left: 0; width: 120px; height: 168px;
+  transform-origin: 0 0; border-radius: 7px; box-shadow: 0 4px 6px #08061566;
+}
+.played-face img { display: block; width: 100%; height: 100%; border-radius: 6px; }
+.phone-rank {
+  position: absolute; left: 2px; top: 2px; display: flex; align-items: center; justify-content: center;
+  width: 27px; height: 27px; border-radius: 5px; background: #fffdf5; color: #10182a;
+  border: 1px solid #95929c; pointer-events: none; letter-spacing: -.045em;
+  font: 900 21px/1 Arial, sans-serif; font-variant-numeric: tabular-nums;
+}
+.phone-rank.court { background: #181324; color: #ffe299; border-color: #fbd779; }
+.phone-rank.joker { font: 900 14px/1 var(--sans); writing-mode: vertical-rl; height: 36px; background:#22214c; color:#f7fbff; border-color:#bfeeff; }
+.phone-rank.sun { background: #a22233; color: #fff4c8; border-color: #fff2b8; }
+.played-face .phone-rank { width: 39px; height: 39px; font-size: 32px; border-width: 1.5px; border-radius: 6px; }
+.played-face .phone-rank.joker { font-size: 24px; height: 60px; }
+html.ml-land .hcard .phone-rank { width: min(27px, 31%); height: min(27px, 24%); }
+html.ml-land .hcard .phone-rank.joker { height: 36px; }
+html.ml-land .hcard-back { z-index: 3; }
+html.ml-land #pkBgmDock.is-binder #music-waveform { visibility: hidden; }

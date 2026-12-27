@@ -10,7 +10,7 @@ const TRACKS = {
   'duel-serious': {
     file: 'duel-serious.mp3',
     title: 'ブルーベリー学園 · 足立美奈子',
-    label: '认真模式',
+    label: '强敌降临 / 认真模式',
   },
   'duel-casual': {
     file: 'duel-casual.mp3',
@@ -53,7 +53,7 @@ function trackUrl(key) {
 }
 
 // 预生成 64 点平滑 S 曲线等功率淡入 / 淡出曲线（sin² / cos² 平缓起落，切歌衔接如电影配乐般自然）
-const CURVE_N = 64;
+const CURVE_N = 20;
 function makeCurve(from, to, isFadeIn) {
   const arr = new Float32Array(CURVE_N);
   for (let i = 0; i < CURVE_N; i++) {
@@ -445,22 +445,22 @@ function createBgmManager() {
   }
 
   function scheduleCurve(param, target, sec, isFadeIn, delay = 0) {
-    const now = ctx.currentTime + delay;
-    try {
-      if (typeof param.cancelAndHoldAtTime === 'function') param.cancelAndHoldAtTime(ctx.currentTime);
-      else param.cancelScheduledValues(ctx.currentTime);
-    } catch {}
-    const cur = Math.max(0.0001, Number.isFinite(param.value) ? param.value : (isFadeIn ? 0.0001 : 1));
-    if (sec <= 0.02) {
-      param.setValueAtTime(Math.max(0.0001, target), now);
+    // All events use one clock reading. Interruptible ramps also work in WebViews
+    // that reject a replacement event inside a running setValueCurveAtTime.
+    const start = ctx.currentTime;
+    const now = start + delay;
+    const cur = Math.max(.0001, Number.isFinite(param.value) ? param.value : (isFadeIn ? .0001 : 1));
+    param.cancelScheduledValues(start);
+    param.setValueAtTime(cur, start);
+    if (delay > 0) param.setValueAtTime(cur, now);
+    const end = Math.max(.0001, target);
+    if (sec <= .02 || Math.abs(cur - end) < .00001) {
+      param.setValueAtTime(end, now);
       return;
     }
-    try {
-      if (delay > 0) param.setValueAtTime(cur, ctx.currentTime);
-      param.setValueCurveAtTime(makeCurve(cur, target, isFadeIn), now, sec);
-    } catch {
-      param.setValueAtTime(cur, now);
-      param.linearRampToValueAtTime(Math.max(0.0001, target), now + sec);
+    const curve = makeCurve(cur, end, isFadeIn);
+    for (let i = 1; i < curve.length; i++) {
+      param.linearRampToValueAtTime(curve[i], now + sec * i / (curve.length - 1));
     }
   }
 

@@ -5,6 +5,7 @@
 // - 资源加载后常驻内存；子页不可见时停掉帧循环，输入事件也收不到（挂在宿主元素上）
 
 // 已经加载过再打开时，进度条重播的时长（毫秒）
+import { shouldRedeal } from './round-state.js';
 import { sfx, setCardViewing } from '../lib/sfx.js';
 import { bgm } from '../lib/bgm.js?v=43';
 const REPLAY_MS = globalThis.__PK_MOBILE_LANDSCAPE ? 0 : 280;
@@ -246,7 +247,7 @@ export class Pages {
     }
   }
 
-  close() {
+  close({ redeal = true } = {}) {
     this.token++;
     const wasOpen = !!this.current;
     for (const p of Object.values(this.pages)) {
@@ -265,7 +266,12 @@ export class Pages {
     game.pageMode = null;
     game.paused = false;
     game.clockLast = performance.now();
-    game.syncDuelBgm?.();
+    if (redeal && shouldRedeal(game)) {
+      // 只在真正回到牌桌时开新局。子页面之间的跳转不发牌。
+      void game.startRound(false);
+    } else {
+      game.syncDuelBgm?.();
+    }
   }
 
   // 子页里的「卡牌藏馆 / 图鉴 / 返回牌局」

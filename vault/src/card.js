@@ -375,6 +375,8 @@ export class CardAssets {
   }
 }
 
+const UNIFORM_KEYS = Object.entries(UNIFORM);
+
 export class CardView {
   constructor(assets) {
     this.assets = assets;
@@ -393,6 +395,7 @@ export class CardView {
     this.tilt.add(this.mesh, this.overlay);
 
     this.mirrorMaterial = makeMaterial(0, true);
+    this.layers = [this.material, this.overlayMaterial, this.mirrorMaterial];
     this.mirrorHolder = new THREE.Group();
     this.mirrorHolder.matrixAutoUpdate = false;
     this.mirror = new THREE.Mesh(cardGeometry(), this.mirrorMaterial);
@@ -436,7 +439,7 @@ export class CardView {
     this.mirrorHolder.visible = v && this.mirrorOn;
     if (globalThis.__PK_MOBILE_LANDSCAPE && !v) {
       // Disposed texels must not stay alive through the other 50 hidden cards.
-      for (const mat of [this.material, this.overlayMaterial, this.mirrorMaterial]) {
+      for (const mat of this.layers) {
         const u = mat.uniforms;
         u.tChar.value = u.tSdf.value = u.tText.value = null;
         u.tTextMask.value = BLANK_MASK;
@@ -537,7 +540,7 @@ export class CardView {
     const back = this.assets.getBack();
     const text = this.assets.getText(this.card.id, this.frameRarity, this.rank, isShiny)
       || this.assets.ensureText(this.card, this.frameRarity, 1, this.rank, isShiny);
-    for (const mat of [this.material, this.overlayMaterial, this.mirrorMaterial]) {
+    for (const mat of this.layers) {
       const u = mat.uniforms;
       u.tChar.value = art ? art.color : null;
       u.tSdf.value = art ? art.sdf : null;
@@ -619,7 +622,7 @@ export class CardView {
     const hsX = (pHw * (1 - mX)) / fw;
     const hsY = (pHh * (1 - mY)) / fh;
     const charFade = this.readyFade * (1 - this.mode3d);
-    for (const mat of [this.material, this.overlayMaterial, this.mirrorMaterial]) {
+    for (const mat of this.layers) {
       const u = mat.uniforms;
       u.uTime.value = env.time;
       u.uColA.value.copy(this.colA);
@@ -636,7 +639,7 @@ export class CardView {
       u.uCharFade.value = charFade;
       u.uJokerFilm.value = this.jokerFilm || 0;
       u.uShinyCard.value = (this.frameRarity === 3 && this.shiny) ? 1 : 0;
-      for (const [key, name] of Object.entries(UNIFORM)) u[name].value = env.values[key];
+      for (const [key, name] of UNIFORM_KEYS) u[name].value = env.values[key];
       // 三层视差参数：缩放与深度各自独立，整体视差强度由 uParallax 统一缩放深度
       const v = env.values;
       u.uLayerFg.value.set(v.fgScale ?? 1.26, v.fgDepth ?? 0.30);
@@ -647,6 +650,7 @@ export class CardView {
     u.uCamLocal.value.copy(env.camera.position).applyMatrix4(_inv);
     u.uLightLocal.value.copy(env.lightDir).transformDirection(_inv);
     // 第二遍（3D 模式的文字层）用的是同一块网格：观察/光照方向保持一致
+    if (globalThis.__PK_MOBILE_LANDSCAPE) this.overlay.visible = this.mode3d > .001;
     const uo = this.overlayMaterial.uniforms;
     uo.uCamLocal.value.copy(u.uCamLocal.value);
     uo.uLightLocal.value.copy(u.uLightLocal.value);

@@ -169,9 +169,17 @@ void main(){
   }
   vec3 col;
   vec4 mid = texture(tScene, uv);
-  col.r = texture(tScene, uv + off).r;
-  col.g = mid.g;
-  col.b = texture(tScene, uv - off).b;
+  #ifdef PHONE_BLOOM
+  // Reuse the center sample when the chromatic offset is subpixel.
+  vec2 pxOff = off * uRes;
+  if (dot(pxOff,pxOff) < .20) col = mid.rgb;
+  else
+  #endif
+  {
+    col.r = texture(tScene, uv + off).r;
+    col.g = mid.g;
+    col.b = texture(tScene, uv - off).b;
+  }
 
   // 景深：tDof 是 1/2 分辨率、只含焦点外内容的高斯模糊结果（rgb 已按权重归一化）；手机端关闭景深省下 3 道全屏模糊与深度采样
   if (uMaxBlur > 0.001) {
@@ -187,7 +195,11 @@ void main(){
 
   // 辉光：紧的一圈 + 宽而暖的一圈（Halation）
   vec3 bloom = texture(tBloom, uv).rgb;
+  #ifdef PHONE_BLOOM
+  vec3 halo = bloom;
+  #else
   vec3 halo = texture(tHalo, uv).rgb;
+  #endif
   col += bloom * uBloom * (1.0 - .74 * ball);
   col += halo * uHalo * (1.0 - ball) * vec3(1.0, 0.58, 0.40);
 
@@ -223,7 +235,8 @@ function fsMaterial(frag, uniforms) {
   });
 }
 
-export class PostFX {
+import { phonePost } from '../../mobile/post.js';
+class BasePostFX {
   // config.stencil = true：场景缓冲带模板附件（卡内 3D 视差用「窗口模板」把模型限制在立绘窗口里）。
   // 场景缓冲挂的是深度纹理，three.js 只有在深度纹理本身是 DepthStencilFormat 时才会把模板一起挂上，
   // 所以这里必须连深度纹理的格式一起换成深度 + 模板（合成通道读 tDepth.x 仍然是深度值）。
@@ -456,3 +469,5 @@ export class PostFX {
     this.quad.geometry.dispose();
   }
 }
+
+export const PostFX = globalThis.__PK_MOBILE_LANDSCAPE ? phonePost(BasePostFX) : BasePostFX;

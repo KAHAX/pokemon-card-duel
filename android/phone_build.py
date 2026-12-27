@@ -23,11 +23,6 @@ def specialize(payload):
             raise ValueError(f"Update Android adapter for {path}, expected {expected} x {old!r}")
         payload[path] = value.replace(old, new).encode("utf8")
 
-    def adapt(path, cls, module, adapter):
-        change(path, f"export class {cls} {{", f"class Shared{cls} {{")
-        payload[path] += (f"\nimport {{ {adapter} }} from '/native/{module}.js';\n"
-                          f"export const {cls} = {adapter}(Shared{cls});\n").encode()
-
     for path in RUNTIME.glob("*.js"):
         payload["native/" + path.name] = path.read_text("utf8").encode()
     for page, style in [("dex/src/styles.css", "dial.css"), ("src/game/styles.css", "table.css"),
@@ -55,10 +50,6 @@ def specialize(payload):
         payload[path] = b"import {finishUniforms} from '/native/finish.js';\n" + payload[path]
         change(path, "const uniforms = {", "const uniforms = {\n    ...finishUniforms(),")
         change(shader, "${COMMON}", "${COMMON}\n${printFunctions}")
-        change(shader, "vec4 fr = texture(tFrame, uFix);",
-               "vec4 fr = texture(tFrame, uFix);\n  if (fr.a > .001) {")
-        change(shader, "col = mix(col, frameCol, fr.a * inFix);",
-               "col = mix(col, frameCol, fr.a * inFix);\n  }")
         # Decoding a packed layer no longer requires a large CPU worker job.
         # Keep at most two reads in flight so a fast swipe can't flood memory.
         card = text(payload[path])
@@ -73,20 +64,6 @@ def specialize(payload):
   }
 
 """)
-        # Only 3D models need an independent foreground typography pass.
-        change(path, "const uo = this.overlayMaterial.uniforms;",
-               "this.overlay.visible = this.mode3d > .001;\n    const uo = this.overlayMaterial.uniforms;")
-        change(shader, "  if (uPass > 0.5) {\n    vec4 tx = cardText(uFix, Rf, Hh);",
-               "  if (uPass > 0.5) {\n    vec4 tx = cardText(uFix, Rf, Hh);\n"
-               "    if (tx.a < .001 && edge < -.035) discard;")
-        change(shader, "\n  vec4 tx = cardText(uFix, Rf, Hh);",
-               "\n  vec4 tx = uMode > .999 ? vec4(0.) : cardText(uFix, Rf, Hh);")
-        change(shader, "col = softClip(col) * uDim;", """col = softClip(col) * uDim;
-  if (uMode <= .001 && edge > -.035) {
-    float rim = smoothstep(-.035,-.004,edge)*.55;
-    vec3 metal = mix(SILVER,GOLD,full)*(.45 + 1.1*env(normalize(Rf+vec3(q*1.5,0.)))*uReflect);
-    col = mix(col,softClip(mix(tx.rgb,metal,rim))*uDim,rim);
-  }""")
         payload[path] = b"import {readLayer} from '/native/layers.js';\n" + payload[path]
         source = text(payload[path])
         if path.startswith("vault"):
@@ -139,84 +116,16 @@ def specialize(payload):
     change(music, "const WAVE_POINTS = 128;", "const WAVE_POINTS = 80;")
     change(music, bgm[bgm.index("  function drawVisualizer() {"):bgm.index("  function tick(nowMs) {")],
            "  function drawVisualizer() { drawMeter(canvasEl, smoothed, ribbon, playing && enabled); }\n")
-    # Only the full-screen colour pass reaches the window. Depth, stencil
-    # clipping and the card silhouette live on separate off-screen targets.
-    for window in ("src/game/scene.js", "vault/src/main.js"):
-        change(window, "      stencil: true,", "      depth: false, stencil: false,")
-    change("src/lib/post.js", "vec3 halo = texture(tHalo, uv).rgb;", "vec3 halo = bloom;")
-    adapt("src/game/scene.js", "GameScene", "table", "phoneScene")
-    change("src/game/scene.js", "GameScene.prototype.resize", "SharedGameScene.prototype.resize", 2)
-    for path in ("src/lib/post.js", "vault/src/post.js"):
-        adapt(path, "PostFX", "post", "phonePost")
-    change("src/game/game.js", "Math.min(0.05, Math.max(0, rawDt))",
-           "Math.min(.125, Math.max(0, rawDt))")
-    change("src/game/scene.js", "__PK_PHONE_RATIO(1.25, 990000)", "__PK_PHONE_RATIO(1.16, 820000)", 2)
-    change("src/game/scene.js", "for (const m of seat.fanGroup.children) {",
-           "for (const m of seat.fanGroup.children) {\n      if (m.isInstancedMesh) continue;")
+    # Shared mobile renderers are gated by __PK_MOBILE_LANDSCAPE. The offline
+    # app always sets it before the first ES module executes.
+    for path in ("mobile/hand.js", "mobile/post.js", "mobile/table.js", "src/game/phone-table.js"):
+        if path not in payload:
+            raise ValueError("Missing mobile runtime: " + path)
+    # Keep only the touch hand in the APK.
     game = "src/game/game.js"
     js = text(payload[game])
-    payload[game] = b"import {drawHand} from '/native/hand.js';\n" + payload[game]
     change(game, js[js.index("  renderHand(opts = {}) {"):js.index("  renderBottom(cards, reveal = false) {")],
            "  renderHand(opts = {}) { drawHand(this, opts); }\n\n")
-    change(game, "const cards = this.handEl.querySelectorAll('.hcard');\n        for (let i = cards.length - 1;",
-           "const cards = sweep?.cards || this.handEl.querySelectorAll('.hcard');\n"
-           "        for (let i = cards.length - 1;")
-    change(game, "const r = cards[i].getBoundingClientRect();",
-           "const r = sweep?.bounds[i] || cards[i].getBoundingClientRect();")
-    change(game, "lastIdx: idx,\n          sweeping: false,",
-           "lastIdx: idx,\n          bounds: cards.map(c => c.getBoundingClientRect()),\n          sweeping: false,")
-    change(game, "if (secEl) secEl.textContent = String(sec);",
-           "if (secEl && secEl.textContent !== String(sec)) secEl.textContent = String(sec);")
-    change(game, "t.lastSec = sec;\n    this.renderTurnTimer();",
-           "if (sec !== t.lastSec || Math.floor(t.left*6) !== t.arcTick) {\n"
-           "      t.arcTick = Math.floor(t.left*6); this.renderTurnTimer();\n    }\n    t.lastSec = sec;")
-    # Captions are positioned when they appear. Their mobile anchors are
-    # fixed CSS panels, so only a viewport change calls for another layout.
-    change(game, "this.updateFanBadges();\n        this.updateBubblePositions();",
-           """if (!this.nextLabel || now >= this.nextLabel || !this.scene.restCamera) {
-          this.updateFanBadges(); this.nextLabel = now + 66;
-        }
-        if (this.labelW !== innerWidth || this.labelH !== innerHeight) {
-          this.labelW = innerWidth; this.labelH = innerHeight;
-          this.updateBubblePositions();
-        }""")
-    change(game, "el.style.left = `${pr.x.toFixed(1)}px`;\n      el.style.top = `${(pr.y - 14).toFixed(1)}px`;",
-           """const x = Math.round(pr.x), y = Math.round(pr.y - 14);
-      if (el._x !== x) { el._x = x; el.style.left = x + 'px'; }
-      if (el._y !== y) { el._y = y; el.style.top = y + 'px'; }""")
-    vault = "vault/src/main.js"
-    # Follow the finger directly. Keep the original easing on release.
-    change(vault, "const k = this.drag ? 26 : 11;", "const k = this.drag ? 96 : 11;")
-    change(vault, "if (now - this.lastInput > 140) {",
-           "if (!this.drag && now - this.lastInput > 105) {")
-    change(vault, "smoothDamp(this.pos, this.target, this.posVel, 0.16, dt)",
-           "this.drag?.moved > 8 ? [this.target, 0] : smoothDamp(this.pos, this.target, this.posVel, .115, dt)")
-    change(vault, "Math.min(inPack ? .18 : .05, Math.max(0, rawDt))",
-           "Math.min(inPack ? .18 : .125, Math.max(0, rawDt))")
-    change(vault, "__PK_PHONE_RATIO(1.36, 1150000)", "__PK_PHONE_RATIO(1.14, 820000)")
-    change(vault, "__PK_PHONE_RATIO(1.50, 1420000)", "__PK_PHONE_RATIO(1.30, 1090000)")
-    change(vault, "__PK_PHONE_RATIO(1.7, 1780000)", "__PK_PHONE_RATIO(1.42, 1280000)")
-
-    # Render the card rectangle at its normal sharp resolution. Outside it,
-    # sample the cached sky instead of a high resolution colour/depth buffer.
-    vpost = "vault/src/post.js"
-    change(vault, "this.post.phoneBackdrop(this.scene, this.bg.material, this.time);",
-           "this.post.cropCards(this);\n        this.post.phoneBackdrop(this.scene, this.bg.material, this.time);")
-    change(vpost, "uniform sampler2D tScene;", "uniform sampler2D tScene, tSky;\nuniform vec4 uCrop;")
-    change(vpost, "  col.r = texture(tScene, uv + off).r;\n  vec4 mid = texture(tScene, uv);\n"
-           "  col.g = mid.g;\n  col.b = texture(tScene, uv - off).b;", """
-  bool inside = all(greaterThanEqual(uv,uCrop.xy)) && all(lessThanEqual(uv,uCrop.zw));
-  vec4 mid;
-  if (inside) {
-    mid = texture(tScene,uv);
-    col = vec3(texture(tScene,uv+off).r,mid.g,texture(tScene,uv-off).b);
-  } else {
-    mid = texture(tSky,uv);
-    col = vec3(texture(tSky,uv+off).r,mid.g,texture(tSky,uv-off).b);
-  }""")
-    change(vpost, "vec3 bloom = texture(tBloom, uv).rgb;",
-           "vec3 bloom = inside ? texture(tBloom, uv).rgb : vec3(0.);")
-
     # Mask pixels are only used for exterior shading. UVs, clipping and outline
     # widths must continue to use the original scene's pixel coordinates.
     for path in ("src/lib/model3d.js", "vault/src/model3d.js"):

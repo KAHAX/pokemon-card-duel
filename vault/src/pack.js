@@ -1,7 +1,6 @@
 // 开包场景：环形卡包 → 单独观察 → 横向滑动撕开封口 → 逐张展示 8 张卡牌 → 汇总
 import { sfx } from '../../src/lib/sfx.js';
-import { loadCrystal, spendCrystalOrb, hasCrystalOrb, ORB_THRESHOLD } from '../../src/lib/crystal.js';
-import { mountCrystalOrb } from '../../src/lib/crystal-orb.js?v=43';
+import { spendCrystalOrb, hasCrystalOrb } from '../../src/lib/crystal.js';
 import * as THREE from 'three';
 import {
   PACK_VERT, PACK_FRAG, BURST_VERT, BURST_FRAG, SPARK_VERT, SPARK_FRAG,
@@ -271,15 +270,7 @@ export class PackScene {
     this.packUrFxT = -1;
     this.packUrFxDur = 2.45;
     this.packBeamPower = 0;
-    // 抽卡界面 3D 炫彩水晶球 HUD
-    this._orbRenderer = null;
     this._orbToastTimer = 0;
-    this._orbFxTimer = 0;
-    this._onCrystalEv = () => this._syncCrystalHud();
-    window.addEventListener('poke:crystal', this._onCrystalEv);
-    window.addEventListener('storage', (ev) => {
-      if (ev.key === 'poke_duel_crystal_v1') this._syncCrystalHud();
-    });
     this.camZ = 9.6;
     this.glowBoost = 0;
     this.bloomK = 0;
@@ -314,11 +305,6 @@ export class PackScene {
     const { app } = this;
     const token = ++this._sessionToken;
     this.drag = null;
-    if (!this._orbRenderer) {
-      const cvs = app.$('packOrbCanvas');
-      if (cvs) this._orbRenderer = mountCrystalOrb(cvs, { size: 96 });
-    }
-    this._orbRenderer?.setPaused(false);
     this._syncCrystalHud();
     this._setUrOverlay(false);
     if (!this.built) {
@@ -373,7 +359,6 @@ export class PackScene {
     this.stage = null;
     this.anims.clear();
     this._hideFx();
-    this._orbRenderer?.setPaused(true);
     for (const v of this.slotViews) v.setVisible(false);
     for (const v of app.views) {
       if (!v.card) continue;
@@ -416,7 +401,6 @@ export class PackScene {
     this.stage = null;
     this.anims.clear();
     this._hideFx();
-    this._orbRenderer?.setPaused(false);
     for (const v of this.slotViews) v.setVisible(false);
     this._reset();
     this.state = 'ring';
@@ -829,37 +813,7 @@ export class PackScene {
   }
 
   _syncCrystalHud(fxMode = null) {
-    const { app } = this;
-    const st = loadCrystal();
-    const hud = app.$('packOrbHud');
-    const countEl = app.$('packOrbCount');
-    const numEl = app.$('packOrbNumText');
-    const ptsEl = app.$('packOrbPts');
-    const ringEl = app.$('packOrbRing');
-    if (countEl) countEl.textContent = st.infinite ? '∞' : String(st.orbs);
-    if (numEl) numEl.textContent = st.infinite ? '×∞' : `×${st.orbs}`;
-    if (ptsEl) ptsEl.textContent = st.infinite
-      ? '开发者模式 · 无限水晶球（零消耗）'
-      : `积分 ${st.points} / ${ORB_THRESHOLD} · 每包消耗 1 颗`;
-    if (ringEl) {
-      const C = 153.94;
-      ringEl.style.strokeDashoffset = (C * (1 - st.progress)).toFixed(2);
-    }
-    const active = hasCrystalOrb(st);
-    this._orbRenderer?.setActive?.(active);
-    if (hud) {
-      hud.classList.toggle('has-orbs', active);
-      hud.classList.toggle('is-empty', !active);
-      if (fxMode === 'shake' || fxMode === 'spend') {
-        hud.classList.remove('is-shake', 'is-spend');
-        void hud.offsetWidth;
-        hud.classList.add(fxMode === 'shake' ? 'is-shake' : 'is-spend');
-        clearTimeout(this._orbFxTimer);
-        this._orbFxTimer = setTimeout(() => hud.classList.remove('is-shake', 'is-spend'), 900);
-      }
-    }
-    if (fxMode === 'spend') this._orbRenderer?.triggerPulse?.(1.35);
-    return st;
+    return this.app.crystalHud.sync(fxMode);
   }
 
   _showOrbToast(msg) {

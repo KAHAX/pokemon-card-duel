@@ -48,8 +48,12 @@ def verify(apk):
         for script in runtime.glob("*.js"):
             require(read("native/" + script.name) == script.read_text("utf8").encode("utf8"),
                     "Mismatched Android code: " + script.name)
-        for name, marker in [("src/game/game.js", b"/native/hand.js"),
-                             ("src/game/scene.js", b"/native/table.js"),
+        for name in ("mobile/hand.js", "mobile/table.js", "mobile/post.js", "src/game/phone-table.js",
+                     "src/lib/collection.js", "src/game/round-state.js", "vault/src/crystal-hud.js",
+                     "vault/src/phone-prints.js"):
+            require(read(name) == (SITE / name).read_bytes(), "Mismatched mobile code: " + name)
+        for name, marker in [("src/game/game.js", b"mobile/hand.js"),
+                             ("src/game/scene.js", b"mobile/table.js"),
                              ("vault/src/main.js", b".cropCards(this)"),
                              ("vault/src/card.js", b"/native/layers.js"),
                              ("src/lib/sfx.js", b"/native/sounds.js"),

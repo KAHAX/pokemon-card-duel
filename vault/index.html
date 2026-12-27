@@ -190,6 +190,7 @@
     <div class="binder-tip">
       从上往下排列 · 再点同一按钮反转顺序
       <br/>单击放大查看 · 双击折叠同宝可梦卡牌
+        <br/>点锁保护单张卡 · 输牌仅会失去未锁定的 SR 或 UR
     </div>
     <div class="binder-foot">
       <button id="binderClose" class="binder-close" type="button">
@@ -205,7 +206,7 @@
   <main class="binder-main" id="binderMain">
     <div class="binder-head">
       <div class="binder-head-title"><b>卡牌陈列</b><i>COLLECTION</i></div>
-      <div class="binder-head-note">每行 5 张 · 滚轮浏览</div>
+      <div class="binder-head-note" id="binderLockCount" aria-live="polite"></div>
     </div>
     <div class="binder-grid" id="binderGrid"></div>
     <div class="binder-empty" id="binderEmpty">
@@ -215,13 +216,19 @@
     </div>
   </main>
 </div>
-<div id="binderView" class="binder-view" aria-hidden="true">
+<div id="binderLockNotice" class="binder-lock-notice" role="status"></div>
+  <div id="binderView" class="binder-view" aria-hidden="true">
   <div class="binder-view-stage">
     <button type="button" id="binderPrev" class="bv-nav prev" aria-label="上一张稀有度">‹</button>
     <div class="binder-view-card"><img id="binderViewImg" alt="" /></div>
     <button type="button" id="binderNext" class="bv-nav next" aria-label="下一张稀有度">›</button>
   </div>
   <div class="binder-view-meta" id="binderViewMeta"></div>
+    <div id="binderProtection" class="binder-protection">
+      <span id="binderLockSummary"></span>
+      <button type="button" id="binderLockAdd">锁定一张</button>
+      <button type="button" id="binderLockRemove">解锁一张</button>
+    </div>
   <div class="binder-view-hint" id="binderViewHint">移动指针查看视差 · 点击任意处关闭</div>
 </div>
 

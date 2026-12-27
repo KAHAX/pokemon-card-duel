@@ -9,7 +9,7 @@
 | 平台 | 游玩或安装 | 对应源码 | 完整工程 |
 | --- | --- | --- | --- |
 | 电脑网页 | [进入游戏](https://pokemon-card-duel.pages.dev/) | [牌桌](src/game/) · [共用模块](src/lib/) · [图鉴](dex/) · [卡牌藏馆](vault/) | [main ZIP](https://github.com/KAHAX/pokemon-card-duel/archive/refs/heads/main.zip) |
-| 安卓离线版 | [APK v1.1.0](https://github.com/KAHAX/pokemon-card-duel/releases/download/android-v1.1.0/PokeDuel-Offline.apk) | [安卓专用渲染与打包脚本](https://github.com/KAHAX/pokemon-card-duel/tree/android-v1.1.0/android) | [v1.1.0 ZIP](https://github.com/KAHAX/pokemon-card-duel/archive/refs/tags/android-v1.1.0.zip) |
+| 安卓离线版 | [APK v1.2.0](https://github.com/KAHAX/pokemon-card-duel/releases/download/android-v1.2.0/PokeDuel-Offline.apk) | [安卓专用渲染与打包脚本](https://github.com/KAHAX/pokemon-card-duel/tree/android-v1.2.0/android) | [v1.2.0 ZIP](https://github.com/KAHAX/pokemon-card-duel/archive/refs/tags/android-v1.2.0.zip) |
 | iPhone 网页 App | [Safari 安装](https://pokemon-card-duel.pages.dev/install/) | [安装页与资源下载](install/) · [离线缓存](sw.js) · [网页 App 清单](app.webmanifest) · [手机运行代码](mobile/runtime.js) | [main ZIP](https://github.com/KAHAX/pokemon-card-duel/archive/refs/heads/main.zip) |
 
 电脑和 iPhone 使用同一套网页代码。安卓 ZIP 取自对应发行标签，内含该版本的游戏源码和构建工具，不含签名密钥。只想玩游戏时，选择上表中的游玩或安装链接即可。
@@ -84,7 +84,15 @@ npm run serve
 - `assets/data/pokedex.json` 记录每个条目的图片与模型路径。
 - `mobile/` 保存手机专用模型、立绘、转盘缩略图、固定牌面与音频。手机端用原有触屏和短边检测启用这组资源，桌面端继续使用 `assets/`。新增角色时，按图鉴编号补齐四位数字命名的 `models/*.glb`、`art/*.webp` 和 `thumbs/*.webp`。如果修改牌局固定牌面，记得同步更新 `mobile/deck/`。
 
-进度按浏览器和站点地址保存在本机。本地与线上存档相互独立。开发服务器会根据网页文件自动生成版本标记。静态部署读取仓库中的 `__site_stamp.json`。**更改其中的 stamp 会触发已有的存档重置逻辑**，常规发布请保持不变。
+卡包藏品、收服记录、单张卡的锁定状态、训练家经验和水晶球余额均使用本机的 localStorage。牌面缓存和离线包升级不会重置这些数据。旧存档中的无编号副本会在下一次写入时补上独立标识。不同站点地址、浏览器、设备以及原生应用各自保存进度。请保留原应用或网站数据。
+
+在卡牌背包点击锁图标保护单张卡。叠放的同款也能逐张锁定和解锁。只有未锁定的 SR 和 UR 会进入败局夺卡范围。降级时保留已有保护，解锁后按当前额度判断能否再锁。
+
+| 训练家等级 | 1–9 | 10–24 | 25–44 | 45–64 | 65–99 | 100 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 锁定上限 | 1 | 2 | 3 | 4 | 5 | 6 |
+
+开发服务器和离线包的 `__site_stamp.json` 只用于资源版本识别。更换牌面模板时在 `src/game/card-baker.js` 中递增牌面缓存版本即可。
 
 ## 素材说明
 

@@ -39,7 +39,7 @@ function make2D(w, h) {
   return c;
 }
 
-// The deck is fixed for a given site stamp. Store the finished transparent PNGs
+// The deck is fixed for a given set of face definitions. Store the finished transparent PNGs
 // only. No match state, collection data or live card settings enter this cache.
 function deckEntry(canvas, blob) {
   const texture = new THREE.CanvasTexture(canvas);
@@ -63,11 +63,14 @@ export async function loadDeck(defs, sample, progress) {
     }
   }
   const keys = [...defs.map(d => d.key), 'back'];
-  let cache, stamp;
+  // Only use art revisions and face identities for this cache. Never require
+  // the old player-data version key, even on a brand-new installation.
+  const stamp = 'flat-v2/' + TEX_W + '/' + defs.map(d =>
+    d.card.id + '.' + d.rarity + '.' + encodeURIComponent(d.rank ?? d.key)).join('-');
+  let cache;
   const key = k => new URL('./deck/' + encodeURIComponent(k), import.meta.url).href;
   try {
-    stamp = localStorage.getItem('cardvault.site-stamp.v1');
-    if (stamp && window.caches) {
+    if (window.caches) {
       cache = await caches.open(IS_MOBILE ? 'duel-flat-deck-mobile-v1' : 'duel-flat-deck-v1');
       const responses = await Promise.all(keys.map(k => cache.match(key(k))));
       if (responses.every(r => r && r.headers.get('X-Deck-Stamp') === stamp)) {

@@ -1344,7 +1344,15 @@ html.ml-land .panel-foot .btn-save { height: 36px; padding: 0 16px; font-size: 1
 body.ml-land.is-focus.is-panel .info { width: 224px; bottom: 14px; }
 body.ml-land.is-focus.is-panel .info-caption { display: none; }
 body.ml-land.is-focus.is-panel .hint { display: none; }
-body.ml-land.is-focus.is-panel .pack-orb-hud { opacity: 0; pointer-events: none; }
+body.is-focus.is-panel .pack-orb-hud { right: var(--orb-dock, 350px); }
+body.is-binder .pack-orb-hud { visibility: hidden; }
+body.ml-land.is-focus.is-panel .pack-orb-hud { padding: 2px 9px 2px 2px; gap: 6px; }
+body.ml-land.is-focus.is-panel .po-orb-wrap { width: 36px; height: 36px; flex-basis: 36px; }
+body.ml-land.is-focus.is-panel .po-canvas { width: 32px; height: 32px; }
+body.ml-land.is-focus.is-panel .po-meta { display: none; }
+body.ml-land.is-focus.is-panel .pack-orb-hud { padding: 3px; }
+html.ml-land .binder-view-card { max-height: calc(100vh - 152px); }
+html.ml-land .binder-view { padding-bottom: 32px; }
 html.ml-land .pack-orb-hud {
   top: 62px;
   right: 14px;
@@ -1409,7 +1417,7 @@ html.ml-land .binder-close {
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.54), inset 0 0 18px rgba(102, 206, 255, 0.16);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.2s ease;
+  transition: right .36s cubic-bezier(.2,.8,.2,1), border-color 0.25s ease, box-shadow 0.25s ease, transform 0.2s ease;
 }
 .pack-orb-hud.has-orbs {
   border-color: rgba(146, 240, 255, 0.85);
@@ -1670,3 +1678,51 @@ html.ml-land .binder-head-note { font-size: 11px; }
 html.ml-land .binder-grid { gap: 16px 14px; }
 html.ml-land .pack-hint { top: 68px; font-size: 13px; }
 html.ml-land .pack-all { bottom: 20px; }
+
+/* 卡牌保护。两个独立按钮分别处理放大和锁定，避免触发双击叠卡。 */
+.binder-head-note { color: #ffe7a9; font-size: 12px; letter-spacing: .06em; }
+.binder-slot { position: relative; min-width: 0; aspect-ratio: 5/7; }
+.binder-slot .binder-tile { display: block; width: 100%; height: 100%; }
+.binder-lock, .binder-protection button {
+  appearance: none; border-radius: 18px; border: 1px solid #bbbaca85; background: #10121cf2;
+  color: #e2e6f4; padding: 0 12px; cursor: pointer; font: inherit; touch-action: manipulation;
+  min-height: 34px; box-shadow: 0 3px 9px #0005;
+}
+.binder-lock {
+  position: absolute; z-index: 6; left: -4px; bottom: -5px; display: flex; align-items: center;
+  justify-content: center; min-width: 34px; padding: 0 6px; font: 700 12px var(--mono, monospace);
+}
+.binder-lock svg { width: 19px; height: 19px; }
+.binder-lock:not(.is-locked) .shackle { transform: translate(-6px,1px) rotate(-17deg); }
+.binder-lock.is-locked, .binder-protection button:first-of-type {
+  background: linear-gradient(145deg,#fff4c7,#f7c363); border-color: #fff0bf; color: #27180f;
+}
+.binder-lock:focus-visible, .binder-protection button:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+.binder-lock:hover, .binder-protection button:hover { border-color: #fff; }
+.binder-protection { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 12px; color: #fff1c9; }
+.binder-lock-notice {
+  position: fixed; top: 18px; left: 50%; z-index: 45; transform: translateX(-50%);
+  pointer-events: none; padding: 10px 18px; border: 1px solid #efcd875e; border-radius: 20px;
+  background: #0a0e18f7; color: #ffe8ae; font-size: 13px; opacity: 0; transition: opacity .14s;
+}
+.binder-lock-notice.show { opacity: 1; }
+.binder-view { gap: 12px; }
+.binder-view-card { height: min(72vh, calc(100vh - 152px), 680px); }
+html.ml-land .binder-lock { min-height: 42px; min-width: 42px; border-radius: 22px; }
+html.ml-land .binder-lock svg { width: 23px; height: 23px; }
+html.ml-land .binder-view { gap: 8px; }
+html.ml-land .binder-view-hint { display: none; }
+html.ml-land .binder-view-card { height: min(72vh, calc(100vh - 114px)); filter: none; }
+html.ml-land .binder-protection, html.ml-land .binder-lock-notice { font-size: 15px; }
+html.ml-land .binder-protection button { min-height: 42px; padding: 0 16px; }
+html.ml-land .binder-slot { contain: layout style; }
+html.ml-land .binder-slot .binder-tile { animation: none; filter: none; transform: none; }
+html.ml-land .binder-tile.is-shiny img { filter: none; }
+@media (max-width: 680px) {
+  .binder-head-title i { display: none; }
+  .binder-protection { flex-wrap: wrap; gap: 6px; }
+  .binder-protection span { flex-basis: 100%; text-align: center; }
+}
+
+/* 工艺面板出现的首帧就让出右侧位置，避免低帧率设备上短暂重叠。 */
+html.ml-land .pack-orb-hud { transition: border-color .2s, box-shadow .2s; }

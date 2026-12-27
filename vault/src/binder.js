@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { CardAssets, CardView } from './card.js?v=44';
 import { RARITY, defaultRank } from './data.js?v=2';
 import { strengthOf, isDivine } from '../../src/lib/strength.js';
+import { loadTrainer, lockLimit } from '../../src/lib/trainer.js';
+import { countLocked, setCardLock } from '../../src/lib/collection.js';
 import { sfx } from '../../src/lib/sfx.js';
 import { clamp } from './util.js?v=43';
 
@@ -108,6 +110,11 @@ export class Binder {
     this.viewImg = $('binderViewImg');
     this.viewMeta = $('binderViewMeta');
     this.viewHint = $('binderViewHint');
+    this.lockCount = $('binderLockCount');
+    this.lockNotice = $('binderLockNotice');
+    this.lockSummary = $('binderLockSummary');
+    this.lockAdd = $('binderLockAdd');
+    this.lockRemove = $('binderLockRemove');
     this.btnPrev = $('binderPrev');
     this.btnNext = $('binderNext');
     this.sortBtns = [...app.root.querySelectorAll('.binder-sort')];
@@ -169,7 +176,20 @@ export class Binder {
     }
     this.app.root.querySelector('#binderClose').addEventListener('click', () => this.app.closeBinder());
     // 单击放大查看（延迟 220ms 判别双击），双击将同一只宝可梦的所有卡牌稀有度折叠/展开
+    this.lockAdd.addEventListener('click', () => this._changeLock(this.viewItem, true));
+    this.lockRemove.addEventListener('click', () => this._changeLock(this.viewItem, false));
     this.grid.addEventListener('click', (e) => {
+      const lock = e.target.closest('.binder-lock');
+      if (lock) {
+        clearTimeout(this._clickTimer);
+        this._clickTimer = 0;
+        this._lastClickKey = null;
+        const item = this.tileData.get(lock.dataset.key);
+        if (!item) return;
+        if (item.stacked || item.entries.length > 1) this.openView(item);
+        else this._changeLock(item, !item.entries[0].locked);
+        return;
+      }
       const tile = e.target.closest('.binder-tile');
       if (!tile) return;
       const key = tile.dataset.key;
@@ -226,9 +246,66 @@ export class Binder {
       });
     }
     this.view.addEventListener('click', (e) => {
-      if (e.target.closest?.('.bv-nav')) return;
+      if (e.target.closest?.('.bv-nav, .binder-protection')) return;
       this.closeView();
     });
+  }
+
+  _updateQuota() {
+    const trainer = loadTrainer();
+    const quota = countLocked(this.app.collection) + ' / ' + lockLimit(trainer.level);
+    this.lockCount.textContent = trainer.title + '  ·  已锁定 ' + quota;
+    return quota;
+  }
+
+  _updateLockIcon(tile) {
+    const btn = tile.lockButton;
+    const all = tile.stack ? tile.stack.flatMap(v => v.entries) : tile.entries;
+    const n = countLocked(all);
+    const grouped = all.length > 1;
+    const label = grouped ? '管理保护 · 已锁 ' + n + ' / ' + all.length : n ? '解锁' : '锁定保护';
+    btn.classList.toggle('is-locked', n > 0);
+    btn.title = tile.card.name + ' · ' + label;
+    btn.setAttribute('aria-label', btn.title);
+    if (!grouped) btn.setAttribute('aria-pressed', String(n > 0));
+    btn.lastElementChild.textContent = grouped && n ? String(n) : '';
+  }
+
+  _updateViewLock() {
+    const item = this.viewItem;
+    const n = countLocked(item.entries);
+    const group = item.entries.length > 1;
+    this.lockSummary.textContent = (item.rarity < 2 ? '此稀有度不会被夺走' : '锁定后输牌不丢失') +
+      (group ? ' · 本款已锁 ' + n + '/' + item.entries.length : '') + ' · 总计 ' + this._updateQuota();
+    this.lockAdd.hidden = n === item.entries.length;
+    this.lockRemove.hidden = n === 0;
+    this.lockAdd.textContent = group ? '锁定一张' : '锁定此卡';
+    this.lockRemove.textContent = group ? '解锁一张' : '解除锁定';
+  }
+
+  _changeLock(item, lock) {
+    const copy = item?.entries.find(e => (e.locked === true) !== lock);
+    if (!copy) return;
+    const limit = lockLimit(loadTrainer().level);
+    const result = setCardLock(copy, lock, limit);
+    let text;
+    if (result === 'ok') {
+      this._updateLockIcon(this.viewOpen ? this.viewTile : item);
+      if (this.viewOpen) this._updateViewLock();
+      text = (lock ? '已锁定' : '已解锁') + '「' + item.card.name + '」 · ' + this._updateQuota();
+    } else if (result === 'full') {
+      text = '当前最多锁定 ' + limit + ' 张，请先解锁其他卡牌';
+    } else if (result === 'stale') {
+      this.closeView();
+      this.app.syncFromStore();
+      text = '背包已更新，请重新选择';
+    } else {
+      text = '本地存储不可用，未能保存锁定状态';
+    }
+    clearTimeout(this.lockTimer);
+    this.lockNotice.textContent = text;
+    this.lockNotice.classList.add('show');
+    this.lockTimer = setTimeout(() => this.lockNotice.classList.remove('show'), 1750);
   }
 
   toggleStack(cardId) {
@@ -262,6 +339,8 @@ export class Binder {
     this.phoneObserver?.disconnect();
     this.closeView();
     this.root.classList.remove('show');
+    clearTimeout(this._clickTimer);
+    this.lockNotice.classList.remove('show');
     this.root.setAttribute('aria-hidden', 'true');
     this.genToken++;
   }
@@ -303,15 +382,16 @@ export class Binder {
         const gk = `${card.id}:${rank}`;
         let g = nGroups.get(gk);
         if (!g) {
-          g = { card, rarity: 0, rank, shiny: false, count: 0, t, seq: seq++, key: `n${gk}` };
+          g = { entries: [], card, rarity: 0, rank, shiny: false, count: 0, t, seq: seq++, key: `n${gk}` };
           nGroups.set(gk, g);
           rawTiles.push(g);
         }
+        g.entries.push(e);
         g.count++;
         if (t < g.t) g.t = t;
       } else {
         rawTiles.push({
-          card, rarity, rank, shiny, count: 1, t, seq: seq++,
+          entries: [e], card, rarity, rank, shiny, count: 1, t, seq: seq++,
           key: `c${card.id}-${rarity}-${rank}-${shiny ? 'S' : 'N'}-${rawTiles.length}-${seq}`,
         });
       }
@@ -339,16 +419,17 @@ export class Binder {
           const vk = `${item.rarity}:${item.rank}:${item.shiny ? 'S' : 'N'}`;
           let v = variantMap.get(vk);
           if (!v) {
-            v = { card: item.card, rarity: item.rarity, rank: item.rank, shiny: !!item.shiny, count: 0, t: item.t, seq: item.seq };
+            v = { entries: [], card: item.card, rarity: item.rarity, rank: item.rank, shiny: !!item.shiny, count: 0, t: item.t, seq: item.seq };
             variantMap.set(vk, v);
           }
+          v.entries.push(...item.entries);
           v.count += (item.count || 1);
           if (item.t < v.t) v.t = item.t;
         }
         const stack = [...variantMap.values()].sort(compareByRarity);
         const top = stack[0];
         tiles.push({
-          card: top.card,
+          entries: top.entries, card: top.card,
           rarity: top.rarity,
           rank: top.rank,
           shiny: !!top.shiny,
@@ -386,6 +467,7 @@ export class Binder {
     const tiles = this.buildTiles();
     this.tileData = new Map();
     this.grid.innerHTML = '';
+    this._updateQuota();
     this.countEl.textContent = String(this.app.collection.length);
     if (this.totalEl) this.totalEl.textContent = String(this.app.variantTotal || this.app.cards.length);
     for (const b of this.sortBtns) {
@@ -435,7 +517,17 @@ export class Binder {
       img.decoding = 'async';
       el.appendChild(img);
       el.style.animationDelay = `${Math.min(24, idx) * 18}ms`;
-      this.grid.appendChild(el);
+      const slot = document.createElement('div');
+      slot.className = 'binder-slot';
+      const lock = document.createElement('button');
+      lock.type = 'button';
+      lock.className = 'binder-lock';
+      lock.dataset.key = t.key;
+      lock.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="10" width="14" height="11" rx="2.5"/><path class="shackle" d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M12 15v2"/></svg><span></span>';
+      t.lockButton = lock;
+      this._updateLockIcon(t);
+      slot.append(el, lock);
+      this.grid.appendChild(slot);
       t.img = img;
     }
     if (globalThis.__PK_MOBILE_LANDSCAPE && typeof IntersectionObserver !== 'undefined') {
@@ -702,6 +794,7 @@ export class Binder {
   // 点击卡牌：弹到画面中心实时展示（若为折叠卡叠，则默认显示最稀有那张并支持鼠标滚轮切换不同稀有度）
   openView(tile) {
     this._stopLive();
+    this.viewTile = tile;
     this.viewOpen = true;
     this.viewStack = (tile.stacked && tile.stack && tile.stack.length > 1) ? tile.stack : null;
     this.viewStackIdx = 0;
@@ -713,6 +806,8 @@ export class Binder {
   }
 
   _showViewItem(item) {
+    this.viewItem = item;
+    this._updateViewLock();
     this._stopLive();
     this.viewCardEl.classList.remove('live');
     this.viewImg.src = this.thumbs.get(this._thumbKey(item)) || '';
@@ -728,7 +823,7 @@ export class Binder {
     if (this.viewHint) {
       this.viewHint.textContent = this.viewStack
         ? `鼠标滚轮或左右箭头切换稀有度（${this.viewStackIdx + 1} / ${this.viewStack.length}）· 移动指针查看视差 · 点击空白处关闭`
-        : '移动指针查看视差 · 点击任意处关闭';
+        : '移动指针查看视差 · 点击空白处关闭';
     }
     const token = ++this.viewToken;
     this._startLive(item, token);

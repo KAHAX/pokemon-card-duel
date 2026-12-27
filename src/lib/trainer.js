@@ -21,15 +21,19 @@ for (let l = 1; l < MAX_LEVEL; l++) {
 }
 export const MAX_TOTAL_XP = LEVEL_CUM[MAX_LEVEL];
 
-export function rankTitleOf(level) {
-  if (level >= 100) return '传说大师';
-  if (level >= 85) return '联盟冠军';
-  if (level >= 65) return '四天王';
-  if (level >= 45) return '精英训练家';
-  if (level >= 25) return '道馆挑战者';
-  if (level >= 10) return '新锐牌手';
-  return '见习训练家';
-}
+// 七个称号共六档保护额度。称号和额度始终按同一组等级边界确定。
+const RANKS = [
+  { level: 100, title: '传说大师', locks: 6 },
+  { level: 85, title: '联盟冠军', locks: 5 },
+  { level: 65, title: '四天王', locks: 5 },
+  { level: 45, title: '精英训练家', locks: 4 },
+  { level: 25, title: '道馆挑战者', locks: 3 },
+  { level: 10, title: '新锐牌手', locks: 2 },
+  { level: 1, title: '见习训练家', locks: 1 },
+];
+const rankAt = level => RANKS.find(rank => level >= rank.level) || RANKS[RANKS.length - 1];
+export const rankTitleOf = level => rankAt(level).title;
+export const lockLimit = level => rankAt(level).locks;
 
 export function levelInfo(totalXp) {
   const xp = Math.max(0, Math.min(MAX_TOTAL_XP, Math.round(Number(totalXp) || 0)));

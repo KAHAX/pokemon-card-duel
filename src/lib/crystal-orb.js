@@ -234,8 +234,8 @@ export function mountCrystalOrb(canvas, { size = 112 } = {}) {
       powerPreference: 'low-power',
     });
   } catch (err) {
-    console.warn('[crystal-orb] WebGL 初始化失败', err);
-    return null;
+    console.warn('[crystal-orb] WebGL 不可用，改用静态水晶球', err);
+    return phoneOrb(canvas, size);
   }
   const dpr = isMobile ? 1 : Math.min(window.devicePixelRatio || 1, 2);
   renderer.setPixelRatio(dpr);

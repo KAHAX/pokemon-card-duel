@@ -303,6 +303,9 @@ void main(){
   // 所以这里直接输出线性预乘值：颜色先乘 alpha 再混合，半透明边缘不会发亮发灰。
   if (uPass > 0.5) {
     vec4 tx = cardText(uFix, Rf, Hh);
+    #ifdef MOBILE_TEXT
+    if (tx.a < .001 && edge < -.035) discard;
+    #endif
     vec3 col = tx.rgb;
     float alpha = tx.a * uMode;
 
@@ -429,6 +432,9 @@ void main(){
 
   // ================= 固定层（缩放 1.00 / 深度 0.00）：卡框 + 文字 + 前景特效 + 覆膜反光 =================
   vec4 fr = texture(tFrame, uFix);
+  #ifdef MOBILE_TEXT
+  if (fr.a > .001) {
+  #endif
   vec4 mk = texture(tMask, uFix);
   vec2 fpx = vec2(1.5 / 800.0, 1.5 / 1120.0);
   float h0 = frameHeight(uFix);
@@ -448,11 +454,18 @@ void main(){
   vec3 hcF = spectral(fract(dot(L.xy + V.xy, gdF) * 1.8 + dot(qf, gdF) * 0.25 + seed));
   frameCol += hcF * mk.g * uHolo * 0.30 * (0.45 + 0.55 * mh0);
   col = mix(col, frameCol, fr.a * inFix);
+  #ifdef MOBILE_TEXT
+  }
+  #endif
 
   // 固定层文字：平面视差时画在这里；3D 模式由第二遍叠在模型之上。
   // 采样放在前面（下面的特效要用到 panelK），真正的合成挪到角色之后 ——
   // 文字、文字框、图标必须盖在宝可梦上面，角色可以压到招式文字的位置。
+  #ifdef MOBILE_TEXT
+  vec4 tx = uMode > .999 ? vec4(0.) : cardText(uFix, Rf, Hh);
+  #else
   vec4 tx = cardText(uFix, Rf, Hh);
+  #endif
   // 文字面板是印在卡面上的一层深色底。下面的闪箔已经被它盖住，
   // 但后面叠加的星芒 / 雾丝 / 碎晶还会再飘上来，压在招式文字上。
   // 记下这块区域，后面这些「浮在表面」的效果在这里收敛，让文字保持干净。
@@ -697,6 +710,15 @@ void main(){
   col += vec3(1.0, 0.98, 0.94) * exp(-flashT * flashT * 5.0) * uFlash * 0.9;
 
   col = softClip(col) * uDim;
+  #ifdef MOBILE_TEXT
+  // Flat cards already contain their text. Fold the overlay's edge glint
+  // into this pass and reserve the second layer for live 3D foregrounds.
+  if (uMode <= .001 && edge > -.035) {
+    float rim = smoothstep(-.035,-.004,edge)*.55;
+    vec3 metal = mix(SILVER,GOLD,full)*(.45 + 1.1*env(normalize(Rf+vec3(q*1.5,0.)))*uReflect);
+    col = mix(col,softClip(mix(tx.rgb,metal,rim))*uDim,rim);
+  }
+  #endif
   gl_FragColor = vec4(col, shapeA * uFade);
   #include <colorspace_fragment>
 }

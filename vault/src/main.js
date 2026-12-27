@@ -15,19 +15,16 @@ import { buildCards, typeInfo, defaultRank, rankList, variantTotal } from './dat
 import { CardAssets, CardView, SETTING_DEFS } from './card.js?v=44';
 import { loadRankIcons } from './frames.js?v=44';
 import { BG_VERT, BG_FRAG } from './shaders.js?v=7';
+import { PhonePrints } from './phone-prints.js';
+import { CrystalHud } from './crystal-hud.js';
 import { UI } from './ui.js?v=44';
 import { Binder, createOffRenderer } from './binder.js?v=44';
-import { clamp, lerp, damp, smoothDamp, smoothstep, wrapDiff, mod, ease, Tweens, loadStore, saveStore, mixHex, CAPTURE_KEY, loadPack, savePack, syncSiteStamp } from './util.js?v=43';
+import { clamp, lerp, damp, smoothDamp, smoothstep, wrapDiff, mod, ease, Tweens, loadStore, saveStore, mixHex } from './util.js?v=43';
+import { CAPTURE_KEY, PACK_KEY, loadPack, loadCaptures, appendPackCard } from '../../src/lib/collection.js';
+import { TRAINER_KEY } from '../../src/lib/trainer.js';
 
 const FOV = 30;
 const TAN = Math.tan((FOV * Math.PI) / 360);
-// 斗地主牌局里用精灵球收复的宝可梦：由主页面写入，同源共享 localStorage（键名统一从 util.js 取）
-function loadCaptured() {
-  try {
-    const arr = JSON.parse(localStorage.getItem(CAPTURE_KEY) || '[]');
-    return Array.isArray(arr) ? arr : [];
-  } catch { return []; }
-}
 const GALLERY_HINT = '滚轮切换卡牌 · 点击卡牌进入聚焦';
 const FOCUS_HINT = '按住左键拖拽转动 · 点击卡牌翻面 · 点击空白处返回';
 
@@ -47,6 +44,7 @@ class App {
     this.bootEl = this.$('boot');
     this.boot = this.bootEl ? this.bootEl.__pkBoot : null;
     this.ui = new UI(this);
+    this.crystalHud = new CrystalHud(this);
     this.tweens = new Tweens();
     this.params = opts.params || new URLSearchParams(location.search);
     this.store = loadStore();
@@ -54,7 +52,6 @@ class App {
     this.galleryReady = false;
     this.lightPromise = null;
     this.galleryPromise = null;
-    this.siteUpdated = false;
     this.active = false;
     this.raf = 0;
 
@@ -78,7 +75,7 @@ class App {
     this.rarityOverride = this.store.rarityOverride || {};
     // 展厅里每只宝可梦当前显示的斗地主编号：键为 `${id}:${稀有度}`
     this.rankOverride = this.store.rankOverride || {};
-    // 卡包记录落盘（cardvault.pack.v1）：切到图鉴 / 刷新网页都保留，只有网站更新过才清空。
+    // 卡包记录落盘（cardvault.pack.v1）：切到图鉴 / 刷新网页都保留，更新也保持存档。
     // this.packItems 只存「开包得到的卡」；收复的宝可梦每次启动从牌局记录里重新叠加，不会重复计数。
     // 注意别叫 this.pack —— 那是开包场景（PackScene）的实例
     this.packItems = [];
@@ -136,7 +133,7 @@ class App {
     initDevMode();
     window.addEventListener('poke:collection', () => this.syncFromStore());
     window.addEventListener('storage', (ev) => {
-      if (ev.key === 'cardvault.pack.v1' || ev.key === CAPTURE_KEY) this.syncFromStore();
+      if (!ev.key || [PACK_KEY, CAPTURE_KEY, TRAINER_KEY].includes(ev.key)) this.syncFromStore();
     });
   }
 
@@ -176,11 +173,11 @@ class App {
       const key = shiny ? `${card.id}:${rarity}:${rank}:S` : `${card.id}:${rarity}:${rank}`;
       this.owned[key] = (this.owned[key] || 0) + 1;
       const t = Number(e.t) || 0;
-      this.collection.push({ id: card.id, r: rarity, rank, shiny, t });
+      this.collection.push({ id: card.id, r: rarity, rank, shiny, t, uid: e.uid, locked: e.locked === true });
       this._lastAcquireT = Math.max(this._lastAcquireT, t);
     }
     // 读入牌局收复的宝可梦：每只都成为一张 UR（传说）卡牌（收复闪光宝可梦即为闪光 UR）
-    this.captured = loadCaptured();
+    this.captured = loadCaptures();
     const capturedSorted = this.captured.slice().sort((a, b) => (b.t || 0) - (a.t || 0));
     this.capturedSorted = capturedSorted;
     // 从旧到新写入覆盖：同一只宝可梦被多次收复时，以最近一次的编号为准
@@ -196,7 +193,7 @@ class App {
       const key = shiny ? `${card.id}:${rarity}:${rank}:S` : `${card.id}:${rarity}:${rank}`;
       this.owned[key] = (this.owned[key] || 0) + 1;
       const t = Number(cap.t) || Date.now();
-      this.collection.push({ id: card.id, r: rarity, rank, shiny, t, captured: true });
+      this.collection.push({ id: card.id, r: rarity, rank, shiny, t, captured: true, uid: cap.uid, locked: cap.locked === true });
       this._lastAcquireT = Math.max(this._lastAcquireT, t);
     }
     this.updateOwned();
@@ -249,15 +246,6 @@ class App {
       // 卡池总数：每只宝可梦 × 可用稀有度 × 该稀有度的编号数
       this.variantTotal = variantTotal(this.cards);
       const N = this.cards.length;
-      // 网站更新过 → 卡包和收复记录已经在 syncSiteStamp() 里清空，这里重新读一遍落盘的卡包
-      const siteUpdated = await syncSiteStamp();
-      this.siteUpdated = siteUpdated;
-      if (siteUpdated) {
-        // 收复记录没了，展厅里由收复带出来的 UR / 编号覆盖也一起还原
-        this.rarityOverride = {};
-        this.rankOverride = {};
-        this.persist();
-      }
       this.loadCollection();
       // 默认首页展示最近收复的宝可梦；没有收复记录时展示水晶灯火灵（No.609）UR 卡
       const capturedSorted = this.capturedSorted;
@@ -387,7 +375,6 @@ class App {
       await this.loadGallery();
       this.show();
       setTimeout(() => this.ui.bootDone(), 240);
-      if (this.siteUpdated) this.ui.setHint('网站已更新 · 卡牌背包、斗地主等级与水晶球积分已清空');
       if (this.params.has('focus')) this.enterFocus();
       // 从牌局点「卡包」进来（?binder=1）：加载完直接打开卡牌藏馆（卡牌陈列），不经过展厅
       if (this.params.has('binder')) this.openBinder();
@@ -434,7 +421,7 @@ class App {
       canvas: this.canvas,
       antialias: !this.isMobile,
       alpha: false,
-      stencil: true, // 3D 视差用模板缓冲把模型限制在卡牌窗口里
+      depth: !this.phone, stencil: !this.phone, // 3D 视差用模板缓冲把模型限制在卡牌窗口里
       powerPreference: 'high-performance',
     });
     if (!this.phone) renderer.setPixelRatio(this.pixelRatio);
@@ -470,6 +457,7 @@ class App {
     if (!this.phone) this.scene.add(this.bg);
     // 后期：辉光 / Halation / 色散 / 暗角 / 胶片颗粒（场景先画进线性 HDR 缓冲，再合成到画布）
     this.post = new PostFX(renderer);
+    if (this.phone) this.printCache = new PhonePrints(renderer);
     this.resize();
   }
 
@@ -477,27 +465,35 @@ class App {
     if (this.params.has('lowq')) return 1;
     // Size the intermediate scene independently of the visible canvas.
     if (this.mode === 'focus' && this.focus >= .76) return globalThis.__PK_PHONE_RATIO(2.2, 2580000);
-    if (this.slowPhone) return globalThis.__PK_PHONE_RATIO(1.36, 1150000);
-    if (this.mode === 'pack') return globalThis.__PK_PHONE_RATIO(1.7, 1780000);
-    return globalThis.__PK_PHONE_RATIO(1.50, 1420000);
+    if (this.slowPhone) return globalThis.__PK_PHONE_RATIO(1.14, 820000);
+    if (this.mode === 'pack') return globalThis.__PK_PHONE_RATIO(1.42, 1280000);
+    return globalThis.__PK_PHONE_RATIO(1.30, 1090000);
+  }
+
+  setPhoneOutput(w, h) {
+    // The wide gallery previously upscaled the final pass to the full inspection
+    // resolution on every frame. Reserve that backing store for a close-up.
+    const high = this.mode === 'focus' && this.focus >= .76;
+    const scale = this.params.has('lowq') ? 1 : high
+      ? globalThis.__PK_PHONE_RATIO(2.2, 2580000)
+      : globalThis.__PK_PHONE_RATIO(1.58, 1440000);
+    if (this.canvas.width !== Math.floor(w * scale) || this.canvas.height !== Math.floor(h * scale)
+        || this.renderer.getPixelRatio() !== scale) {
+      this.renderer.setDrawingBufferSize(w, h, scale);
+    }
   }
 
   resize() {
     const w = window.innerWidth;
     const h = window.innerHeight;
+    this.crystalHud.layout();
     // 记下已经适配过的尺寸：frame() 用它判断缓冲区是不是过期了
     if (this._w !== w || this._h !== h) this.endInspection();
     this._w = w;
     this._h = h;
     if (this.phone) {
       this.pixelRatio = this.phoneRatio();
-      // Resizing the visible canvas flushes Android's GPU queue. Keep this
-      // surface fixed across gallery/pack/focus, right up to the device limit.
-      const scale = this.params.has('lowq') ? 1 : globalThis.__PK_PHONE_RATIO(2.2, 2580000);
-      if (this.canvas.width !== Math.floor(w * scale) || this.canvas.height !== Math.floor(h * scale)
-          || this.renderer.getPixelRatio() !== scale) {
-        this.renderer.setDrawingBufferSize(w, h, scale);
-      }
+      this.setPhoneOutput(w,h);
     } else {
       this.renderer.setPixelRatio(this.pixelRatio);
       this.renderer.setSize(w, h, false);
@@ -600,6 +596,7 @@ class App {
     this.ui.syncParamState(false);
     this.persist();
     // 收藏页缩略图按当前工艺参数渲染：保存后清缓存，下次打开重新出图
+    this.printCache?.clear();
     if (this.binder) this.binder.invalidate();
   }
 
@@ -666,7 +663,7 @@ class App {
     this.collection.push(entry);
     // 卡包落盘：切到图鉴 / 刷新网页都还在
     this.packItems.push(entry);
-    savePack(this.packItems);
+    if (!appendPackCard(entry)) this.ui.setHint('本地存储不可用，未能保存新卡牌');
     this.persist();
     this.updateOwned();
     return isNew;
@@ -1108,7 +1105,7 @@ class App {
     }
     if (this.fixedRot) return;
     // 拖拽时紧跟指针；松手后目标已归零 → 立刻回正，没有停顿也没有惯性
-    const k = this.drag ? 26 : 11;
+    const k = this.drag ? (this.phone ? 96 : 26) : 11;
     r.yaw = damp(r.yaw, r.tyaw, k, dt);
     r.pitch = damp(r.pitch, r.tpitch, k, dt);
     r.base = damp(r.base, r.baseTarget, 6.5, dt);
@@ -1118,7 +1115,7 @@ class App {
     const N = this.cards.length;
     const now = performance.now();
     this.wheelAcc *= Math.exp(-dt * 5);
-    if (now - this.lastInput > 140) {
+    if ((!this.phone || !this.drag) && now - this.lastInput > (this.phone ? 105 : 140)) {
       const s = Math.round(this.target);
       if (s !== this.target) {
         this.target = damp(this.target, s, 14, dt);
@@ -1126,7 +1123,8 @@ class App {
       }
     }
     // 临界阻尼跟随：起步没有速度突变，连续滚动时也不会一顿一顿
-    const [np, nv] = smoothDamp(this.pos, this.target, this.posVel, 0.16, dt);
+    const [np, nv] = this.phone && this.drag?.moved > 8 ? [this.target, 0]
+      : smoothDamp(this.pos, this.target, this.posVel, this.phone ? .115 : .16, dt);
     this.pos = np;
     this.posVel = nv;
     if (Math.abs(this.target - this.pos) < 0.0005 && Math.abs(this.posVel) < 0.02) {
@@ -1241,7 +1239,8 @@ class App {
       view.floorY = -2.2;
       // 首页（展厅 / 聚焦）不显示卡牌倒影；倒影只在开包界面由 pack 打开
       view.mirrorOn = false;
-      view.update(dt, this.env);
+      if (this.printCache) this.printCache.update(view, ak, this, dt);
+      else view.update(dt, this.env);
     }
     this.assets.prune();
   }
@@ -1306,6 +1305,7 @@ class App {
   show() {
     if (this.active) return;
     this.active = true;
+    this.crystalHud.updateVisibility();
     setCardViewing(this.mode !== 'pack' || this.binderOpen);
     this.syncBgm();
     this.binder.resume();
@@ -1318,9 +1318,11 @@ class App {
     if (this.phone && this.active && this.galleryReady) {
       clearTimeout(this.phoneWarm);
       this.model3d?.suspendPhone();
+      this.printCache?.clear();
       this.post.suspendPhone();
     }
     this.active = false;
+    this.crystalHud.updateVisibility();
     this.drag = null;
     if (this.pack) this.pack.drag = null;
     if (this.raf) { cancelAnimationFrame(this.raf); this.raf = 0; }
@@ -1339,7 +1341,7 @@ class App {
     this.raf = 0;
     if (!this.active) return;
     try {
-      if (globalThis.__PK_MOBILE_LANDSCAPE && (document.hidden || now - this.last < 14)) return;
+      if (this.phone && (document.hidden || now - this.last < (this.binderOpen ? 125 : 14))) return;
       // 有些嵌入环境（内置浏览器面板）改变窗口尺寸时不派发 resize 事件：画布缓冲区停在旧尺寸，
       // CSS 却已经铺满新尺寸，卡牌就会被拉伸。每帧对一下窗口尺寸，变了就重新适配。
       if (window.innerWidth !== this._w || window.innerHeight !== this._h) this.resize();
@@ -1347,7 +1349,7 @@ class App {
       // A delayed Android frame should not make the deal run in slow motion.
       // Cap resume jumps so a single long pause cannot skip a whole card.
       const inPack = this.phone && this.mode === 'pack';
-      const dt = Math.min(inPack ? .18 : .05, Math.max(0, rawDt));
+      const dt = Math.min(inPack ? .18 : this.phone ? .125 : .05, Math.max(0, rawDt));
       this.last = now;
       this.time += dt;
       this.env.time = this.time;
@@ -1382,6 +1384,7 @@ class App {
         const scale = this.phoneRatio();
         if (Math.abs(this.pixelRatio - scale) > .01) {
           this.pixelRatio = scale;
+          this.setPhoneOutput(this._w,this._h);
           this.post.setSize(this._w, this._h, scale);
         }
       }
@@ -1401,6 +1404,7 @@ class App {
 
       this.updateBackground(dt);
       if (this.phone) {
+        this.post.cropCards(this);
         this.post.phoneBackdrop(this.scene, this.bg.material, this.time);
       }
       this.post.render(this.scene, this.camera, this.time);

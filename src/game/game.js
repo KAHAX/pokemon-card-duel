@@ -4,7 +4,10 @@ import { GameScene, TIER_CFG } from './scene.js?v=44';
 import { loadDeck, resolveFaceDefs } from './card-baker.js?v=44';
 import { CaptureStage } from './capture-stage.js?v=44';
 import { buildCards, typeInfo, RARITY } from '../lib/data.js';
-import { CAPTURE_KEY, syncSiteStamp, loadMatches, addMatch, patchMatch, loadMode, saveMode, loadPack, savePack, loadStore, saveStore } from '../lib/util.js?v=43';
+import { drawHand } from '../../mobile/hand.js';
+import { entrance } from './round-state.js';
+import { loadCaptures, saveCaptures, lootPool } from '../lib/collection.js';
+import { loadMatches, addMatch, patchMatch, loadMode, saveMode, loadPack, savePack, loadStore, saveStore } from '../lib/util.js?v=43';
 import { strengthOf, strengthLabel, starsText, modeInfo, modeWeights, pickByStars, isDivine, MODES, DEFAULT_MODE, MODE_KEYS, fateProgress, FATE_RAMP } from '../lib/strength.js';
 import { loadTrainer, applyRoundXp } from '../lib/trainer.js';
 import { loadCrystal, addCapturePoints, deductLossPoints, hasCrystalOrb, ORB_THRESHOLD } from '../lib/crystal.js';
@@ -130,12 +133,6 @@ class Game {
       this.mode = DEFAULT_MODE;
       saveMode(DEFAULT_MODE);
       bgm.setScene('duel');
-      // 网站更新过 → 卡包（开包记录 + 收复记录）清空，从头开始
-      const siteUpdated = await syncSiteStamp();
-      // 提示留到启动遮罩收起后再弹（见 hideBoot）：直接弹会被遮罩盖住，
-      // 等 startRound 结束再弹又要等玩家叫完地主
-      this.pendingSiteNotice = siteUpdated;
-      // 打完的总局数（随缘模式按它爬难度）；网站刚更新过的话上面的 syncSiteStamp 已经清空
       this.matchCount = loadMatches().count;
       this.trainer = loadTrainer();
       this.renderTrainerBadge();
@@ -209,11 +206,6 @@ class Game {
           .catch(err => console.warn('[capture] 预编译失败', err));
         if (window.requestIdleCallback) requestIdleCallback(prepare, { timeout: 3000 });
         else setTimeout(prepare, 500);
-      }
-      // 网站更新提示：遮罩收起后立刻弹出来
-      if (this.pendingSiteNotice) {
-        this.pendingSiteNotice = false;
-        this.toast('网站已更新 · 卡牌背包、斗地主等级与水晶球积分已清空', 3800);
       }
     }, 720);
   }
@@ -365,9 +357,9 @@ class Game {
       let sweep = null;
       // 精准命中：按渲染层序（从右到左）严格按卡牌真实矩形判定，零横向外扩，避免点选/收回单张牌时误触邻牌
       const hitHandCard = (x, y) => {
-        const cards = this.handEl.querySelectorAll('.hcard');
+        const cards = sweep?.cards || this.handEl.querySelectorAll('.hcard');
         for (let i = cards.length - 1; i >= 0; i--) {
-          const r = cards[i].getBoundingClientRect();
+          const r = sweep?.bounds[i] || cards[i].getBoundingClientRect();
           if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) {
             return { el: cards[i], idx: i };
           }
@@ -403,6 +395,7 @@ class Game {
           startIdx: idx,
           curIdx: idx,
           lastIdx: idx,
+          bounds: cards.map(c => c.getBoundingClientRect()),
           sweeping: false,
           cards,
         };
@@ -535,14 +528,26 @@ class Game {
       const rawDt = (now - this.clockLast) / 1000;
       this.clockLast = now;
       if (!this.paused && this.scene) {
-        const dt = Math.min(0.05, Math.max(0, rawDt));
+        const phone = globalThis.__PK_MOBILE_LANDSCAPE;
+        const dt = Math.min(phone ? .125 : .05, Math.max(0, rawDt));
         this.time += dt;
         this.scene.pointer.x = this.pointer.x;
         this.scene.pointer.y = this.pointer.y;
-        if (globalThis.__PK_MOBILE_LANDSCAPE) this.scene.tunePhone(rawDt);
+        if (phone && document.body.classList.contains('result-open')) {
+          // 结算面板覆盖牌桌，继续显示最后一帧，不在背后渲染。
+          requestAnimationFrame(frame);
+          return;
+        }
+        if (phone) this.scene.tunePhone(rawDt);
         this.scene.update(dt, this.time);
-        this.updateFanBadges();
-        this.updateBubblePositions();
+        if (!phone || !this.nextLabel || now >= this.nextLabel || !this.scene.restCamera) {
+          this.updateFanBadges();
+          this.nextLabel = now + 66;
+        }
+        if (!phone || this.labelW !== innerWidth || this.labelH !== innerHeight) {
+          this.labelW = innerWidth; this.labelH = innerHeight;
+          this.updateBubblePositions();
+        }
         this.tickBanter();
         this.tickTurnTimer(dt);
       }
@@ -687,7 +692,6 @@ class Game {
     ];
     s.current = null;
     this.updateOppPanels();
-    this.syncDuelBgm({ newRound: true });
     this.scene.setActiveSeat(null);
 
     if (plan) {
@@ -718,14 +722,13 @@ class Game {
     }
     this.scene.holdIntro = false;
     // 神兽 / 5★ 强敌登场横幅（普通 1~4★ 闪光保持轻柔克制，不触发大横幅）
-    const divines = [monL, monR].filter((m) => m && isDivine(m));
-    const bosses = divines.length
-      ? divines
-      : [monL, monR].filter((m) => m && ((m.strength?.stars ?? this.starById.get(m.id) ?? 0) >= 5));
+    const intro = entrance([monL, monR], this.starById, this.mode);
+    this.syncDuelBgm({ newRound: true, intro });
+    const { bosses, divine } = intro;
     const bossHasShiny = bosses.some((m) => m && m.shiny);
     if (bosses.length) {
-      this.showBossBanner(bosses, divines.length > 0, bossHasShiny);
-      await this.sleep(phone ? .24 : divines.length ? 0.95 : 0.72);
+      this.showBossBanner(bosses, divine, bossHasShiny);
+      await this.sleep(phone ? .24 : divine ? 0.95 : 0.72);
       if (token !== s.token) return;
     } else {
       this.hideBossBanner();
@@ -761,7 +764,7 @@ class Game {
   async restart() {
     // 收复演出 / 冲印展示进行中不打断；收复完成（结果弹窗已出）后「再来一局」必须能重新开局
     if (this.captureBusy) return;
-    this.closePage();
+    this.pages.close({ redeal: false });
     this.toast('重新开局', 1200);
     await this.startRound(false);
   }
@@ -1293,7 +1296,7 @@ class Game {
     if (!el || !t) return;
     el.classList.remove('hidden');
     const sec = Math.max(0, Math.ceil(t.left));
-    if (secEl) secEl.textContent = String(sec);
+    if (secEl && secEl.textContent !== String(sec)) secEl.textContent = String(sec);
     if (arcEl) {
       const ratio = Math.max(0, Math.min(1, t.left / Math.max(0.1, t.total)));
       arcEl.setAttribute('stroke-dashoffset', (94.25 * (1 - ratio)).toFixed(2));
@@ -1310,8 +1313,11 @@ class Game {
     if (sec < t.lastSec && sec <= 5 && sec > 0 && !this.paused) {
       sfx('dial', 1.18 + (5 - sec) * 0.05);
     }
+    if (!globalThis.__PK_MOBILE_LANDSCAPE || sec !== t.lastSec || Math.floor(t.left*6) !== t.arcTick) {
+      t.arcTick = Math.floor(t.left*6);
+      this.renderTurnTimer();
+    }
     t.lastSec = sec;
-    this.renderTurnTimer();
     if (t.left <= 0) {
       const kind = t.kind;
       this.stopTurnTimer();
@@ -1491,7 +1497,7 @@ class Game {
   }
 
   // ================================================================== 结算
-  // 记一局打完的牌局：刷新网页保留、网站更新才清空；中途重新开局 / 关页面都走不到这里，所以不计入
+  // 记一局打完的牌局：保留最近的对局记录；中途重新开局 / 关页面都走不到这里，所以不计入
   recordMatch() {
     const s = this.state;
     const t = Date.now();
@@ -1520,29 +1526,13 @@ class Game {
   // ---------- 输牌被夺卡 ----------
   // 「卡包里的 SR / UR 卡」= 开包得到的（cardvault.pack.v1 里 r = 2 / 3）+ 收复得到的 UR 卡（pk_ddz_captures_v1）。
   // 地主在对面 → 地主拿一张；你是地主 → 对面两只各拿一张。只动 SR / UR，其余稀有度一张都不碰。
-  lootPool(pack, caps) {
-    const pool = [];
-    pack.forEach((e, index) => {
-      const r = Number(e && e.r);
-      if ((r === 2 || r === 3) && Number.isFinite(Number(e.id))) {
-        pool.push({ src: 'pack', index, id: Number(e.id), rarity: r, rank: e.rank ?? null });
-      }
-    });
-    caps.forEach((c, index) => {
-      if (c && Number.isFinite(Number(c.id))) {
-        pool.push({ src: 'capture', index, id: Number(c.id), rarity: 3, rank: c.rank ?? null });
-      }
-    });
-    return pool;
-  }
-
   describeLootCard(pick) {
     const R = RARITY[pick.rarity] || RARITY[0];
     const name = this.byId.get(pick.id)?.name || '未知宝可梦';
     const rank = pick.rank ? `（编号「${pick.rank}」）` : '';
     return {
-      src: pick.src, index: pick.index, id: pick.id, rarity: pick.rarity, rank: pick.rank, name,
-      label: `${R.key} · ${R.name}「${name}」${rank}`,
+      src: pick.src, index: pick.index, id: pick.id, rarity: pick.rarity, rank: pick.rank, name, shiny: pick.shiny,
+      label: `${pick.shiny ? '闪光 ' : ''}${R.key} · ${R.name}「${name}」${rank}`,
     };
   }
 
@@ -1552,24 +1542,27 @@ class Game {
     const takers = s.landlord === 0 ? [1, 2] : [s.landlord];
     takers.sort((a, b) => (b === winner ? 1 : 0) - (a === winner ? 1 : 0)); // 赢家先挑
     const pack = loadPack();
-    const caps = this.loadCaptures();
-    const pool = this.lootPool(pack, caps);
+    const caps = loadCaptures();
+    const pool = lootPool(pack, caps);
     const out = [];
     for (const pid of takers) {
       const pick = pool.length ? pool.splice(Math.floor(Math.random() * pool.length), 1)[0] : null;
       out.push({ pid, name: s.players[pid]?.name || '', card: pick ? this.describeLootCard(pick) : null });
     }
-    const packIdx = new Set(out.filter((x) => x.card && x.card.src === 'pack').map((x) => x.card.index));
-    if (packIdx.size) savePack(pack.filter((_, i) => !packIdx.has(i)));
-    const capIdx = new Set(out.filter((x) => x.card && x.card.src === 'capture').map((x) => x.card.index));
-    if (capIdx.size) {
-      const left = caps.filter((_, i) => !capIdx.has(i));
-      try {
-        localStorage.setItem(CAPTURE_KEY, JSON.stringify(left));
-      } catch (err) {
-        console.warn('[game] 写入收复记录失败', err);
+    // 只有整组写回成功才显示夺卡动画。写失败不能误报丢卡或覆盖收服状态。
+    for (const src of ['pack', 'capture']) {
+      const picks = out.filter(x => x.card?.src === src);
+      if (!picks.length) continue;
+      const indices = new Set(picks.map(x => x.card.index));
+      const entries = src === 'pack' ? pack : caps;
+      const remaining = entries.filter((_, i) => !indices.has(i));
+      const saved = src === 'pack' ? savePack(remaining) : saveCaptures(remaining);
+      if (!saved) {
+        for (const x of picks) { x.card = null; x.unsaved = true; }
+        this.toast('本地存储不可用，未能更新背包');
+      } else if (src === 'capture') {
+        this.syncCaptureOverrides(remaining, picks.map(x => x.card.id));
       }
-      this.syncCaptureOverrides(left, [...capIdx].map((i) => Number(caps[i].id)));
     }
     return out;
   }
@@ -1623,9 +1616,9 @@ class Game {
           const vCard = app.cards?.find((c) => c.id === card.id);
           if (vCard && app.binder) {
             const rank = card.rank ?? (card.rarity === 3 ? '日' : (app.rankOf ? app.rankOf(vCard, card.rarity) : 'J'));
-            const cached = app.binder.thumbs?.get(`${card.id}:${card.rarity}:${rank}`);
+            const cached = app.binder.thumbs?.get(`${card.id}:${card.rarity}:${rank}${card.shiny ? ':S' : ''}`);
             if (cached) return cached;
-            const url = await app.binder.renderCard(vCard, card.rarity, rank, 380, 532);
+            const url = await app.binder.renderCard(vCard, card.rarity, rank, 380, 532, card.shiny);
             if (url) return url;
           }
         }
@@ -2211,14 +2204,19 @@ class Game {
       capBox.classList.remove('hidden');
       const loot = s.lootList || [];
       const got = loot.filter((x) => x.card);
-      const lines = got.map((x) => `<div>· <b>${x.name}</b> 拿走了你的 <b>${x.card.label}</b></div>`);
-      if (!got.length) lines.push('<div>你的卡包里没有 SR / UR 卡，对面这次空手而归。</div>');
+      const mobile = globalThis.__PK_MOBILE_LANDSCAPE;
+      const lines = got.map((x) => mobile
+        ? `<div><b>${x.name}</b> 赢走 ${x.card.shiny ? '闪光 ' : ''}${RARITY[x.card.rarity]?.key}「${x.card.name}」 · ${x.card.rank || ''}</div>`
+        : `<div>· <b>${x.name}</b> 拿走了你的 <b>${x.card.label}</b></div>`);
+      if (loot.some(x => x.unsaved)) lines.push('<div>本地存储不可用，写入失败的卡牌仍留在背包。</div>');
+      else if (!got.length) lines.push('<div>没有可被拿走的未锁定 SR / UR 卡，本局未失去卡牌。</div>');
       if (s.crystalLoss && s.crystalLoss.totalLoss > 0) {
         const who = s.crystalLoss.breakdown.map((b) => `${b.name}(-${b.loss})`).join('、');
         const zeroNote = s.crystalLoss.actualDeducted < s.crystalLoss.totalLoss ? '（当前积分已扣至 0）' : '';
-        lines.push(`<div>· 水晶球积分 <span style="color:#ff8aa2;font-weight:700">-${s.crystalLoss.totalLoss}</span>（输给 ${who}）${zeroNote}</div>`);
+        if (mobile) lines.push(`<div>水晶球积分 <b>−${s.crystalLoss.actualDeducted}</b>${zeroNote}</div>`);
+        else lines.push(`<div>· 水晶球积分 <span style="color:#ff8aa2;font-weight:700">-${s.crystalLoss.totalLoss}</span>（输给 ${who}）${zeroNote}</div>`);
       }
-      lines.push('<div>本局未能收复宝可梦。再赢一次，就能用精灵球把地主宝可梦变成 <b>UR 传说卡</b>。</div>');
+      if (!mobile) lines.push('<div>本局未能收复宝可梦。再赢一次，就能用精灵球把地主宝可梦变成 <b>UR 传说卡</b>。</div>');
       capBox.innerHTML = lines.join('');
       const vaultBtn = document.createElement('button');
       vaultBtn.type = 'button'; vaultBtn.className = 'btn btn-gold'; vaultBtn.textContent = '打开卡牌藏馆';
@@ -2289,7 +2287,8 @@ class Game {
     const box = $('resParts');
     if (!box) return;
     box.innerHTML = '';
-    const count = win ? 40 : 28;
+    const mobile = globalThis.__PK_MOBILE_LANDSCAPE;
+    const count = mobile ? (win ? 12 : 8) : (win ? 40 : 28);
     for (let i = 0; i < count; i++) {
       const sp = document.createElement('i');
       sp.className = `rf-part${win && i % 4 === 0 ? ' star' : ''}`;
@@ -2312,6 +2311,7 @@ class Game {
       }
       box.appendChild(sp);
     }
+    if (mobile) return;
     if (win) {
       const cols = ['#fff3d2', '#ffd98a', '#ffb95c', '#ff9a3c', '#ff86d8', '#ffffff'];
       for (let i = 0; i < 12; i++) {
@@ -2479,19 +2479,8 @@ class Game {
     if (this.pageMode) return;
     bgm.setScene('duel');
     const opp = [this.state?.players?.[1]?.mon, this.state?.players?.[2]?.mon];
-    const hasDivine = opp.some((m) => m && isDivine(m));
-    let track;
-    if (hasDivine) {
-      // 道馆馆主 BGM 仅在神兽（传说 / 幻之宝可梦）出场时触发；每次新开局出现神兽都从头播放
-      track = 'duel-boss';
-      bgm.setTrack(track, { restart: !!opts.newRound });
-      return;
-    } else if (this.mode === 'serious' || this.mode === 'god') {
-      track = 'duel-serious';
-    } else {
-      track = 'duel-casual';
-    }
-    bgm.setTrack(track);
+    const intro = opts.intro || entrance(opp, this.starById, this.mode);
+    bgm.setTrack(intro.track, { restart: !!opts.newRound && intro.bosses.length > 0 });
   }
 
   setMode(key) {
@@ -2595,21 +2584,10 @@ class Game {
   }
 
   // ================================================================== 精灵球收复
-  loadCaptures() {
-    try {
-      const arr = JSON.parse(localStorage.getItem(CAPTURE_KEY) || '[]');
-      return Array.isArray(arr) ? arr : [];
-    } catch { return []; }
-  }
-
   writeCapture(rec) {
-    try {
-      const arr = this.loadCaptures();
-      arr.push(rec);
-      localStorage.setItem(CAPTURE_KEY, JSON.stringify(arr));
-    } catch (err) {
-      console.warn('[game] 写入收复记录失败', err);
-    }
+    const arr = loadCaptures();
+    arr.push(rec);
+    if (!saveCaptures(arr)) this.toast('本地存储不可用，未能保存收服记录');
   }
 
   async startCaptureFlow() {
@@ -2669,6 +2647,7 @@ class Game {
       if (card) await this.showCaptureStage(card, rank, i, targets.length, crysRes, isShiny);
     }
     s.capturedList = records;
+    s.phase = 'captured';
     // 收复发生在牌局结束之后：把「收复了谁」补回刚才那条对局记录
     if (this.lastMatchUid) {
       patchMatch(this.lastMatchUid, { captured: records.map((r) => ({ id: r.id, name: r.name })) });
@@ -2819,7 +2798,10 @@ class Game {
     if (openVault && pending.isLast) {
       // 等收复流程收尾（写结果弹窗）后再打开藏馆
       const id = this.currentCapId || null;
-      setTimeout(() => this.openPage('vault', { id }), 60);
+      const token = this.state.token;
+      setTimeout(() => {
+        if (token === this.state.token && !this.pageMode) this.openPage('vault', { id });
+      }, 60);
     }
   }
 
@@ -2938,6 +2920,7 @@ class Game {
   }
 
   renderHand(opts = {}) {
+    if (globalThis.__PK_MOBILE_LANDSCAPE) return drawHand(this, opts);
     const s = this.state;
     const el = this.handEl;
     // 发牌演出进行中（窗口尺寸变化等触发重绘）：保持「已发出的亮、还没发的藏」
@@ -3686,8 +3669,10 @@ class Game {
       const pr = this.scene.projectSeatFan(side);
       if (!pr.visible) { el.classList.remove('show'); continue; }
       this.paintFanBadge(el, this.shownCount(pid));
-      el.style.left = `${pr.x.toFixed(1)}px`;
-      el.style.top = `${(pr.y - 14).toFixed(1)}px`;
+      const x = globalThis.__PK_MOBILE_LANDSCAPE ? Math.round(pr.x) : pr.x.toFixed(1);
+      const y = globalThis.__PK_MOBILE_LANDSCAPE ? Math.round(pr.y - 14) : (pr.y - 14).toFixed(1);
+      if (el._x !== x) { el._x = x; el.style.left = x + 'px'; }
+      if (el._y !== y) { el._y = y; el.style.top = y + 'px'; }
       el.classList.add('show');
     }
   }

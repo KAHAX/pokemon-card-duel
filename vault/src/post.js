@@ -51,6 +51,10 @@ void main(){
 
 const COMPOSE_FRAG = /* glsl */ `
 uniform sampler2D tScene;
+#ifdef PHONE_BLOOM
+uniform sampler2D tSky;
+uniform vec4 uCrop;
+#endif
 uniform sampler2D tBloom;
 uniform sampler2D tHalo;
 uniform vec2 uRes;
@@ -76,10 +80,24 @@ void main(){
   // 色散：越靠画面边缘，红蓝分离越明显（镜头边缘的色差）
   vec2 off = d * r2 * uAberr;
   vec3 col;
+  #ifdef PHONE_BLOOM
+  bool inside = all(greaterThanEqual(uv,uCrop.xy)) && all(lessThanEqual(uv,uCrop.zw));
+  vec4 mid;
+  if (inside) {
+    mid = texture(tScene,uv);
+    vec2 pxOff = off * uRes;
+    if (dot(pxOff,pxOff) < .20) col = mid.rgb;
+    else col = vec3(texture(tScene,uv+off).r,mid.g,texture(tScene,uv-off).b);
+  } else {
+    mid = texture(tSky,uv);
+    col = mid.rgb;
+  }
+  #else
   col.r = texture(tScene, uv + off).r;
   vec4 mid = texture(tScene, uv);
   col.g = mid.g;
   col.b = texture(tScene, uv - off).b;
+  #endif
 
   // Scene-referred exposure before the existing bloom/CRT chain. Keep white foil from clipping.
   float sceneY = dot(max(col,vec3(0.0)),vec3(.2126,.7152,.0722));
@@ -90,10 +108,11 @@ void main(){
   foreground *= 1.0 - smoothstep(.60,1.39,sceneY);
   col *= 1. + mix(lift, foreground, clamp(mid.a, 0., 1.));
   // 辉光：紧的一圈 + 宽而暖的一圈（Halation）
-  vec3 bloom = texture(tBloom, uv).rgb;
   #ifdef PHONE_BLOOM
+  vec3 bloom = inside ? texture(tBloom, uv).rgb : vec3(0.);
   vec3 halo = bloom;
   #else
+  vec3 bloom = texture(tBloom, uv).rgb;
   vec3 halo = texture(tHalo, uv).rgb;
   #endif
   col += bloom * uBloom;
@@ -131,7 +150,8 @@ function fsMaterial(frag, uniforms) {
   });
 }
 
-export class PostFX {
+import { phonePost } from '../../mobile/post.js';
+class BasePostFX {
   constructor(renderer) {
     this.renderer = renderer;
     const gl = renderer.getContext();
@@ -314,3 +334,5 @@ export class PostFX {
     this.quad.geometry.dispose();
   }
 }
+
+export const PostFX = globalThis.__PK_MOBILE_LANDSCAPE ? phonePost(BasePostFX) : BasePostFX;

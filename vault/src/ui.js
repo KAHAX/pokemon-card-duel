@@ -412,6 +412,7 @@ export class UI {
 
   setBinder(open) {
     this.body.classList.toggle('is-binder', !!open);
+    this.app.crystalHud.updateVisibility();
   }
 }
 

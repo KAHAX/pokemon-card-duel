@@ -197,7 +197,11 @@ test('旧版 215 个文件和三个模型分段可续传，跳过已经保存的
   const cache = fakeCache();
   const pending = [];
   // This checkpoint predates the optional mobile pose table.
-  const done = pack.files.filter(f => f.url !== '/mobile/placements.js' && (!f.parts || f.url.startsWith('/assets/') ||
+  // 重现升级前的下载截面。后加的运行时在续传时应作为新增文件下载。
+  const added = new Set(['/mobile/placements.js','/mobile/hand.js','/mobile/table.js','/mobile/post.js',
+    '/src/game/phone-table.js','/src/game/round-state.js','/src/lib/collection.js',
+    '/vault/src/crystal-hud.js','/vault/src/phone-prints.js']);
+  const done = pack.files.filter(f => !added.has(f.url) && (!f.parts || f.url.startsWith('/assets/') ||
     f.url.startsWith('/mobile/bgm/') || f.url.endsWith('.glb') && f.url < '/mobile/models/0026.glb'));
   assert.equal(done.length,215);
   const installed = new Set();
@@ -224,7 +228,10 @@ test('旧版 215 个文件和三个模型分段可续传，跳过已经保存的
   });
   assert.deepEqual(await transfer.run(cache,pack,{signal:new AbortController().signal}),[]);
   assert.ok(pending.every(p => !installed.has(p)));
-  assert.ok(pending.length <= 25);
+  // 旧包只缺 placements.js。升级后还缺新增模块，分别计入请求预算。
+  assert.ok(pending.filter(url => !added.has(url)).length <= 24);
+  assert.ok(pending.length <= 24 + added.size);
+  for (const url of added) assert.ok(pending.filter(p => p === url).length <= 1);
   assert.equal(received,before.remaining);
   assert.equal((await transfer.plan(cache,pack)).remaining,0);
 });
