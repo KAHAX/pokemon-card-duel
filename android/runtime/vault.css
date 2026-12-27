@@ -1,0 +1,13 @@
+/* Keep the scrolling controls and CRT independent of the moving card.
+   No backdrop sampling of the GL surface, including during an opening. */
+html.ml-land .panel, html.ml-land .binder-side, html.ml-land .binder-view,
+html.ml-land .binder-view-meta, html.ml-land .pack-ur-banner, html.ml-land .pack-orb-hud {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html.ml-land .panel { contain: layout style; }
+html.ml-land .crt { transform: translateZ(0); }
+html.ml-land .panel-body { overscroll-behavior: contain; }
+html.ml-land .pack-orb-hud.has-orbs:not(.is-shake):not(.is-spend) { animation: none; }
+html.ml-land .pack-orb-hud.has-orbs .po-ring { filter: none; }
+html.ml-land .pack-orb-hud.has-orbs .po-canvas { filter: brightness(1.16) saturate(1.22); }

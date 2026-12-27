@@ -1,0 +1,34 @@
+/* A self-contained opaque tile. No conic XOR masks, half-black overlay or
+   mix-blend surfaces crossing the artwork on older Android WebViews. */
+html.ml-land .dial-arc {
+  border: none;
+  box-shadow: inset 0 0 35px rgba(118,170,238,.10);
+}
+html.ml-land .dial-arc::before,
+html.ml-land .dial-arc::after,
+html.ml-land .dial-item::before,
+html.ml-land .dial-item::after,
+html.ml-land .dial-tile::before,
+html.ml-land .dial-tile::after {
+  content: none !important;
+  display: none !important;
+  animation: none !important;
+}
+html.ml-land .dial-item .dial-tile {
+  isolation: isolate;
+  overflow: hidden;
+  background-color: #233448;
+  background-image:
+    linear-gradient(160deg, rgba(255,255,255,.24), rgba(13,24,49,.36) 68%, rgba(12,17,36,.52)),
+    linear-gradient(135deg, var(--c,#7489b0), var(--c2,#426a95));
+  box-shadow: 0 0 0 1px #ffffff30 inset, 0 2px 7px #03071670;
+}
+html.ml-land .dial-item.is-current .dial-tile {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--c,#8bcbff), 0 0 15px var(--c,#8bcbff);
+}
+html.ml-land .dial-item .dial-tile img {
+  display: block;
+  background: transparent;
+  border: 0;
+  filter: none;
+}

@@ -80,7 +80,7 @@ public final class MainActivity extends Activity {
             settings.setDomStorageEnabled(true);
             settings.setTextZoom(100);
             settings.setMediaPlaybackRequiresUserGesture(false);
-            settings.setUserAgentString(settings.getUserAgentString() + " PokeDuelOffline/1");
+            settings.setUserAgentString(settings.getUserAgentString() + " PokeDuelOffline/2");
             web.setWebViewClient(new BundledAssets(getAssets()) {
                 @Override public void onPageFinished(WebView view, String url) {
                     if (view != web || !START.equals(url)) return;
@@ -170,7 +170,7 @@ public final class MainActivity extends Activity {
             this.assets=assets;
             String[] map={"html text/html","js text/javascript","css text/css","json application/json",
                     "webmanifest application/manifest+json","glb model/gltf-binary","ttf font/ttf",
-                    "png image/png","webp image/webp","mp3 audio/mpeg","ico image/x-icon"};
+                    "png image/png","webp image/webp","mp3 audio/mpeg","bin application/octet-stream","ico image/x-icon"};
             for (String pair:map) {String[] p=pair.split(" ");types.put(p[0],p[1]);}
         }
         private static boolean local(Uri uri) {

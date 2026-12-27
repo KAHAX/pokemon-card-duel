@@ -8,13 +8,25 @@
 
 ```powershell
 npm ci
+npm --prefix android ci --ignore-scripts
 npm run mobile:fit -- --check
 npm run offline:build
 npm test
 .\android\build.ps1 -Site (Get-Location).Path -Sdk $env:ANDROID_HOME -OutputFile "$env:USERPROFILE\Downloads\PokeDuel-Offline.apk"
+python android/verify_apk.py "$env:USERPROFILE\Downloads\PokeDuel-Offline.apk"
 ```
 
 修改过手机模型或构图算法时，请在检查前运行 `npm run mobile:fit`。构建脚本比对离线清单内的文件校验值，加入原尺寸立绘，跳过网页下载器与网络分包，编译、对齐并签名 APK。最后核对签名、资源和权限，输出安装包 SHA-256。验证时可在飞行模式下首次启动，进入牌局、连续切换图鉴角色、打开藏馆并查看卡牌。
+
+## 安卓专用渲染
+
+`phone_build.py` 在打包时接入 `runtime/` 下的安卓代码。网站和 iPhone 继续使用原页面。共享代码的替换位置发生变化时，构建会报错，便于在发布前检查。
+
+- 牌桌固定时缓存桌面与场地的颜色和深度，角色和手牌仍然实时渲染。技能镜头移动期间恢复完整绘制。连续划选复用手牌节点和触摸范围。
+- 构建时生成 51 个角色的卡面颜色与轮廓数据，包体会相应增大。藏馆只对卡牌所在区域做高分辨率绘制。图鉴的头像使用独立底色和圆形裁切。
+- 音效预先合成为 PCM，和背景音乐共用低延迟音频时钟。发牌时合并同一时刻的重复音效，避免掉帧后集中补播。
+
+`verify_apk.py` 在生成安装包后检查资源、模型动画、音效索引、脚本语法与存档标识。覆盖升级可先安装旧版并建立存档，再用 `adb install -r` 安装相同签名的新版，检查存档、发牌、连续划选、技能镜头、图鉴切换、卡牌拖动及开包。
 
 ## 签名与版本
 

@@ -71,10 +71,16 @@ assert sum(f.startswith('assets/official/') for f in payload) == 51
 for suf,count in [('.glb',51),('.mp3',5)]:
     assert len([f for f in payload if f.endswith(suf)])==count
 for name,count in [('art',51),('thumbs',51),('deck',16)]:assert sum(f.startswith('mobile/'+name+'/') for f in payload)==count
+# Package a separate APK-only runtime. Keep the website's signed-off resources unchanged.
+import sys
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(site / 'android'))
+from phone_build import specialize
+specialize(payload)
 with zipfile.ZipFile(build/'base.apk','a') as pack:
     pack.write(build/'classes.dex','classes.dex',compress_type=zipfile.ZIP_DEFLATED)
     for name,data in sorted(payload.items()):
-        compressed=not name.endswith(('.webp','.mp3','.png'))
+        compressed=not (name.startswith('native/layers/') or name.endswith(('.webp','.mp3','.png')))
         pack.writestr('assets/game/'+name,data,compress_type=zipfile.ZIP_DEFLATED if compressed else zipfile.ZIP_STORED,compresslevel=5 if compressed else None)
 run(bt/'zipalign.exe','-f','-P','16','4',build/'base.apk',build/'aligned.apk')
 signer=[jdk/'java.exe','-jar',bt/'lib/apksigner.jar']

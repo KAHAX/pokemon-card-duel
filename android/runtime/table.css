@@ -1,0 +1,35 @@
+/* A moving WebGL surface should not invalidate blur masks per hand card.
+   Keep the CRT overlay in its own compositor layer. */
+html.ml-land .crt { transform: translateZ(0); pointer-events: none; }
+html.ml-land .turn-timer,
+html.ml-land .act-btn.ghost {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background-color: rgba(9,12,21,.9);
+}
+html.ml-land #stage, html.ml-land .hand { touch-action: none; }
+html.ml-land .hand { will-change: transform; contain: layout style; }
+html.ml-land #pkBgmDock { contain: layout style; }
+html.ml-land #pkBgmDock #music-waveform {
+  mask-image: none;
+  -webkit-mask-image: none;
+  transform: translateZ(0);
+}
+html.ml-land .turn-timer .tt-arc { filter: none; }
+html.ml-land .fan-badge { contain: layout style; }
+html.ml-land .hcard { will-change: auto; transition: transform .105s cubic-bezier(.18,.85,.22,1); }
+html.ml-land .hcard img { transition: none; }
+html.ml-land .hcard.sweeping,
+html.ml-land .hcard.selected { will-change: transform; filter: none; }
+html.ml-land .hcard.selected img,
+html.ml-land .hand:not(.locked) .hcard.sweeping img {
+  box-shadow: 0 6px 9px #0709139c, 0 0 0 2px #ffd295, 0 0 9px #ffb56090;
+}
+/* Retain the illuminated state and event pulses without repainting a
+   blurred box and a masked hue-rotating border on every idle frame. */
+html.ml-land .crystal-badge.has-orbs:not(.is-gain):not(.is-loss),
+html.ml-land .crystal-badge.has-orbs::before,
+html.ml-land .opp-panel.active .op-avatar,
+html.ml-land .act-btn.primary.ready { animation: none; }
+html.ml-land .crystal-badge.has-orbs .cb-ring { filter: none; }
+html.ml-land .crystal-badge.has-orbs .cb-canvas { filter: brightness(1.16) saturate(1.22); }
