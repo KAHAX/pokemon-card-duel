@@ -9,7 +9,7 @@
 | 平台 | 游玩或安装 | 对应源码 | 完整工程 |
 | --- | --- | --- | --- |
 | 电脑网页 | [进入游戏](https://pokemon-card-duel.pages.dev/) | [牌桌](src/game/) · [共用模块](src/lib/) · [图鉴](dex/) · [卡牌藏馆](vault/) | [main ZIP](https://github.com/KAHAX/pokemon-card-duel/archive/refs/heads/main.zip) |
-| 安卓离线版 | [APK v1.2.0](https://github.com/KAHAX/pokemon-card-duel/releases/download/android-v1.2.0/PokeDuel-Offline.apk) | [安卓专用渲染与打包脚本](https://github.com/KAHAX/pokemon-card-duel/tree/android-v1.2.0/android) | [v1.2.0 ZIP](https://github.com/KAHAX/pokemon-card-duel/archive/refs/tags/android-v1.2.0.zip) |
+| 安卓离线版 | [APK v1.2.1](https://github.com/KAHAX/pokemon-card-duel/releases/download/android-v1.2.1/PokeDuel-Offline.apk) | [安卓专用渲染与打包脚本](https://github.com/KAHAX/pokemon-card-duel/tree/android-v1.2.1/android) | [v1.2.1 ZIP](https://github.com/KAHAX/pokemon-card-duel/archive/refs/tags/android-v1.2.1.zip) |
 | iPhone 网页 App | [Safari 安装](https://pokemon-card-duel.pages.dev/install/) | [安装页与资源下载](install/) · [离线缓存](sw.js) · [网页 App 清单](app.webmanifest) · [手机运行代码](mobile/runtime.js) | [main ZIP](https://github.com/KAHAX/pokemon-card-duel/archive/refs/heads/main.zip) |
 
 电脑和 iPhone 使用同一套网页代码。安卓 ZIP 取自对应发行标签，内含该版本的游戏源码和构建工具，不含签名密钥。只想玩游戏时，选择上表中的游玩或安装链接即可。
