@@ -1726,3 +1726,15 @@ html.ml-land .binder-tile.is-shiny img { filter: none; }
 
 /* 工艺面板出现的首帧就让出右侧位置，避免低帧率设备上短暂重叠。 */
 html.ml-land .pack-orb-hud { transition: border-color .2s, box-shadow .2s; }
+
+/* Keep scanlines aligned with the visible screen after Safari rescales it. */
+html.ml-ios .crt i {
+  background: repeating-linear-gradient(to bottom,transparent 0 var(--scan-step),
+    rgba(0,0,0,.17) var(--scan-step) calc(2 * var(--scan-step)));
+}
+html.ml-ios .hint { bottom: 38px; }
+html.ml-ios .info { width: min(224px,20vw); }
+html.ml-ios .info h1 { font-size: clamp(20px,2.25vw,26px); }
+html.ml-ios .info-caption { max-width: 100%; }
+html.ml-ios .panel-body { overscroll-behavior: contain; }
+html.ml-ios button { touch-action: manipulation; }

@@ -22,8 +22,8 @@ const painted = () => Promise.race([
 const PAGE_DEFS = {
   dex: {
     hostId: 'dexApp',
-    html: '../../dex/index.html?v=12',
-    module: '../../dex/src/main.js?v=47',
+    html: '../../dex/index.html?v=48',
+    module: '../../dex/src/main.js?v=48',
     factory: 'createDexApp',
     // 图鉴页的资源地址按「页面所在目录」写的（../）；嵌在牌局页里时改成站点根
     opts: () => ({
@@ -33,8 +33,8 @@ const PAGE_DEFS = {
   },
   vault: {
     hostId: 'vaultApp',
-    html: '../../vault/index.html?v=24',
-    module: '../../vault/src/main.js?v=47',
+    html: '../../vault/index.html?v=48',
+    module: '../../vault/src/main.js?v=48',
     factory: 'createVaultApp',
     opts: () => ({}),
   },
@@ -64,6 +64,7 @@ class Page {
     this.pages = pages;
     this.el = document.getElementById(def.hostId);
     if (typeof window !== 'undefined' && window.__PK_MOBILE_LANDSCAPE) this.el.classList.add('ml-land');
+    if (globalThis.__PK_IOS) this.el.classList.add('ml-ios');
     // 让宿主元素能拿到键盘焦点：键盘事件要经过它才到得了子页
     this.el.tabIndex = -1;
     this.shadow = null;

@@ -25,7 +25,7 @@ export function setPhoneRank(node, card) {
   }
 }
 
-// 飞牌仍在 WebGL 中进行。落地后，按原 Three.js 牌面四角精确投影原图，
+// iOS 可用原生合成动画飞牌，其他平台沿用 WebGL。落地后，按原 Three.js 牌面四角精确投影原图，
 // 跳过场景低分辨率缓冲、景深、色散和泛光。只在相机或牌面改变时写入样式。
 export class PhoneTable {
   constructor(canvas) {
@@ -58,20 +58,60 @@ export class PhoneTable {
     mesh.visible = false;
   }
 
+  // Project a few samples of the original 3D trajectory once, then let
+  // WebKit composite the same sharp face through flight and landing.
+  fly(game, mesh, card, face, pose, duration, delay) {
+    if (!game.restCamera || !face?.dataUrl || !Element.prototype.animate) return false;
+    const view = this.view(game);
+    const frames = [];
+    for (let i = 0; i <= 8; i++) {
+      pose(1 - (1-i/8)**3);
+      mesh.updateWorldMatrix(false,false);
+      const transform = this.project(view, mesh);
+      if (!transform) { pose(0); return false; }
+      frames.push({transform});
+    }
+    this.land(mesh, card, face);
+    const entry = this.nodes.get(mesh);
+    if (!entry) { pose(0); return false; }
+    entry.node.style.transform = frames[8].transform;
+    entry.flight = entry.node.animate(frames, {
+      duration: duration*1000, delay: delay*1000, fill:'backwards',
+    });
+    entry.flight.onfinish = () => { entry.flight = null; };
+    return true;
+  }
+
   remove(mesh) {
     const entry = this.nodes.get(mesh);
     if (!entry) return;
+    entry.flight?.cancel();
     entry.node.remove();
     this.nodes.delete(mesh);
     mesh.visible = true;
   }
 
-  update(game) {
-    if (!this.nodes.size) return;
+  view(game) {
     const { camera, width, height } = game;
     const pv = this.pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.screen.set(width/2,0,0,width/2, 0,-height/2,0,height/2, 0,0,1,0, 0,0,0,1);
-    const view = this.screen.multiply(pv);
+    return this.screen.multiply(pv);
+  }
+
+  project(view, mesh) {
+    const m = this.transform.multiplyMatrices(view, mesh.matrixWorld).multiply(this.local);
+    const e = m.elements;
+    if (e[15] <= 0) return null;
+    m.multiplyScalar(1/e[15]);
+    // CSS uses local z=0. Keep the original render order without depth clipping.
+    e[2] = e[6] = e[8] = e[9] = e[11] = e[14] = 0;
+    e[10] = 1;
+    return 'matrix3d(' + e.join(',') + ')';
+  }
+
+  update(game) {
+    if (!this.nodes.size) return;
+    const view = this.view(game);
     const moved = view.elements.some((n,i) => Math.abs(n-this.cameraToScreen.elements[i]) > .025);
     if (moved) this.cameraToScreen.copy(view);
     for (const [mesh, entry] of this.nodes) {
@@ -82,15 +122,14 @@ export class PhoneTable {
         node.style.opacity = String(alpha);
       }
       if (!moved && entry.placed) continue;
-      const m = this.transform.multiplyMatrices(view, mesh.matrixWorld).multiply(this.local);
-      const e = m.elements;
-      if (e[15] <= 0) { node.hidden = true; continue; }
-      node.hidden = false;
-      m.multiplyScalar(1/e[15]);
-      // CSS 的局部 z=0，按出牌区域和原 renderOrder 排序，避免前后裁剪。
-      e[2] = e[6] = e[8] = e[9] = e[11] = e[14] = 0;
-      e[10] = 1;
-      node.style.transform = 'matrix3d(' + e.join(',') + ')';
+      if (moved && entry.placed && entry.flight) {
+        entry.flight.cancel();
+        entry.flight = null;
+      }
+      const transform = this.project(view, mesh);
+      node.hidden = !transform;
+      if (!transform) continue;
+      node.style.transform = transform;
       entry.placed = true;
     }
   }

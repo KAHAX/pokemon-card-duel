@@ -249,3 +249,51 @@ test('模型回收只释放一次共享资源，不释放其他场景的材质',
   releaseModel({ traverse(fn) { fn(mesh); fn(mesh); } });
   assert.deepEqual(disposed.sort(), ['bitmap', 'geometry', 'own', 'skeleton', 'texture']);
 });
+
+import { runInNewContext } from 'node:vm';
+
+test('iPhone 安全区、转屏和 Safari 工具栏变化共用同一触点映射', () => {
+  const listeners = {};
+  const target = () => ({
+    addEventListener(name, fn) {listeners[name] = fn;},
+    dispatchEvent(e) {listeners[e.type]?.();},
+  });
+  const visualViewport = {...target(), width:844, height:312, offsetLeft:0, offsetTop:3};
+  const window = {...target(), innerWidth:844, innerHeight:390, visualViewport};
+  // Separate event registries, as VisualViewport.resize is not window.resize.
+  let resized;
+  visualViewport.addEventListener = (type, fn) => { if(type==='resize') resized=fn; };
+  const safe = {left:54,right:44,bottom:18,top:0};
+  const root = {style:{setProperty(){}},classList:{add(){}}};
+  const document = {documentElement:root,addEventListener(){}};
+  class Element { getBoundingClientRect() { return this.rect; } }
+  class Touch {
+    get clientX(){return this.x;}
+    get clientY(){return this.y;}
+  }
+  window.Touch = Touch;
+  let raf;
+  runInNewContext(readFileSync(new URL('../src/lib/mobile-landscape.js',import.meta.url),'utf8'), {
+    window, document, Element, navigator:{userAgent:'iPhone'}, location:{hostname:'example.org'},
+    Event, requestAnimationFrame(fn){raf=fn;return 1;},
+    getComputedStyle(){return {getPropertyValue:key=>safe[key.slice(7)]+'px'};},
+  });
+  const near = (a,b) => assert.ok(Math.abs(a-b)<1.1, a+' / '+b);
+  function verify(x,y,w,h,portrait) {
+    const el = new Element();
+    el.rect={left:x,top:y,right:x+w,bottom:y+h,width:w,height:h};
+    const r = el.getBoundingClientRect();
+    near(r.left,0); near(r.top,0); near(r.width,window.innerWidth); near(r.height,window.innerHeight);
+    const touch=Object.assign(new Touch(),{x:x+w*.25,y:y+h*.5});
+    near(touch.clientX,window.innerWidth*(portrait ? .5 : .25));
+    near(touch.clientY,window.innerHeight*(portrait ? .75 : .5));
+  }
+  verify(54,3,746,294,false);
+  visualViewport.height=370;
+  resized();raf();
+  verify(54,3,746,352,false);
+  Object.assign(safe,{top:47,bottom:34,left:0,right:0});
+  Object.assign(visualViewport,{width:390,height:778,offsetTop:0});
+  resized();raf();
+  verify(0,47,390,697,true);
+});

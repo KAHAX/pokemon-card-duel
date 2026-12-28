@@ -898,3 +898,10 @@ html.ml-land .dial-item.is-current .dial-tile {
 html.ml-land .panel.is-active :is(.col-left, .col-right) > *,
 html.ml-land .panel.is-active .subtitle { animation: none; }
 html.ml-land .panel { transition: none; }
+
+html.ml-ios .panel .col-left,
+html.ml-ios .panel .col-right { max-width: min(268px,25vw); }
+html.ml-ios .subtitle { max-width: min(278px,26vw) !important; }
+html.ml-ios .stat .track > * { transition: none; }
+html.ml-ios .dial-item { touch-action: none; }
+html.ml-ios :is(.shiny-switch button,.to-cards) { touch-action: manipulation; }

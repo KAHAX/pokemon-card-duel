@@ -397,7 +397,7 @@ export class Stage {
     const renderer = new THREE.WebGLRenderer({
       canvas, antialias: !isMobile, powerPreference: 'high-performance',
     });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, globalThis.__PK_MOBILE_LANDSCAPE ? globalThis.__PK_PHONE_RATIO(1.55, 1540000) : isMobile ? 1.1 : 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, globalThis.__PK_MOBILE_LANDSCAPE ? this._phoneRatio() : isMobile ? 1.1 : 2));
     renderer.shadowMap.enabled = !isMobile;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -876,6 +876,57 @@ export class Stage {
     const group = new THREE.Group();
     group.position.y = 0;      // 实际位置在 update() 里按循环域的环差摆
 
+    const item = this.data[index];
+    const {floor, pool} = globalThis.__PK_IOS ? this._iosFloor(group, item) : this._floor(group, item);
+    this.scroll.add(group);
+    return {
+      group, floor, pool, mixer: null, holder: null, item,
+      ready: false, intro: 0, baseScale: TIER_SCALE[item.tier] || 1,
+      halfW: 0.9, halfH: 0.6, centerY: 0.7, height: 1.2, ceil: 1.2, fill: TIER_FILL[item.tier] || 0.64,
+      lift: 0, probes: null,
+    };
+  }
+
+  // One transparent pass for the disc, tinted light pool and moving bands.
+  // Only the floor is simplified. Keep the model's material and lighting.
+  _iosFloor(group, item) {
+    const mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false,
+      uniforms: {
+        mask: {value:this.floorAlpha}, lightPool: {value:this.glowTex},
+        bands: {value:this.goboTex}, shift: {value:this.goboTex.offset},
+        tint: {value:new THREE.Color(item.color || '#ffb070')},
+      },
+      vertexShader: `
+        varying vec2 coord;
+        void main(){
+          coord=uv;
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        }`,
+      fragmentShader: `
+        varying vec2 coord;
+        uniform sampler2D mask, lightPool, bands;
+        uniform vec2 shift;
+        uniform vec3 tint;
+        void main(){
+          vec2 p=coord-.5;
+          float alpha=texture2D(mask,coord).g;
+          float glow=texture2D(lightPool,p*1.15+.5).a;
+          float bar=texture2D(bands,mat2(.913,.408,-.408,.913)*p+.5+shift).r;
+          vec3 col=vec3(.027,.032,.052)+tint*glow*.104+vec3(.061,.038,.017)*bar;
+          gl_FragColor=vec4(col,alpha);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+    });
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(4.6,48),mat);
+    floor.rotation.x = -Math.PI/2;
+    floor.renderOrder = -2;
+    group.add(floor);
+    return {floor};
+  }
+
+  _floor(group, item) {
     // 地面：干净的一块哑光圆台，边缘柔化，只接模型的投影
     const floor = new THREE.Mesh(
       new THREE.CircleGeometry(4.6, 64),
@@ -894,7 +945,6 @@ export class Stage {
     group.add(floor);
 
     // 角色主色的柔光池
-    const item = this.data[index];
     const pool = new THREE.Mesh(
       new THREE.PlaneGeometry(8, 8),
       new THREE.MeshBasicMaterial({
@@ -931,14 +981,7 @@ export class Stage {
     bands.position.y = 0.006;
     bands.renderOrder = -1;
     group.add(bands);
-
-    this.scroll.add(group);
-    return {
-      group, floor, pool, mixer: null, holder: null, item,
-      ready: false, intro: 0, baseScale: TIER_SCALE[item.tier] || 1,
-      halfW: 0.9, halfH: 0.6, centerY: 0.7, height: 1.2, ceil: 1.2, fill: TIER_FILL[item.tier] || 0.64,
-      lift: 0, probes: null,
-    };
+    return {floor, pool};
   }
 
   // Each phone stage has an independent lifetime. Never mount a late result
@@ -978,9 +1021,16 @@ export class Stage {
       const delta = wrapDiff(index - this.phoneIndex, this.data.length);
       if (delta) this.direction = Math.sign(delta);
     }
+    const now = performance.now();
+    if (globalThis.__PK_IOS && index !== this.requested) {
+      // A rapid drag can traverse several uncached entries in one gesture.
+      this.loadAfter = now - this.requestAt < 95 ? now + 62 : now;
+      this.requestAt = now;
+    }
     this.requested = index;
     const stage = this.stages.get(index);
     if (stage?.ready) return true;
+    if (now < this.loadAfter) return false;
     if (!this.loading.has(index) && (!stage?.retryAt || performance.now() >= stage.retryAt)) {
       this._ensurePhone(index);
     }
@@ -1043,7 +1093,7 @@ export class Stage {
     holder.rotation.y = 0;
     st.group.updateMatrixWorld(true);
 
-    const { box, centroid, halfW, ceilSamples, probes } = this._measure(holder);
+    const { box, centroid, halfW, ceilSamples, probes } = this._measure(holder, st.item.model);
 
     // 按质心把模型挪到画面中心：细长的尾巴/触须会把包围盒撑偏，
     // 直接按包围盒中心对焦，主体就会歪在一边、还会被透视放大
@@ -1088,7 +1138,7 @@ export class Stage {
   }
 
   // 量出模型在动画里的真实形态：包围盒 + 面积加权质心 + 侧面角下的轮廓半宽（各取时间点中位数）
-  _measure(holder) {
+  _measure(holder, model) {
     const ud = holder.userData;
     const meshes = [];
     holder.traverse((o) => { if (o.isMesh) meshes.push(o); });
@@ -1101,6 +1151,12 @@ export class Stage {
     if (this.isMobile) {
       if (ud.mixer) ud.mixer.setTime(0);
       holder.updateMatrixWorld(true);
+      // Cache numeric results only. Released models must never be retained by probes.
+      const cache = globalThis.__PK_IOS && model && (this.measurements ??= new Map());
+      const prev = cache && cache.get(model);
+      if (prev && prev.probes.every(({slot,i}) => meshes[slot]?.geometry.attributes.position.count > i)) {
+        return {...prev, box:prev.box.clone(), probes:prev.probes.map(({slot,i})=>({m:meshes[slot],i}))};
+      }
       const box = new THREE.Box3();
       let sx = 0, sy = 0, sz = 0, sw = 0;
       let maxLat = -1e9, minLat = 1e9;
@@ -1141,6 +1197,8 @@ export class Stage {
         : box.getCenter(new THREE.Vector3());
       const latC = centroid.x * cyaw + centroid.z * syaw;
       const halfW = sw > 0 ? Math.max(maxLat - latC, latC - minLat) : 0.5;
+      if (cache) cache.set(model, {box:box.clone(), centroid, halfW, ceilSamples:ceilS,
+        probes:probes.map(({m,i})=>({slot:meshes.indexOf(m),i}))});
       return { box, centroid, halfW, ceilSamples: ceilS, probes };
     }
 
@@ -1494,9 +1552,16 @@ export class Stage {
     });
   }
 
+  _phoneRatio() {
+    const level = this.phoneLevel || 0;
+    return globalThis.__PK_IOS
+      ? globalThis.__PK_PHONE_RATIO([1.24,1.07,.92][level], 980000)
+      : globalThis.__PK_PHONE_RATIO([1.55,1.30,1.10][level], 1540000);
+  }
+
   resize(w, h) {
     if (globalThis.__PK_MOBILE_LANDSCAPE) {
-      const ratio = globalThis.__PK_PHONE_RATIO([1.55, 1.30, 1.10][this.phoneLevel || 0], 1540000);
+      const ratio = this._phoneRatio();
       const canvas = this.renderer.domElement;
       if (canvas.width !== Math.floor(w * ratio) || canvas.height !== Math.floor(h * ratio)) {
         this.renderer.setDrawingBufferSize(w, h, ratio);
@@ -1675,7 +1740,10 @@ export class Stage {
       // 只量探针顶点（加载时挑好的均匀采样 + 待机/变体动作各时间点最靠下的那批），不遍历全网格。
       // 只在舞台靠近中心时量；离得远时保持上一次的托举量，避免来回跳。
       let lift = st.lift || 0;
-      if (st.probes && Math.abs(d) < 0.75) {
+      if (st.probes && Math.abs(d) < 0.75 &&
+          (!globalThis.__PK_IOS || st.intro < 1 || ud.active || !st.probedAt || time-st.probedAt >= .031)) {
+        const probeDt = st.probedAt && globalThis.__PK_IOS ? Math.min(.08,time-st.probedAt) : dt;
+        st.probedAt = time;
         st.group.updateMatrixWorld(true);
         // 量到的 y 已经含上一帧的托举量（holder.position.y），减掉才是相对地面的高度
         const base = st.group.position.y + st.holder.position.y;
@@ -1691,7 +1759,7 @@ export class Stage {
         }
         const want = -minY;
         // 往下沉时立刻跟上（不然会穿地），回升时慢慢落回去
-        lift = want >= lift ? want : lift + (want - lift) * (1 - Math.exp(-dt * 12));
+        lift = want >= lift ? want : lift + (want - lift) * (1 - Math.exp(-probeDt * 12));
         st.lift = lift;
       }
       st.holder.position.y = lift;

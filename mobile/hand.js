@@ -1,6 +1,6 @@
 // DOM hand: keep the image and button for each live ID, batch layout reads,
 // and never read layout while a finger is sweeping across the cards.
-import { setPhoneRank } from '../src/game/phone-table.js?v=47';
+import { setPhoneRank } from '../src/game/phone-table.js?v=48';
 
 function makeCard(game) {
   const node = document.createElement('button');
@@ -43,6 +43,12 @@ export function drawHand(game, opts) {
   const step = n>1 ? Math.min(width*.5,(available-width)/(n-1)) : 0;
   const drop = Math.max(1.5,4-n*.14);
   const live = new Map(Array.from(root.children, b => [b.dataset.cid,b]));
+  // Remove departed cards first so Safari doesn't move every surviving button
+  // through the DOM and restart its transform transition.
+  if (globalThis.__PK_IOS && !dealing) {
+    const keep = new Set(hand.map(c => String(c.id)));
+    for (const [id,b] of live) if (!keep.has(id)) { b.remove(); live.delete(id); }
+  }
   const arrivals = [];
   for (let i=0;i<n;i++) {
     const c = hand[i], id = String(c.id);

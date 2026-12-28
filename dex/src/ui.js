@@ -327,10 +327,22 @@ export class UI {
     if (index === this.active) return;
     if (this.phone) {
       if (this.active >= 0) {
-        this.panels[this.active]?.root.remove();
+        const old = this.panels[this.active];
+        old?.root.remove();
+        if (globalThis.__PK_IOS && old) {
+          const cache = this.recent ??= new Map();
+          cache.set(this.active, old);
+          if (cache.size > 4) cache.delete(cache.keys().next().value);
+        }
         delete this.panels[this.active];
       }
-      this._buildPanel(index);
+      const saved = this.recent?.get(index);
+      if (saved) {
+        this.recent.delete(index);
+        saved.root.style.height = this.geom.H + 'px';
+        this.panels[index] = saved;
+        this.deck.append(saved.root);
+      } else this._buildPanel(index);
     }
     this.active = index;
     const d = this.data[index];

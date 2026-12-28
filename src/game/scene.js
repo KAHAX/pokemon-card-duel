@@ -1,7 +1,7 @@
 // 第一人称 3D 牌桌场景：虚空星海 + 镜面地板 + 圆桌精灵球纹章 + 宝可梦座位适配 + 无游戏视差的静态卡牌
 import * as THREE from 'three';
-import { phoneScene } from '../../mobile/table.js?v=47';
-import { PhoneTable } from './phone-table.js?v=47';
+import { phoneScene } from '../../mobile/table.js?v=48';
+import { PhoneTable } from './phone-table.js?v=48';
 import { sfx } from '../lib/sfx.js';
 const modelRuntime = () => globalThis.__PK_MOBILE_LANDSCAPE
   ? import('../../mobile/runtime.js?v=44')
@@ -1522,7 +1522,10 @@ class BaseGameScene {
     this.height = Math.max(2, h);
     const aspect = this.width / this.height;
     if (globalThis.__PK_MOBILE_LANDSCAPE) {
-      this.renderer.setDrawingBufferSize(this.width, this.height, this.pixelRatio);
+      if (!globalThis.__PK_IOS || this.canvas.width !== Math.floor(this.width*this.pixelRatio)
+          || this.canvas.height !== Math.floor(this.height*this.pixelRatio)) {
+        this.renderer.setDrawingBufferSize(this.width, this.height, this.pixelRatio);
+      }
     } else {
       this.renderer.setPixelRatio(this.pixelRatio);
       this.renderer.setSize(this.width, this.height, false);
@@ -2618,7 +2621,8 @@ class BaseGameScene {
     const padD = (Math.max(...zs) - Math.min(...zs)) + endH0 * dExt + 0.26;
     const padX = (Math.max(...xs) + Math.min(...xs)) / 2;
     const padZ = (Math.max(...zs) + Math.min(...zs)) / 2;
-    this.spawnZoneDeco(player, padX, padZ, padW, padD);
+    if (globalThis.__PK_IOS) this.ensurePlayedGroup();
+    else this.spawnZoneDeco(player, padX, padZ, padW, padD);
     const seat = player === 0 ? null : this.seats[side];
     const origin = player === 0
       ? this.camera.localToWorld(new THREE.Vector3(-0.04, -0.72, -1.42))
@@ -2649,6 +2653,7 @@ class BaseGameScene {
       }
       this.playedGroup.add(mesh);
       const end = layout[i];
+      if (globalThis.__PK_IOS) Object.assign(mesh.userData, {zone,landing:end});
       const startW = 0.3;
       const endW = end.w;
       mesh.position.copy(origin);
@@ -2658,30 +2663,37 @@ class BaseGameScene {
       ctrl.y += 0.9;
       ctrl.x += (i - (cards.length - 1) / 2) * 0.035;
       ctrl.z += 0.12;
-      const delay = i * 0.045;
+      const ios = globalThis.__PK_IOS;
+      const delay = i * (ios ? Math.min(.024,.12/Math.max(1,cards.length-1)) : .045);
+      const dur = ios ? .39 : .62;
       let launched = false;
       const p0 = origin.clone();
       const a = new THREE.Vector3();
       const b = new THREE.Vector3();
+      const pose = k => {
+        a.lerpVectors(p0, ctrl, k);
+        b.lerpVectors(ctrl, end.pos, k);
+        mesh.position.lerpVectors(a, b, k);
+        mesh.quaternion.slerpQuaternions(qStart, end.quat, k);
+        const w = lerp(startW, endW, k);
+        mesh.scale.set(w, w / CARD_ASPECT, 1);
+      };
+      const composited = ios && this.phoneTable?.fly(this, mesh, card,
+        this.faceTextures.get(card.faceKey), pose, dur, delay);
       this.addTween({
-        dur: 0.62, delay, removeOnSeat: side ? [side] : null,
+        dur, delay, removeOnSeat: side ? [side] : null,
         update: (k) => {
           if (!launched && mesh.parent) {
             launched = true;
             sfx('fly', .88+(i%7)*.055, seatPan(side));
           }
-          a.lerpVectors(p0, ctrl, k);
-          b.lerpVectors(ctrl, end.pos, k);
-          mesh.position.lerpVectors(a, b, k);
-          mesh.quaternion.slerpQuaternions(qStart, end.quat, k);
-          const w = lerp(startW, endW, k);
-          mesh.scale.set(w, w / CARD_ASPECT, 1);
+          if (!composited) pose(k);
         },
         complete: () => {
           if (mesh.parent) sfx(i===0 || i===cards.length-1 ? 'land' : 'fan', .92+(i%5)*.049, seatPan(side));
           mesh.position.copy(end.pos);
           mesh.quaternion.copy(end.quat);
-          mesh.scale.set(endW, endW / CARD_ASPECT, 1);
+          mesh.scale.set(end.w, end.w / CARD_ASPECT, 1);
           this.phoneTable?.land(mesh, card, this.faceTextures.get(card.faceKey));
         },
       });

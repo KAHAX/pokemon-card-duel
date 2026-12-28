@@ -1,10 +1,10 @@
 // POKÉ CARD DUEL —— 第一人称 3D 三人斗地主主流程
 import * as THREE from 'three';
-import { GameScene, TIER_CFG } from './scene.js?v=47';
+import { GameScene, TIER_CFG } from './scene.js?v=48';
 import { loadDeck, resolveFaceDefs } from './card-baker.js?v=46';
 import { CaptureStage } from './capture-stage.js?v=47';
 import { buildCards, typeInfo, RARITY } from '../lib/data.js';
-import { drawHand } from '../../mobile/hand.js?v=47';
+import { drawHand } from '../../mobile/hand.js?v=48';
 import { entrance } from './round-state.js';
 import { loadCaptures, saveCaptures, lootPool } from '../lib/collection.js';
 import { loadMatches, addMatch, patchMatch, loadMode, saveMode, loadPack, savePack, loadStore, saveStore } from '../lib/util.js?v=43';
@@ -18,7 +18,7 @@ import { skillOf } from './skills.js?v=3';
 import { quoteFor } from './quotes.js?v=2';
 import { sfx, startWithSound, setCardViewing } from '../lib/sfx.js';
 import { bgm } from '../lib/bgm.js?v=43';
-import { Pages } from './pages.js?v=47';
+import { Pages } from './pages.js?v=48';
 import {
   createDeck, shuffle, dealDeck, sortHand, sortAsc, parseCombo, canBeat, chooseAIMove, aiBid, hintMove,
   springMultiplier, COMBO_NAMES, RANK_LABELS,
@@ -1225,7 +1225,7 @@ class Game {
   updateZoneGhost() {
     if (!this.scene) return;
     const open = $('hud').classList.contains('actions-open');
-    this.scene.setZoneGhost(0, open && this.humanZoneUnderUi());
+    if (!globalThis.__PK_IOS) this.scene.setZoneGhost(0, open && this.humanZoneUnderUi());
   }
 
   // 人类出牌区的牌在屏幕上是否伸进了 UI 带（按钮底边 + 按钮高 + 8px 间隙 + 提示条高）
@@ -3572,7 +3572,9 @@ class Game {
     rack.innerHTML = '';
     const total = (cards || []).length;
     el.classList.toggle('many', total > 12);
-    (cards || []).slice(0, 20).forEach((c, i) => {
+    // The iPhone banner only repeats the combination name. Its card rack
+    // would cover the three sets of full-resolution cards on the table.
+    if (!globalThis.__PK_IOS) (cards || []).slice(0, 20).forEach((c, i) => {
       const face = this.faces.get(c.faceKey);
       const item = document.createElement('div');
       item.className = `pb-card${c.rank === 16 ? ' joker-small' : c.rank === 17 ? ' joker-big' : ''}`;
@@ -3590,8 +3592,10 @@ class Game {
       rack.appendChild(item);
     });
     el.classList.toggle('bomb', !!isBomb);
-    el.classList.remove('show');
-    void el.offsetWidth;
+    if (!globalThis.__PK_IOS) {
+      el.classList.remove('show');
+      void el.offsetWidth;
+    }
     el.classList.add('show');
     el.setAttribute('aria-hidden', 'false');
     clearTimeout(this.bannerTimer);
@@ -3617,7 +3621,7 @@ class Game {
       const isQuote = node.classList.contains('quote');
       if (isQuote) {
         const y = pRect ? Math.round(pRect.bottom + 8) : 186;
-        node.style.maxWidth = '248px';
+        node.style.maxWidth = globalThis.__PK_IOS ? '206px' : '248px';
         node.style.top = y + 'px';
         if (side === 'left') {
           node.style.left = (pRect ? Math.round(pRect.left) : 14) + 'px';

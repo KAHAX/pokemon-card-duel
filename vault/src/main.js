@@ -466,6 +466,11 @@ class App {
 
   phoneRatio() {
     if (this.params.has('lowq')) return 1;
+    if (globalThis.__PK_IOS) {
+      if (this.mode === 'focus' && this.focus >= .76)
+        return globalThis.__PK_PHONE_RATIO([1.72,1.5,1.28][this.inspectBudget.level], 1690000);
+      return globalThis.__PK_PHONE_RATIO([1.16,1.04,.94][this.frameBudget.level], 880000);
+    }
     // Size the intermediate scene independently of the visible canvas.
     if (this.mode === 'focus' && this.focus >= .76) {
       return globalThis.__PK_PHONE_RATIO([2.2,1.85,1.6][this.inspectBudget.level], 2580000);
@@ -480,7 +485,8 @@ class App {
     // The wide gallery previously upscaled the final pass to the full inspection
     // resolution on every frame. Reserve that backing store for a close-up.
     const high = this.mode === 'focus' && this.focus >= .76;
-    const scale = this.params.has('lowq') ? 1 : high
+    const scale = this.params.has('lowq') ? 1 : globalThis.__PK_IOS
+      ? globalThis.__PK_PHONE_RATIO(1.72, 1690000) : high
       ? globalThis.__PK_PHONE_RATIO(2.2, 2580000)
       : globalThis.__PK_PHONE_RATIO(1.58, 1440000);
     if (this.canvas.width !== Math.floor(w * scale) || this.canvas.height !== Math.floor(h * scale)
@@ -511,7 +517,17 @@ class App {
     };
     // Portrait: fit to the actual unobstructed viewport, including the HTML controls.
     this.portrait = null;
-    if (w < h) {
+    if (this.phone && globalThis.__PK_IOS) {
+      // Use the visible space between the info column and the craft controls.
+      const fit = (left, right) => {
+        const pixels = Math.min((w-left-right)*.95/2.5, (h-118)*.96/3.5);
+        return { x:(left-right)/(2*w), y:0, z:.9+h/(2*TAN*pixels) };
+      };
+      this.portrait = {
+        free: fit(222,222),
+        panel: fit(222, Math.max(290,this.$('panel').offsetWidth)+36),
+      };
+    } else if (w < h) {
       const side = w >= 680;
       const panel = this.$('panel');
       const right = side ? w - panel.offsetLeft + 12 : 0;

@@ -57,7 +57,18 @@
   // 手机端自适应全屏横屏（不再强锁 16:9 留黑边，彻底消除边缘重绘闪烁；桌面网页端零干预）：
   // 基准逻辑高度 540px，宽度按手机实际横屏宽高比铺满全屏（16:9→960×540，20:9→1200×540）。
   const BASE_H = 540;
-  const MIN_W = 960;
+  const ios = window.__PK_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const MIN_W = ios ? 1024 : 960;
+  const viewport = ios && window.visualViewport;
+  const edges = ['left','top','right','bottom'];
+  if (ios) {
+    const root = document.documentElement;
+    root.classList.add('ml-ios');
+    root.style.webkitTextSizeAdjust = '100%';
+    root.style.overscrollBehavior = 'none';
+    for (const side of edges) root.style.setProperty('--safe-'+side, 'env(safe-area-inset-'+side+', 0px)');
+  }
 
   const descW = Object.getOwnPropertyDescriptor(window, 'innerWidth');
   const descH = Object.getOwnPropertyDescriptor(window, 'innerHeight');
@@ -82,8 +93,14 @@
   };
 
   function compute() {
-    const rw = Math.max(1, rawW());
-    const rh = Math.max(1, rawH());
+    // Safari's URL bar changes the visible area without necessarily resizing the window.
+    const style = ios && getComputedStyle(document.documentElement);
+    const [left,top,right,bottom] = ios ? edges.map(s =>
+      parseFloat(style.getPropertyValue('--safe-'+s)) || 0) : [0,0,0,0];
+    const rw = Math.max(1, (viewport?.width || rawW()) - left - right);
+    const rh = Math.max(1, (viewport?.height || rawH()) - top - bottom);
+    st.cx = (viewport?.offsetLeft || 0) + left + rw / 2;
+    st.cy = (viewport?.offsetTop || 0) + top + rh / 2;
     const rot90 = rh > rw;
     const landW = rot90 ? rh : rw;
     const landH = rot90 ? rw : rh;
@@ -105,8 +122,8 @@
     html.classList.add('ml-land');
     if (document.body) document.body.classList.add('ml-land');
     html.style.position = 'fixed';
-    html.style.left = '50%';
-    html.style.top = '50%';
+    html.style.left = ios ? st.cx+'px' : '50%';
+    html.style.top = ios ? st.cy+'px' : '50%';
     html.style.width = st.lw + 'px';
     html.style.height = st.lh + 'px';
     html.style.margin = '0';
@@ -119,6 +136,7 @@
       ? `translate(-50%, -50%) rotate(90deg) scale(${st.scale})`
       : `translate(-50%, -50%) scale(${st.scale})`;
     // 向 CSS 提供横屏逻辑视口单位，替代竖持时仍按物理竖屏计算的 vw/vh/vmin/vmax
+    if (ios) html.style.setProperty('--scan-step', (1 / st.scale).toFixed(4)+'px');
     html.style.setProperty('--ml-vw', (st.lw / 100).toFixed(4) + 'px');
     html.style.setProperty('--ml-vh', (st.lh / 100).toFixed(4) + 'px');
     html.style.setProperty('--ml-vmin', (Math.min(st.lw, st.lh) / 100).toFixed(4) + 'px');
@@ -184,8 +202,8 @@
 
   // 物理屏幕坐标 → 横屏逻辑坐标
   function mapXY(px, py) {
-    const cx = st.realW * 0.5;
-    const cy = st.realH * 0.5;
+    const cx = st.cx;
+    const cy = st.cy;
     if (st.rot90) {
       return {
         x: (py - cy) / st.scale + st.lw * 0.5,
@@ -202,7 +220,7 @@
     if (!Proto) return;
     const dx = Object.getOwnPropertyDescriptor(Proto, 'clientX');
     const dy = Object.getOwnPropertyDescriptor(Proto, 'clientY');
-    if (dx && dx.get && dy && dy.get) {
+    if (dx?.configurable && dx.get && dy?.configurable && dy.get) {
       Object.defineProperty(Proto, 'clientX', {
         configurable: true,
         get() { return mapXY(dx.get.call(this), dy.get.call(this)).x; },
@@ -221,8 +239,8 @@
   const origRect = Element.prototype.getBoundingClientRect;
   Element.prototype.getBoundingClientRect = function () {
     const r = origRect.call(this);
-    const cx = st.realW * 0.5;
-    const cy = st.realH * 0.5;
+    const cx = st.cx;
+    const cy = st.cy;
     let x, y, w, h;
     if (st.rot90) {
       const l = (r.top - cy) / st.scale + st.lw * 0.5;
@@ -262,9 +280,24 @@
     }).observe(document.head, { childList: true });
   }
   window.addEventListener('resize', applyLayout, true);
-  window.addEventListener('orientationchange', () => setTimeout(applyLayout, 60), true);
-
-  // 首次交互时尝试原生横屏锁定（静默失败，不影响不支持该 API 的浏览器）
+  if (ios) {
+    let next = 0;
+    function syncViewport() {
+      if (next) return;
+      next = requestAnimationFrame(() => {
+        next = 0;
+        const {lw, lh, scale, cx, cy} = st;
+        compute();
+        if (lw !== st.lw || lh !== st.lh || scale !== st.scale) {
+          window.dispatchEvent(new Event('resize'));
+        } else if (cx !== st.cx || cy !== st.cy) applyLayout();
+      });
+    }
+    viewport?.addEventListener('resize', syncViewport);
+    viewport?.addEventListener('scroll', syncViewport);
+    window.addEventListener('pageshow', syncViewport);
+    window.addEventListener('orientationchange', () => setTimeout(syncViewport, 120));
+  } else window.addEventListener('orientationchange', () => setTimeout(applyLayout, 60), true);
   const tryLock = () => {
     try { screen.orientation?.lock?.('landscape').catch(() => {}); } catch {}
   };

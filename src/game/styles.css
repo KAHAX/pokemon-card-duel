@@ -3799,3 +3799,51 @@ html.ml-land .joker-big :is(.bcard-face,.rv-face).front::before {
   background-color: #401922; background-image: url('/assets/rank/joker-big.png');
 }
 html.ml-land #pkBgmDock.is-binder #music-waveform { visibility: hidden; }
+
+/* iPhone Safari flattens nested backfaces inside a rotated document. Flip two
+   explicit layers; the face only becomes visible at the narrowest point. */
+html.ml-ios .top-actions .btn { padding: 0 9px; min-width: 54px; letter-spacing: .02em; }
+html.ml-ios .match-bar { padding-inline: 8px; }
+html.ml-ios .chip { padding-inline: 7px; }
+html.ml-ios :is(button,.btn) { touch-action: manipulation; }
+html.ml-ios :is(.bcard,.rv-card) { perspective: none; }
+html.ml-ios :is(.bcard-inner,.rv-inner) { transform-style: flat; transition: none; transform: none; }
+html.ml-ios :is(.bcard-face,.rv-face) { -webkit-backface-visibility: visible; backface-visibility: visible; }
+html.ml-ios :is(.bcard-face,.rv-face).front { transform: none; visibility: hidden; }
+html.ml-ios .revealed :is(.bcard-face,.rv-face).front { visibility: visible; }
+html.ml-ios .revealed :is(.bcard-face,.rv-face).back { visibility: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  html.ml-ios .rv-card { --flip-start: calc(240ms + var(--i, 0) * 55ms); }
+  html.ml-ios .revealed :is(.bcard-inner,.rv-inner) { animation: ios-turn .38s ease-in-out var(--flip-start,0s); }
+  html.ml-ios .revealed :is(.bcard-face,.rv-face) { transition: visibility 0s calc(var(--flip-start,0s) + 190ms); }
+}
+@keyframes ios-turn { 50% { transform: scaleX(.01); } }
+
+html.ml-ios {
+  --card-h: 132px;
+  --sel-lift: 22;
+  --ui-bottom: 196px;
+  --act-h: 48px;
+}
+html.ml-ios .act-btn { height: var(--act-h); }
+html.ml-ios .hand-info { bottom: 172px; }
+html.ml-ios .hand { touch-action: none; }
+html.ml-ios .hand-info { transition: none; }
+html.ml-ios .hand .hcard { touch-action: none; transition: transform .14s ease-out; }
+html.ml-ios .hand .hcard > img { transition: none; }
+html.ml-ios .hand .hcard.sweeping { filter: none; }
+html.ml-ios .hand .hcard.sweeping > img { box-shadow: 0 0 0 3px #ffda88; }
+html.ml-ios .play-banner {
+  top: 122px;
+  height: 28px;
+  padding: 0 12px;
+  gap: 0;
+  box-shadow: 0 3px 6px #0005;
+  transform: translateX(-50%);
+  transition: opacity .12s;
+}
+html.ml-ios .play-banner :is(.pb-kicker, .pb-cards, .pb-verb),
+html.ml-ios .play-banner::before { display: none; }
+html.ml-ios .play-banner .pb-main { margin: 0; }
+html.ml-ios .play-banner .pb-main b { font-size: 13px; }
+html.ml-ios .play-banner .pb-main em { font-size: 15px; }

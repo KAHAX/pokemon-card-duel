@@ -145,6 +145,50 @@ export const phoneScene = Base => class AndroidTable extends Base {
     seat?.androidDeck?.dispose();
     super.disposeSeat(seat);
   }
+  // In Safari the available aspect ratio can change mid-trick. Fit each
+  // stack into a screen column, then place it back in world space at table
+  // depth. No layout probes or iterative frustum searches during a play.
+  zoneLayout(zone, n) {
+    if (!globalThis.__PK_IOS) return super.zoneLayout(zone, n);
+    const {width:w, height:h, camera:cam} = this;
+    const side = zone === 'human' ? 0 : zone === 'left' ? -1 : 1;
+    const rows = n > 8 ? 2 : 1;
+    const cols = Math.ceil(n / rows);
+    const dx = Math.min(w*.18, h*.40);
+    const gap = cols <= 5 ? .57 : .4;
+    const bottom = Math.min(h*.62, h-294);
+    const room = Math.min(h*.205, bottom-h*.292);
+    const px = Math.min(room/(1.4*(rows===1 ? 1 : 1.42)), (dx-8)/(1+gap*(cols-1)));
+    const pitch = -.28;
+    const quat = cam.quaternion.clone().multiply(new THREE.Quaternion().setFromAxisAngle(
+      new THREE.Vector3(1,0,0),pitch));
+    const depth = cam.position.distanceTo(this.camTarget);
+    const unit = 2*depth*Math.tan(cam.fov*Math.PI/360)/h;
+    return Array.from({length:n},(_,i)=>{
+      const row = Math.floor(i/cols);
+      const count = Math.min(cols,n-row*cols);
+      const x = side*dx + (i%cols-(count-1)/2)*gap*px;
+      const y = bottom - px*(.7+(rows-1-row)*.59) - (side ? 4 : 0);
+      const pos = new THREE.Vector3(x*unit,(h/2-y)*unit,-depth)
+        .applyQuaternion(cam.quaternion).add(cam.position);
+      return {pos,quat,w:px*unit};
+    });
+  }
+  reflowPlays() {
+    for (const cards of Object.values(this.zones)) {
+      if (!cards.length) continue;
+      const layout = this.zoneLayout(cards[0].userData.zone,cards.length);
+      cards.forEach((mesh,i)=>{
+        const target = mesh.userData.landing;
+        Object.assign(target,layout[i]);
+        mesh.position.copy(target.pos);
+        mesh.quaternion.copy(target.quat);
+        mesh.scale.set(target.w,target.w*1.4,1);
+        const entry = this.phoneTable?.nodes.get(mesh);
+        if (entry) { entry.flight?.cancel(); entry.flight=null; entry.placed=false; }
+      });
+    }
+  }
   // Adapt the intermediate render target only after a sustained overload.
   // The output, UI and hand stay at fixed resolution. Use hysteresis and
   // exclude app resumes, loading, deal and skill camera transitions.
@@ -160,7 +204,8 @@ export const phoneScene = Base => class AndroidTable extends Base {
     const moving = this.ultTimer > 0 || this.ultZoomTarget > 0 ||
       this.ultZoom > .003 || this.ultDim > .003 || this.bossShake > .001;
     const tall = this.seats.left?.footSamples || this.seats.right?.footSamples;
-    const fov = tall ? 48.9 : 44;
+    const widen = globalThis.__PK_IOS ? Math.min(7,Math.max(0,1.86-this.camera.aspect)*13) : 0;
+    const fov = (tall ? 48.9 : 44) + widen;
     this.restCamera = !moving;
     // A touch used to select a card must not also steer the camera.
     this.pointer.x = this.pointer.y = this.pointer.sx = this.pointer.sy = 0;
@@ -177,5 +222,11 @@ export const phoneScene = Base => class AndroidTable extends Base {
     this.camera.position.copy(this.camBase);
     this.camera.lookAt(this.camTarget);
     this.camera.updateMatrixWorld(true);
+    if (globalThis.__PK_IOS && (this.zoneW !== this.width || this.zoneH !== this.height || this.zoneFov !== fov)) {
+      this.zoneW = this.width;
+      this.zoneH = this.height;
+      this.zoneFov = fov;
+      this.reflowPlays();
+    }
   }
 };
