@@ -7,7 +7,7 @@ import { BG_VERT, BG_FRAG } from '../lib/shaders.js';
 import { PostFX } from '../lib/post.js?v=44';
 import { clamp, damp, ease } from '../lib/util.js?v=43';
 import { sfx } from '../lib/sfx.js';
-import { FULL_VALUES } from './card-baker.js?v=44';
+import { FULL_VALUES } from './card-baker.js?v=45';
 
 const FOV = 30;
 const TAN = Math.tan((FOV * Math.PI) / 360);

@@ -392,6 +392,14 @@ body.result-open .topbar { z-index: 85; }
   transform-origin: 50% 0;
   transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
+/* 仅在下一组对手尚未准备好时显示，不暴露任何底牌。 */
+#bcList.shuffling .bcard-inner { animation: reshuffle .78s ease-in-out infinite alternate; }
+#bcList.shuffling .bcard:nth-child(2) .bcard-inner { animation-delay: -.26s; }
+#bcList.shuffling .bcard:nth-child(3) .bcard-inner { animation-delay: -.52s; }
+@keyframes reshuffle { to { transform: translateY(7px) rotate(4deg); } }
+@media (prefers-reduced-motion: reduce) {
+  #bcList.shuffling .bcard-inner { animation: none; }
+}
 .bcard-inner {
   position: relative;
   width: 100%;

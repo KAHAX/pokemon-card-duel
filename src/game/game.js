@@ -1,8 +1,8 @@
 // POKÉ CARD DUEL —— 第一人称 3D 三人斗地主主流程
 import * as THREE from 'three';
-import { GameScene, TIER_CFG } from './scene.js?v=44';
-import { loadDeck, resolveFaceDefs } from './card-baker.js?v=44';
-import { CaptureStage } from './capture-stage.js?v=44';
+import { GameScene, TIER_CFG } from './scene.js?v=45';
+import { loadDeck, resolveFaceDefs } from './card-baker.js?v=45';
+import { CaptureStage } from './capture-stage.js?v=45';
 import { buildCards, typeInfo, RARITY } from '../lib/data.js';
 import { drawHand } from '../../mobile/hand.js';
 import { entrance } from './round-state.js';
@@ -156,7 +156,7 @@ class Game {
       // 这样加载进度条和 3D 渲染初始化期间音乐就会持续响起，不会出现开局 2~3 秒无声。
       if (!globalThis.__PK_MOBILE_LANDSCAPE) await bgm.readyOnce?.(280);
       this.scene = new GameScene($('stage'));
-      if (globalThis.__PK_MOBILE_LANDSCAPE) this.getPhonePair();
+      this.warmOpponents();
       this.captureStage = new CaptureStage($('captureCanvas'));
       this.bindUI();
       this.bindZoneLimits();
@@ -165,7 +165,7 @@ class Game {
       this.setBoot(0.18, globalThis.__PK_MOBILE_LANDSCAPE ? '正在读取手牌…' : '烘焙卡牌贴图（牌局阶段关闭视差）…');
       const defs = resolveFaceDefs(this.cards);
       this.faceCardByKey = new Map(defs.map((d) => [d.key, d.card]));
-      const deck = await loadDeck(defs, this.cards[0], (i, n, f) => {
+      const deck = await loadDeck(defs, (i, n, f) => {
         const nm = f.card ? f.card.name : f.key;
         this.setBoot(0.18 + 0.5 * (i / n), `${globalThis.__PK_MOBILE_LANDSCAPE ? '读取牌面' : '烘焙牌面'} ${Math.min(i + 1, n)} / ${n} · ${nm}`);
       });
@@ -579,62 +579,94 @@ class Game {
     return picked.map((p) => this.byId.get(p.id)).filter(Boolean);
   }
 
-  // 手机只多保留下一局的两只，避免把整个图鉴解码进内存。
-  getPhonePair() {
+  // 先把下一局的模型、纹理、动画和站位全部准备好，再同时替换两侧座位。
+  // 电脑额外保留一组应对连续重开，手机只预备一组。切换难度后丢弃旧抽签。
+  warmOpponents() {
     const key = modeWeights(this.mode, this.matchCount).join(',');
-    if (this.phoneNext?.key === key) return this.phoneNext;
-    if (this.phoneNext) {
-      const old = this.phoneNext;
-      old.controller.abort();
-      for (const model of old.models) if (model) this.scene.releasePrepared(model);
+    if (this.pairKey !== key) {
+      for (const old of this.upcoming || []) this.dropPair(old);
+      this.pairKey = key;
+      this.upcoming = [];
     }
-    const cards = this.pickOpponents().filter(Boolean);
-    if (cards.length < 2) {
-      for (const card of this.cards) {
-        if (!cards.some(c => c.id === card.id)) cards.push(card);
-        if (cards.length === 2) break;
-      }
-    }
-    const pair = this.phoneNext = { key, cards, models: [], controller: new AbortController() };
-    pair.ready = this.preparePair(pair);
-    return pair;
+    if (!this.upcoming.length) this.queuePair();
+    else if (this.upcoming[0].done) this.scheduleReserve(this.upcoming[0]);
+    return this.upcoming[0];
   }
 
-  async preparePair(pair) {
+  scheduleReserve(pair) {
+    if (globalThis.__PK_MOBILE_LANDSCAPE || navigator.connection?.saveData ||
+        this.upcoming.length !== 1 || this.upcoming[0] !== pair || pair.pendingReserve) return;
+    pair.pendingReserve = setTimeout(() => {
+      pair.pendingReserve = null;
+      if (this.upcoming.length === 1 && this.upcoming[0] === pair && !document.hidden)
+        this.queuePair();
+    }, 450);
+  }
+
+  dropPair(pair) {
+    clearTimeout(pair.pendingReserve);
+    pair.controller.abort();
+    for (const model of pair.models) if (model) this.scene.releasePrepared(model);
+    pair.models.length = 0;
+  }
+
+  queuePair() {
+    const cards = this.pickOpponents();
+    const pair = { cards, controller: new AbortController(), models: [], done: false };
+    this.upcoming.push(pair);
     const { signal } = pair.controller;
-    await Promise.all(pair.cards.map(async (card, i) => {
-      if (pair.models[i] || signal.aborted) return;
-      try {
-        const model = await this.scene.prepareOpponent(card, signal);
-        if (signal.aborted) this.scene.releasePrepared(model);
-        else pair.models[i] = model;
-      } catch (err) {
-        if (!signal.aborted) console.warn('[game] model pending', card.id, err);
+    const timeout = setTimeout(() => pair.controller.abort(), this.state.players.length ? 8500 : 18000);
+    const load = async (card, i) => {
+      const model = await this.scene.prepareOpponent(card, signal);
+      if (signal.aborted) this.scene.releasePrepared(model);
+      else pair.models[i] = model;
+    };
+    // 取消时即刻解除等待，即便某个浏览器的图片解码还没有回调。
+    const cancelled = new Promise(resolve => signal.addEventListener('abort', () => resolve(false), {once:true}));
+    const loaded = Promise.all(cards.map(load)).then(() => cards.length === 2 && !signal.aborted,
+      err => {
+        if (!signal.aborted) console.warn('[game] 对手预载失败', err);
+        return false;
+      });
+    pair.ready = Promise.race([loaded, cancelled]).then(ok => {
+      clearTimeout(timeout);
+      pair.done = true;
+      if (!ok) {
+        this.dropPair(pair);
+        this.upcoming = this.upcoming.filter(x => x !== pair);
+        return null;
       }
-    }));
-    return !!(pair.models[0] && pair.models[1]);
+      this.scheduleReserve(pair);
+      return pair;
+    });
+    return pair;
   }
 
-  async takePhonePair(token, first) {
-    const pair = this.getPhonePair();
-    this.phoneNext = null;
-    this.openingPair = pair;
-    while (!(await pair.ready)) {
-      if (this.state.token !== token || pair.controller.signal.aborted) return null;
-      const msg = '3D 模型未加载完成，正在重试…';
-      if (first) this.setBoot(.85, msg);
-      else this.setHandInfo(msg, '检查网络或在离线版补齐资源');
-      await this.sleep(1.5);
-      if (this.state.token !== token || pair.controller.signal.aborted) return null;
-      pair.ready = this.preparePair(pair);
-    }
-    this.openingPair = null;
-    return pair;
+  async takeOpponents(first) {
+    const primary = this.warmOpponents();
+    // 取走正在等待的对象，切换难度只影响下一局，不中断正在进行的开局。
+    const reserve = this.upcoming[1];
+    const chosen = reserve?.done && !primary.done ? reserve : primary;
+    this.upcoming.splice(this.upcoming.indexOf(chosen), 1);
+    let timer;
+    const wait = (pair, ms) => Promise.race([
+      pair.ready,
+      new Promise(resolve => { timer = setTimeout(() => resolve(null), ms); }),
+    ]).finally(() => clearTimeout(timer));
+    const ready = await wait(chosen, first ? 18000 : this.upcoming.length ? 900 : 4000);
+    if (ready) return ready;
+    this.dropPair(chosen);
+    const retry = this.warmOpponents();
+    this.upcoming.shift();
+    const result = await wait(retry, first ? 14000 : 4500);
+    if (!result) this.dropPair(retry);
+    return result;
   }
 
   async startRound(first = false) {
     const phone = globalThis.__PK_MOBILE_LANDSCAPE;
-    if (phone && this.openingPair) return;
+    if (this.openingPair || !this.back) return;
+    this.openingPair = true;
     const s = this.state;
     const token = ++s.token;
     this.cancelPending();
@@ -658,26 +690,54 @@ class Game {
     this.hideMatches(); this.hideModeMenu();
     this.hidePlayBanner();
     this.hideSkillBanner();
-    this.setHandInfo(first ? '宝可梦正在入座…' : '重新洗牌，宝可梦正在入座…', '');
+    this.hideBossBanner();
     this.scene.clearAllZones();
     this.scene.setActiveSeat(null);
     this.highlightPanel(null);
-    this.updateChips('入座中', 1, null);
-    $('hand').innerHTML = '';
-    $('bcList').innerHTML = '';
-
-    // 按难度模式抽两位不同的宝可梦：1 号位（右 / 下家）与 2 号位（左 / 上家）
-    const plan = phone ? await this.takePhonePair(token, first) : null;
-    if (token !== s.token || (phone && !plan)) return;
-    const picked = plan?.cards || this.pickOpponents();
-    if (picked.length < 2) {
-      // 理论上不会发生（卡池 50 只），兜底：均匀抽
-      const pool = this.cards.slice();
-      while (picked.length < 2 && pool.length) {
-        const c = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
-        if (!picked.some((x) => x.id === c.id)) picked.push(c);
-      }
+    $('hand').replaceChildren();
+    $('bcList').replaceChildren();
+    const restart = $('btnRestart');
+    restart.disabled = true;
+    this.updateChips('洗牌中', 1, null);
+    this.setHandInfo('正在洗牌…', '');
+    const showShuffle = setTimeout(() => {
+      if (first || token !== s.token) return;
+      this.renderBottom(null);
+      $('bcList').classList.add('shuffling');
+      sfx('shuffle');
+    }, 120);
+    let plan;
+    try {
+      plan = await this.takeOpponents(first);
+    } finally {
+      clearTimeout(showShuffle);
+      $('bcList').classList.remove('shuffling');
+      $('bcList').replaceChildren();
+      restart.disabled = false;
+      this.openingPair = false;
     }
+    if (token !== s.token) {
+      if (plan) this.dropPair(plan);
+      return;
+    }
+    if (!plan) {
+      this.scene.holdIntro = false;
+      if (first) {
+        this.setBoot(.82, '对手模型加载超时，点击这里重试');
+        const retry = $('bootStatus');
+        retry.style.pointerEvents = 'auto';
+        retry.onclick = () => {
+          retry.onclick = null;
+          this.setBoot(.82, '正在重新加载对手…');
+          void this.startRound(true);
+        };
+      } else {
+        this.updateChips('待重试', 1, null);
+        this.setHandInfo('模型加载超时，请点击右上角重新开局', '');
+      }
+      return;
+    }
+    const picked = plan.cards;
     const monR = this.enrich(picked[0]);
     const monL = this.enrich(picked[1]);
     // 每只登场宝可梦按设定概率（默认 5%，F12 开发者面板可调）判定是否为闪光宝可梦
@@ -694,24 +754,11 @@ class Game {
     this.updateOppPanels();
     this.scene.setActiveSeat(null);
 
-    if (plan) {
-      this.scene.placePrepared('right', monR, plan.models[0]);
-      this.scene.placePrepared('left', monL, plan.models[1]);
-      plan.models.length = 0;
-      // 等首帧显示后再解码下一局，切换难度时重新抽取。
-      setTimeout(() => {
-        if (token === s.token && !this.openingPair) this.getPhonePair();
-      }, 350);
-    } else try {
-      await Promise.all([
-        this.scene.loadOpponent('right', monR),
-        this.scene.loadOpponent('left', monL),
-      ]);
-    } catch (err) {
-      console.error('[game] 宝可梦模型加载失败', err);
-      if (first) throw err;
-    }
-    if (token !== s.token) return;
+    this.scene.placePrepared('right', monR, plan.models[0]);
+    this.scene.placePrepared('left', monL, plan.models[1]);
+    plan.models.length = 0;
+    // 两个模型都确认就绪后再让下一组排队，避免点击重开才开始请求。
+    this.warmOpponents();
 
     if (first) {
       this.setBoot(1, '准备就绪');
@@ -763,7 +810,10 @@ class Game {
 
   async restart() {
     // 收复演出 / 冲印展示进行中不打断；收复完成（结果弹窗已出）后「再来一局」必须能重新开局
-    if (this.captureBusy) return;
+    if (this.captureBusy || this.openingPair || !this.back) return;
+    const now = performance.now();
+    if (now - this.lastRestartAt < 400) return;
+    this.lastRestartAt = now;
     this.pages.close({ redeal: false });
     this.toast('重新开局', 1200);
     await this.startRound(false);
@@ -1520,7 +1570,7 @@ class Game {
     });
     this.lastMatchUid = uid;
     this.matchCount = data.count;
-    if (globalThis.__PK_MOBILE_LANDSCAPE) this.getPhonePair();
+    this.warmOpponents();
   }
 
   // ---------- 输牌被夺卡 ----------
@@ -2487,7 +2537,7 @@ class Game {
     if (!MODE_KEYS.includes(key)) return;
     this.mode = key;
     saveMode(key);
-    if (globalThis.__PK_MOBILE_LANDSCAPE) this.getPhonePair();
+    this.warmOpponents();
     this.hideModeMenu();
     const label = $('modeName');
     if (label) label.textContent = modeInfo(key).name;

@@ -1,4 +1,4 @@
-// Only imported by the phone layout. Share the small source files, never live
+// Shared by mobile scenes and the desktop opponent loader. Never share live
 // objects, skeletons or GPU textures between different Three.js scenes.
 const images = new Map();
 // Never delay the game on the fit table: a slow network or an old offline
@@ -249,6 +249,18 @@ async function parseModel(loader, data, signal) {
       return { name: 'DuelHTMLTexture' };
     });
     return decode(alternate);
+  }
+}
+
+// Keep the original full-detail GLBs for desktop. Cache bytes only, so that
+// disposing one seat never invalidates a different scene or a queued opponent.
+export async function desktopGLTF(loader, source, signal) {
+  const url = new URL(source, document.baseURI).href;
+  const bytes = await modelBytes(url, signal);
+  try { return await parseModel(loader, bytes, signal); }
+  catch (err) {
+    if (!signal?.aborted) models.delete(url);
+    throw err;
   }
 }
 

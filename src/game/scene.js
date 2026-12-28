@@ -3,6 +3,9 @@ import * as THREE from 'three';
 import { phoneScene } from '../../mobile/table.js';
 import { PhoneTable } from './phone-table.js';
 import { sfx } from '../lib/sfx.js';
+const modelRuntime = () => globalThis.__PK_MOBILE_LANDSCAPE
+  ? import('../../mobile/runtime.js?v=44')
+  : import('../../mobile/runtime.js?v=45');
 const seatPan = side => side === 'left' ? -.5 : side === 'right' ? .5 : 0;
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { PostFX } from '../lib/post.js?v=44';
@@ -942,7 +945,7 @@ class BaseGameScene {
     }
     this.tweens = [];
     this.seats = { left: null, right: null };
-    this.loadSeq = { left: 0, right: 0 };
+    this.poseCache = new Map();
     this.zones = { 0: [], 1: [], 2: [] };
     this.zoneDecos = { 0: null, 1: null, 2: null };
     this.zonePadTex = null;
@@ -1581,10 +1584,11 @@ class BaseGameScene {
   // Decode the next pair once, while the current round is still playable.
   // The two instances stay outside the scene until the new game starts.
   async prepareOpponent(pokemon, signal) {
-    const { phoneGLTF } = await import('../../mobile/runtime.js?v=44');
+    const { desktopGLTF, phoneGLTF } = await modelRuntime();
+    const load = globalThis.__PK_MOBILE_LANDSCAPE ? phoneGLTF : desktopGLTF;
     const motion = pokemon.fly
       ? fetch(pokemon.fly, { signal }).then(r => r.ok ? r.json() : null).catch(() => null) : null;
-    const gltf = await phoneGLTF(new GLTFLoader(), pokemon.model, signal);
+    const gltf = await load(new GLTFLoader(), pokemon.model, signal);
     const fly = motion ? await Promise.race([motion, new Promise(r => setTimeout(r, 500, null))]) : null;
     // Pose sampling and bounding-box calculations can be expensive on a phone.
     // Finish them before the restart button needs either character.
@@ -1596,7 +1600,8 @@ class BaseGameScene {
     }
     try {
       if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
-      return this._preparePose(pokemon, gltf, fly);
+      const prepared = this._preparePose(pokemon, gltf, fly);
+      return Object.assign(prepared, await this._warmModel(prepared.root, signal));
     } catch (err) {
       this.releasePrepared({ root: gltf.scene });
       throw err;
@@ -1605,36 +1610,14 @@ class BaseGameScene {
 
   releasePrepared(model) {
     model.mixer?.stopAllAction();
-    import('../../mobile/runtime.js?v=44').then(m => m.releaseModel(model.root));
+    modelRuntime().then(m => m.releaseModel(model.root));
   }
 
   placePrepared(side, pokemon, prepared) {
-    ++this.loadSeq[side];
     const previous = this.seats[side];
     if (previous) this.disposeSeat(previous);
     this.seats[side] = null;
     return this._mountOpponent(side, pokemon, prepared);
-  }
-
-  async loadOpponent(side, pokemon) {
-    const seq = ++this.loadSeq[side];
-    if (this.seats[side]) {
-      this.disposeSeat(this.seats[side]);
-      this.seats[side] = null;
-    }
-    if (!pokemon?.model) throw new Error('宝可梦模型缺失');
-    const flyUrl = pokemon.fly;
-    const flyPromise = flyUrl
-      ? fetch(flyUrl).then((r) => (r.ok ? r.json() : null)).catch(() => null)
-      : Promise.resolve(null);
-    const loader = new GLTFLoader();
-    const gltf = await loader.loadAsync(pokemon.model);
-    const fly = await flyPromise;
-    if (this.destroyed || this.loadSeq[side] !== seq) {
-      disposeObject(gltf.scene);
-      return null;
-    }
-    return this._mountOpponent(side, pokemon, this._preparePose(pokemon, gltf, fly));
   }
 
   _preparePose(pokemon, gltf, fly) {
@@ -1697,32 +1680,27 @@ class BaseGameScene {
     }
 
     // 采样（同时覆盖待机动画的若干帧，保证脚底与活动范围都被包住）
-    const sampled = sampleModel(root, mixer, clip);
+    // 采样与材质及座位无关。只复用数值，模型、骨骼和动画仍由每个座位独立持有。
+    const key = pokemon.id + '/' + (clip?.name || '') + '/' + (clip?.duration || 0);
+    let sampled = this.poseCache.get(key);
+    if (!sampled) {
+      sampled = sampleModel(root, mixer, clip);
+      if (this.poseCache.size >= 16) this.poseCache.delete(this.poseCache.keys().next().value);
+      this.poseCache.set(key, sampled);
+    }
     if (mixer) mixer.setTime(0);
     return { root, mixer, clip, baseAction, idleActions, sampled, flyClip };
   }
 
-  _mountOpponent(side, pokemon, prepared) {
-    const { root, mixer, clip, baseAction, idleActions, sampled, flyClip } = prepared;
-
-    // 材质整理（三档分级：神兽闪光保持宏大光柱与全额光效；5★强敌闪光保持原5★强度仅改为炫彩；1~4★普通闪光克制轻柔）
-    const isShiny = !!pokemon?.shiny;
-    const isDivine = !!(pokemon?.strength?.legendary || pokemon?.strength?.mythical);
-    const isFiveStar = !isDivine && (pokemon?.strength?.stars ?? 0) >= 5;
-    const isGrand = isDivine;
-    const isBoss = isDivine || isFiveStar;
-    const hasAura = isBoss || isShiny;
-    const bossColor = isShiny
-      ? new THREE.Color('#8ff4ff').lerp(new THREE.Color('#ff96ee'), 0.42)
-      : new THREE.Color(pokemon?.color || '#ffb84d').lerp(new THREE.Color('#ffe088'), isDivine ? 0.52 : 0.42);
+  async _warmModel(root, signal) {
     const seenMats = new Set();
     const holoUniforms = {
       uHolo: { value: 1 },
       uHoloTime: { value: 0 },
-      uHoloColor: { value: isBoss ? bossColor.clone() : new THREE.Color(HOLO_COLOR) },
+      uHoloColor: { value: new THREE.Color(HOLO_COLOR) },
       uHoloPlane: { value: new THREE.Vector4(0, 1, 0, 0) },
       uDivine: { value: 0 },
-      uDivineColor: { value: bossColor.clone() },
+      uDivineColor: { value: new THREE.Color() },
       uShiny: { value: 0 },
     };
     root.traverse((o) => {
@@ -1750,6 +1728,44 @@ class BaseGameScene {
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       if (!mats.some((m) => m && m.isMeshStandardMaterial)) { o.visible = false; holoLate.push(o); }
     });
+
+    // 用牌桌相同的光源、HDR 输出和材质预编译，避免第一次上桌时阻塞主画面。
+    // 只提交编译时切换目标，等待 GPU 的过程中始终允许正常绘制。
+    const r = this.renderer;
+    const target = r.getRenderTarget();
+    let compiling;
+    try {
+      r.setRenderTarget(this.post.scene);
+      compiling = r.compileAsync(root, this.camera, this.scene);
+    } finally {
+      r.setRenderTarget(target);
+    }
+    await compiling;
+    if (signal.aborted) throw new DOMException('Cancelled', 'AbortError');
+    const textures = new Set();
+    for (const m of seenMats) {
+      for (const t of Object.values(m)) if (t?.isTexture) textures.add(t);
+    }
+    for (const t of textures) r.initTexture(t);
+    return { seenMats, holoUniforms, holoLate };
+  }
+
+  _mountOpponent(side, pokemon, prepared) {
+    const { root, mixer, clip, baseAction, idleActions, sampled, flyClip } = prepared;
+
+    // 材质整理（三档分级：神兽闪光保持宏大光柱与全额光效；5★强敌闪光保持原5★强度仅改为炫彩；1~4★普通闪光克制轻柔）
+    const isShiny = !!pokemon?.shiny;
+    const isDivine = !!(pokemon?.strength?.legendary || pokemon?.strength?.mythical);
+    const isFiveStar = !isDivine && (pokemon?.strength?.stars ?? 0) >= 5;
+    const isGrand = isDivine;
+    const isBoss = isDivine || isFiveStar;
+    const hasAura = isBoss || isShiny;
+    const bossColor = isShiny
+      ? new THREE.Color('#8ff4ff').lerp(new THREE.Color('#ff96ee'), 0.42)
+      : new THREE.Color(pokemon?.color || '#ffb84d').lerp(new THREE.Color('#ffe088'), isDivine ? 0.52 : 0.42);
+    const { seenMats, holoUniforms, holoLate } = prepared;
+    if (isBoss) holoUniforms.uHoloColor.value.copy(bossColor);
+    holoUniforms.uDivineColor.value.copy(bossColor);
 
     const tweak = SEAT_TWEAK[pokemon.id] || NO_TWEAK;
     const tier = TIER_CFG[pokemon.tier] ? pokemon.tier : 'M';
@@ -2142,16 +2158,7 @@ class BaseGameScene {
     if (!seat) return;
     this.scene.remove(seat.group);
     // 模型自身的网格和材质
-    if (globalThis.__PK_MOBILE_LANDSCAPE && seat.root) {
-      seat.mixer?.stopAllAction();
-      import('../../mobile/runtime.js?v=44').then(m => m.releaseModel(seat.root));
-    } else seat.root?.traverse((o) => {
-      if (o.isMesh) {
-        o.geometry?.dispose?.();
-        const mats = Array.isArray(o.material) ? o.material : [o.material];
-        for (const m of mats) if (m) disposeMaterial(m);
-      }
-    });
+    if (seat.root) this.releasePrepared(seat);
     for (const g of seat.ownGeos) g.dispose?.();
     for (const m of seat.auraMats) m.dispose?.();
     if (seat.holo?.beam) {

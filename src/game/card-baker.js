@@ -53,7 +53,7 @@ async function encodeFace(canvas) {
     blob ? resolve(blob) : reject(new Error('PNG encoding failed')), 'image/png'));
 }
 
-export async function loadDeck(defs, sample, progress) {
+export async function loadDeck(defs, progress) {
   if (globalThis.__PK_MOBILE_LANDSCAPE) {
     try {
       const { phoneDeck } = await import('../../mobile/runtime.js?v=44');
@@ -65,7 +65,7 @@ export async function loadDeck(defs, sample, progress) {
   const keys = [...defs.map(d => d.key), 'back'];
   // Only use art revisions and face identities for this cache. Never require
   // the old player-data version key, even on a brand-new installation.
-  const stamp = 'flat-v2/' + TEX_W + '/' + defs.map(d =>
+  const stamp = 'flat-v3/' + TEX_W + '/' + defs.map(d =>
     d.card.id + '.' + d.rarity + '.' + encodeURIComponent(d.rank ?? d.key)).join('-');
   let cache;
   const key = k => new URL('./deck/' + encodeURIComponent(k), import.meta.url).href;
@@ -95,7 +95,7 @@ export async function loadDeck(defs, sample, progress) {
   };
   try {
     const faces = await baker.bakeFaces(defs, progress, save);
-    const back = await baker.bakeBack(sample, save);
+    const back = await baker.bakeBack(save);
     return { faces, back, sharedFrames: { frames: baker.assets.frames, back: baker.assets.back } };
   } finally {
     baker.renderer.dispose();
@@ -150,9 +150,9 @@ export class FlatCardBaker {
    * @param {object} card buildCards 生成的卡牌对象
    * @param {number} rarity 0..3
    * @param {string} rank 斗地主编号（3..10 / J Q K A 2 / 月 / 日）
-   * @param {{back?: boolean}} opt back=true 烘焙卡背
+   * @param {{light?: number}} opt 光照时刻
    */
-  async bake(card, rarity = card.rarity, rank, { back = false, light = 0.35 } = {}) {
+  async bake(card, rarity = card.rarity, rank, { light = 0.35 } = {}) {
     await this.init();
     const r = rarity;
     const rk = rank || (r === 3 ? '日' : ['3', 'J', '月'][Math.min(r, 2)]);
@@ -163,7 +163,7 @@ export class FlatCardBaker {
     this.view.setCard(card, r, rk);
     this.view.setVisible(true);
     this.view.mirrorOn = false;
-    this.view.holder.rotation.set(0, back ? Math.PI : 0, 0);
+    this.view.holder.rotation.set(0, 0, 0);
     this.view.holder.position.set(0, 0, 0);
     this.view.holder.scale.setScalar(1.0);
     this.view.dim = 1;
@@ -218,9 +218,25 @@ export class FlatCardBaker {
     return out;
   }
 
-  async bakeBack(sampleCard, save = () => {}) {
-    await this.init();
-    const canvas = await this.bake(sampleCard, 2, 'J', { back: true, light: 1.2 });
+  async bakeBack(save = () => {}) {
+    // 直接使用与藏馆共用的牌背原画，绝不通过翻转某张正面来生成牌背。
+    const canvas = make2D(TEX_W, TEX_H);
+    const ctx = canvas.getContext('2d');
+    const r = TEX_W * .042;
+    ctx.beginPath();
+    ctx.moveTo(r, 0);
+    ctx.arcTo(TEX_W, 0, TEX_W, TEX_H, r);
+    ctx.arcTo(TEX_W, TEX_H, 0, TEX_H, r);
+    ctx.arcTo(0, TEX_H, 0, 0, r);
+    ctx.arcTo(0, 0, TEX_W, 0, r);
+    ctx.clip();
+    ctx.drawImage(this.assets.getBack().color.image, 0, 0, TEX_W, TEX_H);
+    const sheen = ctx.createLinearGradient(0, 0, TEX_W, TEX_H * .42);
+    sheen.addColorStop(.32, 'rgba(255,255,255,0)');
+    sheen.addColorStop(.48, 'rgba(255,255,255,.18)');
+    sheen.addColorStop(.58, 'rgba(255,255,255,0)');
+    ctx.fillStyle = sheen;
+    ctx.fillRect(0, 0, TEX_W, TEX_H);
     const blob = await encodeFace(canvas);
     save('back', blob);
     return deckEntry(canvas, blob);

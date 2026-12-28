@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { phoneGLTF, phoneImage, releaseModel, skipIdleTracks } from '../mobile/runtime.js';
+import { desktopGLTF, phoneGLTF, phoneImage, releaseModel, skipIdleTracks } from '../mobile/runtime.js';
 
 import { placements } from '../mobile/placements.js';
 
@@ -140,6 +140,17 @@ const loader = {
     } } };
   },
 };
+
+test('电脑预载使用原模型，解析失败能重试，连续重开仅共享源文件', async t => {
+  const urls = [];
+  browser(t, async url => { urls.push(url); return fixture(); });
+  const path = '/assets/models/0653.glb';
+  await assert.rejects(desktopGLTF({ async parseAsync() { throw new Error('bad model'); } }, path), /bad model/);
+  const a = await desktopGLTF(loader, path);
+  const b = await desktopGLTF(loader, path);
+  assert.notEqual(a.scene, b.scene);
+  assert.deepEqual(urls, Array(2).fill('https://example.invalid' + path));
+});
 
 test('网络中断与截断的 GLB 都能重试，最终回退到原模型', async t => {
   const urls = [];
