@@ -1,6 +1,6 @@
 // DOM hand: keep the image and button for each live ID, batch layout reads,
 // and never read layout while a finger is sweeping across the cards.
-import { setPhoneRank } from '../src/game/phone-table.js';
+import { setPhoneRank } from '../src/game/phone-table.js?v=47';
 
 function makeCard(game) {
   const node = document.createElement('button');

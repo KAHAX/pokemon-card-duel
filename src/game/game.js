@@ -1,10 +1,10 @@
 // POKÉ CARD DUEL —— 第一人称 3D 三人斗地主主流程
 import * as THREE from 'three';
-import { GameScene, TIER_CFG } from './scene.js?v=45';
+import { GameScene, TIER_CFG } from './scene.js?v=47';
 import { loadDeck, resolveFaceDefs } from './card-baker.js?v=46';
-import { CaptureStage } from './capture-stage.js?v=46';
+import { CaptureStage } from './capture-stage.js?v=47';
 import { buildCards, typeInfo, RARITY } from '../lib/data.js';
-import { drawHand } from '../../mobile/hand.js';
+import { drawHand } from '../../mobile/hand.js?v=47';
 import { entrance } from './round-state.js';
 import { loadCaptures, saveCaptures, lootPool } from '../lib/collection.js';
 import { loadMatches, addMatch, patchMatch, loadMode, saveMode, loadPack, savePack, loadStore, saveStore } from '../lib/util.js?v=43';
@@ -18,7 +18,7 @@ import { skillOf } from './skills.js?v=3';
 import { quoteFor } from './quotes.js?v=2';
 import { sfx, startWithSound, setCardViewing } from '../lib/sfx.js';
 import { bgm } from '../lib/bgm.js?v=43';
-import { Pages } from './pages.js?v=46';
+import { Pages } from './pages.js?v=47';
 import {
   createDeck, shuffle, dealDeck, sortHand, sortAsc, parseCombo, canBeat, chooseAIMove, aiBid, hintMove,
   springMultiplier, COMBO_NAMES, RANK_LABELS,
@@ -356,10 +356,9 @@ class Game {
       this._suppressCardClickUntil = 0;
       let sweep = null;
       // 精准命中：按渲染层序（从右到左）严格按卡牌真实矩形判定，零横向外扩，避免点选/收回单张牌时误触邻牌
-      const hitHandCard = (x, y) => {
-        const cards = sweep?.cards || this.handEl.querySelectorAll('.hcard');
+      const hitHandCard = (x, y, cards = sweep.cards, bounds = sweep.bounds) => {
         for (let i = cards.length - 1; i >= 0; i--) {
-          const r = sweep?.bounds[i] || cards[i].getBoundingClientRect();
+          const r = bounds[i];
           if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) {
             return { el: cards[i], idx: i };
           }
@@ -381,7 +380,8 @@ class Game {
         if (!cards.length) return;
         let idx = -1;
         // 优先用真实坐标按顶层视觉矩形命中，防止已抬起手牌与底层手牌重叠边缘误判
-        const hit = hitHandCard(e.clientX, e.clientY);
+        const bounds = cards.map(c => c.getBoundingClientRect());
+        const hit = hitHandCard(e.clientX, e.clientY, cards, bounds);
         if (hit) idx = hit.idx;
         if (idx < 0) {
           const direct = e.target.closest?.('.hcard');
@@ -395,7 +395,7 @@ class Game {
           startIdx: idx,
           curIdx: idx,
           lastIdx: idx,
-          bounds: cards.map(c => c.getBoundingClientRect()),
+          bounds,
           sweeping: false,
           cards,
         };
@@ -521,7 +521,7 @@ class Game {
   startLoop() {
     this.clockLast = performance.now();
     const frame = (now) => {
-      if (globalThis.__PK_MOBILE_LANDSCAPE && (document.hidden || now - this.clockLast < 14)) {
+      if (globalThis.__PK_MOBILE_LANDSCAPE && (document.hidden || !this.scene.frameBudget.due(now))) {
         requestAnimationFrame(frame);
         return;
       }

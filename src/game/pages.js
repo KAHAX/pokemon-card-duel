@@ -23,7 +23,7 @@ const PAGE_DEFS = {
   dex: {
     hostId: 'dexApp',
     html: '../../dex/index.html?v=12',
-    module: '../../dex/src/main.js?v=44',
+    module: '../../dex/src/main.js?v=47',
     factory: 'createDexApp',
     // 图鉴页的资源地址按「页面所在目录」写的（../）；嵌在牌局页里时改成站点根
     opts: () => ({
@@ -34,7 +34,7 @@ const PAGE_DEFS = {
   vault: {
     hostId: 'vaultApp',
     html: '../../vault/index.html?v=24',
-    module: '../../vault/src/main.js?v=46',
+    module: '../../vault/src/main.js?v=47',
     factory: 'createVaultApp',
     opts: () => ({}),
   },

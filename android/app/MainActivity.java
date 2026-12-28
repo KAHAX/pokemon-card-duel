@@ -80,7 +80,7 @@ public final class MainActivity extends Activity {
             settings.setDomStorageEnabled(true);
             settings.setTextZoom(100);
             settings.setMediaPlaybackRequiresUserGesture(false);
-            settings.setUserAgentString(settings.getUserAgentString() + " PokeDuelOffline/4");
+            settings.setUserAgentString(settings.getUserAgentString() + " PokeDuelOffline/5");
             web.setWebViewClient(new BundledAssets(getAssets()) {
                 @Override public void onPageFinished(WebView view, String url) {
                     if (view != web || !START.equals(url)) return;

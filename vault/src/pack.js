@@ -12,7 +12,7 @@ import { drawPackArt, drawPackBackArt } from './frames.js?v=44';
 import { loadImage } from './art.js?v=44';
 import { CardView } from './card.js?v=46';
 import { rollPack, PACK_FEATURED, RARITY } from './data.js?v=2';
-import { rarityBadgeSvg } from './ui.js?v=46';
+import { rarityBadgeSvg } from './ui.js?v=47';
 import { clamp, lerp, damp, wrapDiff, mod, ease, hexToRgb, smoothstep } from './util.js?v=43';
 
 const PACK_W = 2.0;

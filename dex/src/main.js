@@ -7,7 +7,8 @@
 import { sfx } from '../../src/lib/sfx.js';
 import { bgm } from '../../src/lib/bgm.js?v=43';
 import { initDevMode } from '../../src/lib/devmode.js?v=2';
-import { Stage } from './stage.js?v=44';
+import { PhoneFrames } from '../../mobile/frame-budget.js';
+import { Stage } from './stage.js?v=47';
 import { PostFX } from './post.js?v=2';
 import { UI } from './ui.js?v=44';
 
@@ -84,6 +85,7 @@ export function createDexApp(opts = {}) {
   let last = performance.now();
   let pendingSince = 0;
   const phone = globalThis.__PK_MOBILE_LANDSCAPE;
+  const budget = phone ? new PhoneFrames() : null;
   const status = phone ? document.createElement('div') : null;
   if (phone) {
     status.setAttribute('role', 'status');
@@ -197,11 +199,15 @@ export function createDexApp(opts = {}) {
   function frame(now) {
     raf = 0;
     if (!active) return;
-    if (globalThis.__PK_MOBILE_LANDSCAPE && (document.hidden || now - last < 14)) {
+    if (globalThis.__PK_MOBILE_LANDSCAPE && (document.hidden || !budget.due(now))) {
       raf = requestAnimationFrame(frame);
       return;
     }
     const elapsed = Math.max(0, (now - last) / 1000);
+    if (phone && budget.sample(elapsed)) {
+      stage.phoneLevel = budget.level;
+      stage.resize(innerWidth, innerHeight);
+    }
     const dt = Math.min(0.05, elapsed);
     last = now;
     const time = now / 1000;

@@ -9,11 +9,20 @@ export function setPhoneRank(node, card) {
     tag.setAttribute('aria-hidden', 'true');
     node.append(tag);
   }
-  const label = card.rank >= 16 ? (card.rank === 17 ? '大王' : '小王') : card.faceKey;
-  if (tag.textContent !== label) tag.textContent = label;
+  if (tag.dataset.rank === String(card.rank)) return;
+  tag.dataset.rank = String(card.rank);
+  const joker = card.rank === 16 || card.rank === 17;
+  tag.textContent = joker ? '' : card.faceKey;
   tag.classList.toggle('court', card.rank >= 11);
-  tag.classList.toggle('joker', card.rank >= 16);
+  tag.classList.toggle('joker', joker);
   tag.classList.toggle('sun', card.rank === 17);
+  if (joker) {
+    const icon = new Image();
+    icon.alt = card.rank === 17 ? '大王' : '小王';
+    icon.draggable = false;
+    icon.src = '/assets/rank/' + (card.rank === 17 ? 'joker-big.png' : 'joker-small.png');
+    tag.append(icon);
+  }
 }
 
 // 飞牌仍在 WebGL 中进行。落地后，按原 Three.js 牌面四角精确投影原图，

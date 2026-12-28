@@ -4,6 +4,33 @@ import { readFileSync } from 'node:fs';
 import { desktopGLTF, phoneGLTF, phoneImage, releaseModel, skipIdleTracks } from '../mobile/runtime.js';
 
 import { placements } from '../mobile/placements.js';
+import { PhoneFrames } from '../mobile/frame-budget.js';
+
+test('手机在 60、90、120、144 Hz 设备上都按 60 帧预算调度，后台恢复不补帧', () => {
+  for (const hz of [60,90,120,144]) {
+    const budget = new PhoneFrames();
+    let n = 0;
+    for (let i = 0; i < hz * 2; i++) if (budget.due(i * 1000 / hz)) n++;
+    assert.equal(n, 120);
+    assert.ok(budget.due(5000));
+    assert.ok(!budget.due(5002));
+  }
+});
+
+test('单次卡顿不重建渲染缓冲区，持续过载会降级，恢复稳定后分级回升', () => {
+  const budget = new PhoneFrames();
+  const run = (dt,n) => { for(let i=0;i<n;i++) budget.sample(dt); };
+  run(.19,1); run(.0167,50);
+  assert.equal(budget.level,0);
+  run(.033,32);
+  assert.equal(budget.level,1);
+  run(.060,26);
+  assert.equal(budget.level,2);
+  run(.0167,160);
+  assert.equal(budget.level,2);
+  run(.0167,520);
+  assert.equal(budget.level,0);
+});
 
 const file = path => readFileSync(new URL('../' + path, import.meta.url));
 const dex = JSON.parse(file('assets/data/pokedex.json'));

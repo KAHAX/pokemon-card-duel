@@ -3770,11 +3770,32 @@ body.subpage-open .phone-table { display: none; }
   font: 900 21px/1 Arial, sans-serif; font-variant-numeric: tabular-nums;
 }
 .phone-rank.court { background: #181324; color: #ffe299; border-color: #fbd779; }
-.phone-rank.joker { font: 900 14px/1 var(--sans); writing-mode: vertical-rl; height: 36px; background:#22214c; color:#f7fbff; border-color:#bfeeff; }
-.phone-rank.sun { background: #a22233; color: #fff4c8; border-color: #fff2b8; }
+.phone-rank.joker { background: #0b263a; border-color: #8ce4ef; }
+.phone-rank.joker.sun { background: #401922; border-color: #ffcd67; }
+html.ml-land .phone-rank.joker img {
+  display: block; width: 100%; height: 100%; object-fit: contain;
+  border-radius: 0; box-shadow: none; pointer-events: none;
+}
+html.ml-land .pb-card:is(.joker-small,.joker-big) span {
+  width: 56%; aspect-ratio: 1; padding: 0; font-size: 0; border-radius: 3px;
+  background: #0b263a url('/assets/rank/joker-small.png') center/contain no-repeat;
+}
+html.ml-land .pb-card.joker-big span { background-color: #401922; background-image: url('/assets/rank/joker-big.png'); }
 .played-face .phone-rank { width: 39px; height: 39px; font-size: 32px; border-width: 1.5px; border-radius: 6px; }
-.played-face .phone-rank.joker { font-size: 24px; height: 60px; }
+
 html.ml-land .hcard .phone-rank { width: min(27px, 31%); height: min(27px, 24%); }
-html.ml-land .hcard .phone-rank.joker { height: 36px; }
-html.ml-land .hcard-back { z-index: 3; }
+html.ml-land .hcard .phone-rank.joker { width: min(30px, 31%); height: auto; aspect-ratio: 1; }
+/* Keep the crest above the moving foil but below a face-down cover. */
+html.ml-land .phone-rank.joker { z-index: 4; }
+html.ml-land .hand .hcard .phone-rank.joker img { box-shadow: none; }
+html.ml-land .hcard-back { z-index: 5; }
+html.ml-land .pb-card:is(.joker-big,.joker-small) span { z-index: 4; }
+html.ml-land :is(.joker-big,.joker-small) :is(.bcard-face,.rv-face).front::before {
+  content: ''; position: absolute; left: 2%; top: 1.5%; width: 38%; aspect-ratio: 1;
+  z-index: 4; border-radius: 15%; pointer-events: none;
+  background: #0b263a url('/assets/rank/joker-small.png') center/contain no-repeat;
+}
+html.ml-land .joker-big :is(.bcard-face,.rv-face).front::before {
+  background-color: #401922; background-image: url('/assets/rank/joker-big.png');
+}
 html.ml-land #pkBgmDock.is-binder #music-waveform { visibility: hidden; }

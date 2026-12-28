@@ -15,9 +15,10 @@ import { buildCards, typeInfo, defaultRank, rankList, variantTotal } from './dat
 import { CardAssets, CardView, SETTING_DEFS } from './card.js?v=46';
 import { loadRankIcons } from './frames.js?v=44';
 import { BG_VERT, BG_FRAG } from './shaders.js?v=7';
-import { PhonePrints } from './phone-prints.js';
+import { PhoneFrames } from '../../mobile/frame-budget.js';
+import { PhonePrints } from './phone-prints.js?v=47';
 import { CrystalHud } from './crystal-hud.js';
-import { UI } from './ui.js?v=46';
+import { UI } from './ui.js?v=47';
 import { Binder, createOffRenderer } from './binder.js?v=46';
 import { clamp, lerp, damp, smoothDamp, smoothstep, wrapDiff, mod, ease, Tweens, loadStore, saveStore, mixHex } from './util.js?v=43';
 import { CAPTURE_KEY, PACK_KEY, loadPack, loadCaptures, appendPackCard } from '../../src/lib/collection.js';
@@ -125,6 +126,8 @@ class App {
     );
     this.isMobile = isMobile;
     this.phone = !!globalThis.__PK_MOBILE_LANDSCAPE;
+    this.frameBudget = this.phone ? new PhoneFrames() : null;
+    this.inspectBudget = this.phone ? new PhoneFrames() : null;
     this.pixelRatio = this.phone ? this.phoneRatio() : Math.min(window.devicePixelRatio || 1, isMobile ? 1.0 : 2);
     if (this.params.has('lowq')) this.pixelRatio = 1;
     this.fixedRot = this.params.has('yaw') || this.params.has('pitch');
@@ -299,7 +302,7 @@ class App {
   async _loadGallery() {
     const { ui } = this;
     try {
-      const stages = () => Promise.all([import('./post.js?v=4'), import('./model3d.js?v=46')]);
+      const stages = () => Promise.all([import('./post.js?v=4'), import('./model3d.js?v=47')]);
       const early = this.phone ? await Promise.all([this.loadLight(), stages()]) : null;
       if (!early) await this.loadLight();
       const start = this.startIndex;
@@ -464,8 +467,11 @@ class App {
   phoneRatio() {
     if (this.params.has('lowq')) return 1;
     // Size the intermediate scene independently of the visible canvas.
-    if (this.mode === 'focus' && this.focus >= .76) return globalThis.__PK_PHONE_RATIO(2.2, 2580000);
-    if (this.slowPhone) return globalThis.__PK_PHONE_RATIO(1.14, 820000);
+    if (this.mode === 'focus' && this.focus >= .76) {
+      return globalThis.__PK_PHONE_RATIO([2.2,1.85,1.6][this.inspectBudget.level], 2580000);
+    }
+    const load = this.frameBudget.level;
+    if (load) return globalThis.__PK_PHONE_RATIO(load === 1 ? 1.14 : 1, 820000);
     if (this.mode === 'pack') return globalThis.__PK_PHONE_RATIO(1.42, 1280000);
     return globalThis.__PK_PHONE_RATIO(1.30, 1090000);
   }
@@ -835,7 +841,7 @@ class App {
     try {
       if (!this.pack) {
         // 开包场景按需加载
-        const { PackScene } = await import('./pack.js?v=46');
+        const { PackScene } = await import('./pack.js?v=47');
         this.pack = new PackScene(this);
       }
       if (this.binderOpen || (!this.active && !force)) return;
@@ -1178,7 +1184,9 @@ class App {
       if (!globalThis.__PK_MOBILE_LANDSCAPE && ak > preArt) this.assets.ensureArt(this.cards[i], 8 + ak);
       view.setVisible(true);
       view.setOrder(ak);
-      view.activate(ak);
+      // A cached side print is independent of the original art textures.
+      // Avoid generating, uploading and pruning them again on every pass.
+      if (!this.printCache?.canReuse(view, ak, this)) view.activate(ak);
 
       const sgn = Math.sign(k);
       // 聚焦姿态按「离中心多近」连续混合：滚动切换时两张卡一进一出，
@@ -1341,7 +1349,7 @@ class App {
     this.raf = 0;
     if (!this.active) return;
     try {
-      if (this.phone && (document.hidden || now - this.last < (this.binderOpen ? 125 : 14))) return;
+      if (this.phone && (document.hidden || (this.binderOpen ? now - this.last < 125 : !this.frameBudget.due(now)))) return;
       // 有些嵌入环境（内置浏览器面板）改变窗口尺寸时不派发 resize 事件：画布缓冲区停在旧尺寸，
       // CSS 却已经铺满新尺寸，卡牌就会被拉伸。每帧对一下窗口尺寸，变了就重新适配。
       if (window.innerWidth !== this._w || window.innerHeight !== this._h) this.resize();
@@ -1372,15 +1380,10 @@ class App {
       // Resize before the silhouette pass, otherwise the first focused frame
       // combines a full-resolution card and a mask from the gallery.
       if (this.phone) {
-        // Only trim moving scene intermediates after sustained low frame rate.
-        // The visible canvas, inspected card, text and art always keep full detail.
-        if (this.mode !== 'focus') {
-          const slow = rawDt > .047;
-          this.slowFrames = slow ? (this.slowFrames || 0) + 1 : Math.max(0, (this.slowFrames || 0) - 2);
-          this.fastFrames = rawDt < .023 ? (this.fastFrames || 0) + 1 : 0;
-          if (this.slowFrames >= 24) { this.slowPhone = true; this.slowFrames = 0; }
-          if (this.fastFrames >= 150) { this.slowPhone = false; this.fastFrames = 0; }
-        }
+        // Keep the full-size canvas and original art. Time the heavier
+        // inspection shader separately from swiping through the gallery.
+        if (this.mode !== 'focus') this.frameBudget.sample(rawDt);
+        else if (this.focus > .99) this.inspectBudget.sample(rawDt);
         const scale = this.phoneRatio();
         if (Math.abs(this.pixelRatio - scale) > .01) {
           this.pixelRatio = scale;

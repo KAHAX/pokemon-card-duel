@@ -30,9 +30,19 @@ export class PhonePrints {
     this.entries.clear();
   }
 
-  update(view, distance, app, dt) {
-    const use = app.mode === 'gallery' && app.focus < .02 && !app.inspect &&
+  eligible(view, app) {
+    return app.mode === 'gallery' && app.focus < .02 && !app.inspect &&
       !view.mode3d && !view.shiny && view.rarityValue === view.rarity && view.flash < .001;
+  }
+
+  canReuse(view, distance, app) {
+    if (!this.eligible(view, app) || distance < .68) return false;
+    const entry = this.entries.get(view.card.id);
+    return entry && entry.key === view.frameRarity + '/' + view.rank;
+  }
+
+  update(view, distance, app, dt) {
+    const use = this.eligible(view, app);
     if (!use) {
       this.restore(view);
       return view.update(dt, app.env);
@@ -49,7 +59,10 @@ export class PhonePrints {
     }
     // A side print only needs its transform for scissoring. Skip the inverse
     // matrices, parallax and three full material updates on a cache hit.
-    if (entry && distance >= .68) {
+    // While swiping, reuse the cached print through the center as well.
+    // Restore the live shader on the first settled frame or when focusing.
+    const moving = app.drag?.moved > 8 || Math.abs(app.posVel) > 2 || Math.abs(app.target - app.pos) > .4;
+    if (entry && (moving || distance >= .68 || !view.ready)) {
       view.mesh.updateWorldMatrix(true, false);
       view.mirrorHolder.visible = false;
     } else {
@@ -58,15 +71,18 @@ export class PhonePrints {
       if (entry) return;
       // During a swipe, leave time for the next frame and avoid generating
       // prints for the far edge of a row that is still scrolling.
-      const moving = app.drag?.moved > 8 || Math.abs(app.posVel) > 2 || Math.abs(app.target - app.pos) > .4;
-      if (moving && (distance > 1.75 || distance < .68 || app.time - this.drawnAt < .105)) return;
+      if (moving && (distance > 2.25 || app.time - this.drawnAt < .05)) return;
       const u = view.material.uniforms;
-      if (!view.ready || view.readyFade < 1 || !u.tChar.value || !u.tText.value ||
+      if (!view.ready || !u.tChar.value || !u.tText.value ||
+          (!moving && view.readyFade < 1) ||
           this.drawnAt === app.time || (distance < .68 && Math.abs(app.posVel) >= .08)) return;
       this.drawnAt = app.time;
+      // The moving print is the complete illustration, never a snapshot
+      // mid-fade. The live shader resumes with the same opacity on release.
+      if (moving) view.readyFade = u.uCharFade.value = 1;
       entry = this.bake(view, key);
       this.entries.set(id, entry);
-      if (distance < .68) return;
+      if (distance < .68 && !moving) return;
     }
     // Touch the LRU item without retaining unrelated textures or character data.
     this.entries.delete(id);
@@ -85,7 +101,7 @@ export class PhonePrints {
       this.entries.delete(oldest);
       this.restore(entry.view);
     } else {
-      const rt = new THREE.WebGLRenderTarget(250,350,{
+      const rt = new THREE.WebGLRenderTarget(300,420,{
         depthBuffer:false, stencilBuffer:false, generateMipmaps:false,
         minFilter:THREE.LinearFilter, magFilter:THREE.LinearFilter
       });

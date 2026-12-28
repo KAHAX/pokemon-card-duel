@@ -212,7 +212,12 @@ export class UI {
       this.rankButtons = list.map((r) => {
         const b = h('button');
         b.type = 'button';
-        b.innerHTML = `<b>${r}</b>`;
+        if (globalThis.__PK_MOBILE_LANDSCAPE && (r === '日' || r === '月')) {
+          const icon = new Image(28, 28);
+          icon.src = '/assets/rank/' + (r === '日' ? 'joker-big.png' : 'joker-small.png');
+          icon.alt = r === '日' ? '大王' : '小王';
+          b.append(icon);
+        } else b.innerHTML = `<b>${r}</b>`;
         b.addEventListener('click', () => this.app.setRankOverride(r));
         this.rankSeg.appendChild(b);
         return b;

@@ -118,7 +118,7 @@ def specialize(payload):
            "  function drawVisualizer() { drawMeter(canvasEl, smoothed, ribbon, playing && enabled); }\n")
     # Shared mobile renderers are gated by __PK_MOBILE_LANDSCAPE. The offline
     # app always sets it before the first ES module executes.
-    for path in ("mobile/hand.js", "mobile/post.js", "mobile/table.js", "src/game/phone-table.js"):
+    for path in ("mobile/frame-budget.js", "mobile/hand.js", "mobile/post.js", "mobile/table.js", "src/game/phone-table.js"):
         if path not in payload:
             raise ValueError("Missing mobile runtime: " + path)
     # Keep only the touch hand in the APK.
@@ -126,17 +126,9 @@ def specialize(payload):
     js = text(payload[game])
     change(game, js[js.index("  renderHand(opts = {}) {"):js.index("  renderBottom(cards, reveal = false) {")],
            "  renderHand(opts = {}) { drawHand(this, opts); }\n\n")
-    # Mask pixels are only used for exterior shading. UVs, clipping and outline
-    # widths must continue to use the original scene's pixel coordinates.
+    # The shared mobile shader now handles downsampled mask coordinates.
+    # Keep the native build's tighter texture and texture-fetch budgets.
     for path in ("src/lib/model3d.js", "vault/src/model3d.js"):
-        change(path, "const W = post._W || post.scene.width;",
-               "const W = Math.ceil(post.scene.width * .625);")
-        change(path, "const H = post._H || post.scene.height;",
-               "const H = Math.ceil(post.scene.height * .625);")
-        change(path, "1 / rt.width, 1 / rt.height",
-               "1 / this.app.post.scene.width, 1 / this.app.post.scene.height")
+        change(path, "Math.min(1, Math.sqrt(910000 /", "Math.min(.625, Math.sqrt(770000 /")
         change(path, "textureLod(tMask, p, 4.6)", "textureLod(tMask, p, 3.95)")
-        change(path, "int i = 0; i < 16; i++", "int i = 0; i < 8; i++")
-        change(path, "0.39269908", "0.78539816")
-        change(path, "int i = 0; i < 24; i++", "int i = 0; i < 12; i++")
-        change(path, "0.26179939", "0.52359878")
+        change(path, "const int ringSamples = 16;", "const int ringSamples = 12;")

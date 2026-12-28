@@ -1,7 +1,7 @@
 // 第一人称 3D 牌桌场景：虚空星海 + 镜面地板 + 圆桌精灵球纹章 + 宝可梦座位适配 + 无游戏视差的静态卡牌
 import * as THREE from 'three';
-import { phoneScene } from '../../mobile/table.js';
-import { PhoneTable } from './phone-table.js';
+import { phoneScene } from '../../mobile/table.js?v=47';
+import { PhoneTable } from './phone-table.js?v=47';
 import { sfx } from '../lib/sfx.js';
 const modelRuntime = () => globalThis.__PK_MOBILE_LANDSCAPE
   ? import('../../mobile/runtime.js?v=44')
@@ -241,6 +241,13 @@ void main() {
   vec2 p = vUv * 2.0 - 1.0;
   float r = length(p);
   if (r > 1.0) discard;
+  #ifdef PHONE_TABLE
+    // The three rings and belt have finite visible support. The central
+    // deal pulse can reach the whole surface, so never trim that animation.
+    if (uBtnGlow <= 0.002 && uBtnWave <= 0.002 && r < 0.90 &&
+        abs(r - 0.605) > 0.05 && abs(r - 0.144) > 0.055 &&
+        !(r < 0.59 && abs(abs(p.y) - 0.041) < 0.023)) discard;
+  #endif
   float ang = atan(p.y, p.x);
 
   // 1) 精准对齐 table-art.js 中各道金色圆环半径：
@@ -1254,6 +1261,7 @@ class BaseGameScene {
     const tableFlowMat = new THREE.ShaderMaterial({
       vertexShader: TABLE_FLOW_VERT,
       fragmentShader: TABLE_FLOW_FRAG,
+      defines: globalThis.__PK_MOBILE_LANDSCAPE ? { PHONE_TABLE: 1 } : {},
       uniforms: this.tableFlowU,
       transparent: true,
       depthWrite: false,
@@ -1713,6 +1721,7 @@ class BaseGameScene {
         if (!m || seenMats.has(m)) continue;
         seenMats.add(m);
         m.side = THREE.DoubleSide;
+        if (globalThis.__PK_MOBILE_LANDSCAPE && m.transparent) m.forceSinglePass = true;
         m.envMapIntensity = 0.85;
         if (typeof m.roughness === 'number') m.roughness = Math.max(0.42, m.roughness * 0.9);
         if (m.map) m.map.anisotropy = this.isMobile ? 1 : 4;

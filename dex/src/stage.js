@@ -1496,7 +1496,7 @@ export class Stage {
 
   resize(w, h) {
     if (globalThis.__PK_MOBILE_LANDSCAPE) {
-      const ratio = globalThis.__PK_PHONE_RATIO(1.55, 1540000);
+      const ratio = globalThis.__PK_PHONE_RATIO([1.55, 1.30, 1.10][this.phoneLevel || 0], 1540000);
       const canvas = this.renderer.domElement;
       if (canvas.width !== Math.floor(w * ratio) || canvas.height !== Math.floor(h * ratio)) {
         this.renderer.setDrawingBufferSize(w, h, ratio);

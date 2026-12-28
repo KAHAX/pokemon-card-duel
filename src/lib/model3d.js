@@ -101,8 +101,15 @@ void main(){
   float mD = texture2D(tMask, p - vec2(0.0, px.y)).r;
   if ((mL > 0.6 && mR > 0.6) || (mU > 0.6 && mD > 0.6)) discard;
   float around = 1.0;
-  for (int i = 0; i < 16; i++){
-    float a = (float(i) + 0.5) * 0.39269908;
+  #ifdef PHONE_OUTLINE
+    const int seamSamples = 8;
+    const int ringSamples = 16;
+  #else
+    const int seamSamples = 16;
+    const int ringSamples = 24;
+  #endif
+  for (int i = 0; i < seamSamples; i++){
+    float a = (float(i) + 0.5) * (6.2831853 / float(seamSamples));
     around = min(around, texture2D(tMask, p + vec2(cos(a), sin(a)) * uInvRes * uSeam).r);
   }
   if (around > 0.35) discard;
@@ -112,8 +119,8 @@ void main(){
   float dG = 0.0;
   float dI = 0.0;
   vec2 acc = vec2(0.0); // 「哪些方向上有模型」的加权平均 = 指向模型的法线方向，用来算绕轮廓转的角度
-  for (int i = 0; i < 24; i++){
-    float a = (float(i) + 0.5) * 0.26179939;
+  for (int i = 0; i < ringSamples; i++){
+    float a = (float(i) + 0.5) * (6.2831853 / float(ringSamples));
     vec2 c = vec2(cos(a), sin(a));
     vec2 dir = c * uInvRes;
     dB = max(dB, texture2D(tMask, p + dir * (uBlack * 0.5)).r);
@@ -473,6 +480,7 @@ function makeOutlineQuad() {
   const mat = new THREE.ShaderMaterial({
     vertexShader: OUTLINE_VERT,
     fragmentShader: OUTLINE_FRAG,
+    defines: globalThis.__PK_MOBILE_LANDSCAPE ? { PHONE_OUTLINE: 1 } : {},
     uniforms: {
       tMask: { value: null },
       uInvRes: { value: new THREE.Vector2(1, 1) },
@@ -1092,7 +1100,8 @@ export class ModelStage {
   update(dt, time) {
     const cur = this.slots[this.cur];
     if (!cur.view) return;
-    const on = this.app.mode3d && this.app.mode === 'focus';
+    const on = this.app.mode3d && this.app.mode === 'focus' &&
+      (!globalThis.__PK_MOBILE_LANDSCAPE || cur.view.material.uniforms.uCamLocal.value.z > 0);
     // 当前卡
     cur.group.visible = on && cur.ready;
     cur.portal.visible = on && (!globalThis.__PK_MOBILE_LANDSCAPE || cur.ready);
@@ -1144,7 +1153,9 @@ export class ModelStage {
     for (const s of live) {
       const u = s.quad.material.uniforms;
       u.tMask.value = rt.texture;
-      u.uInvRes.value.set(1 / rt.width, 1 / rt.height);
+      // gl_FragCoord is in scene pixels even when the silhouette is smaller.
+      // Keep outline radii and alignment tied to the full-size card.
+      u.uInvRes.value.set(1 / this.app.post.scene.width, 1 / this.app.post.scene.height);
       u.uBlack.value = OUTLINE_BLACK * pr;
       u.uGold.value = OUTLINE_GOLD * pr;
       u.uIrid.value = OUTLINE_IRID * pr;
@@ -1163,13 +1174,15 @@ export class ModelStage {
     const camera = app.camera;
     const post = app.post;
     if (!r || !scene || !camera || !post || !post.scene) return null;
-    const W = post._W || post.scene.width;
-    const H = post._H || post.scene.height;
+    // Only the mipmapped silhouette is downsampled, never the model or text.
+    const scale = globalThis.__PK_MOBILE_LANDSCAPE
+      ? Math.min(1, Math.sqrt(910000 / (post.scene.width * post.scene.height))) : 1;
+    const W = Math.round(post.scene.width * scale);
+    const H = Math.round(post.scene.height * scale);
     if (!this.maskRT || this.maskRT.width !== W || this.maskRT.height !== H) {
       if (this.maskRT) this.maskRT.dispose();
       this.maskRT = new THREE.WebGLRenderTarget(W, H, {
-        // The outline shader samples red only. R8 keeps the full pixel grid
-        // and uses one quarter of the colour storage, including the mip chain.
+        // The outline samples red only. R8 keeps the mip chain compact.
         format: globalThis.__PK_MOBILE_LANDSCAPE ? THREE.RedFormat : THREE.RGBAFormat,
         depthBuffer: true, // 模板附件要靠深度 + 模板的 renderbuffer 一起挂
         stencilBuffer: true,

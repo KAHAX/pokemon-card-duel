@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PhoneFrames } from './frame-budget.js';
 
 // Reuse the real table geometry's colour AND depth for the fixed mobile camera.
 // Players, shadows, cards, the moving rim, particles and moves remain live meshes.
@@ -90,6 +91,7 @@ export const phoneScene = Base => class AndroidTable extends Base {
   constructor(...args) {
     super(...args);
     this.post.tableBase = new TableBase(this);
+    this.frameBudget = new PhoneFrames();
   }
   _buildTable() {
     super._buildTable();
@@ -148,24 +150,9 @@ export const phoneScene = Base => class AndroidTable extends Base {
   // exclude app resumes, loading, deal and skill camera transitions.
   tunePhone(dt) {
     if (!this.restCamera || this.deal || this.holdIntro || dt <= 0 || dt > .75) return;
-    this.phoneSeconds += Math.min(dt,.12);
-    this.phoneFrames++;
-    const limit = globalThis.__PK_PHONE_RATIO(1.16, 820000);
-    const reduced = this.pixelRatio < limit - .04;
-    // A slow device should not have to wait 240 frames to recover or slow down.
-    // Use staggered levels and a much longer recovery window to avoid reallocating
-    // render targets on every burst. Card labels and portraits on the table never rescale.
-    if (this.phoneFrames < 36 && this.phoneSeconds < 1.6) return;
-    const avg = this.phoneSeconds / this.phoneFrames;
-    this.phoneFrames = this.phoneSeconds = 0;
-    let scale = this.pixelRatio;
-    if (avg > .049) scale = Math.min(scale, .88);
-    else if (avg > .029) scale = Math.min(scale, 1);
-    this.stableWindows = avg < .020 && reduced ? (this.stableWindows || 0) + 1 : 0;
-    if (this.stableWindows >= 6) scale = scale < .98 ? 1 : limit;
-    scale = Math.min(limit,scale);
-    if (Math.abs(scale-this.pixelRatio) < .04) return;
-    this.stableWindows = 0;
+    if (!this.frameBudget.sample(dt)) return;
+    const scale = Math.min(globalThis.__PK_PHONE_RATIO(1.16, 820000), [1.16, .96, .81][this.frameBudget.level]);
+    if (Math.abs(scale - this.pixelRatio) < .025) return;
     this.pixelRatio = scale;
     this.post.setSize(this.width, this.height, scale);
   }
