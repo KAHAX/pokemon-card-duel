@@ -12,13 +12,13 @@ import { bgm } from '../../src/lib/bgm.js?v=43';
 import { initDevMode } from '../../src/lib/devmode.js?v=2';
 import * as THREE from 'three';
 import { buildCards, typeInfo, defaultRank, rankList, variantTotal } from './data.js?v=2';
-import { CardAssets, CardView, SETTING_DEFS } from './card.js?v=44';
+import { CardAssets, CardView, SETTING_DEFS } from './card.js?v=46';
 import { loadRankIcons } from './frames.js?v=44';
 import { BG_VERT, BG_FRAG } from './shaders.js?v=7';
 import { PhonePrints } from './phone-prints.js';
 import { CrystalHud } from './crystal-hud.js';
-import { UI } from './ui.js?v=44';
-import { Binder, createOffRenderer } from './binder.js?v=44';
+import { UI } from './ui.js?v=46';
+import { Binder, createOffRenderer } from './binder.js?v=46';
 import { clamp, lerp, damp, smoothDamp, smoothstep, wrapDiff, mod, ease, Tweens, loadStore, saveStore, mixHex } from './util.js?v=43';
 import { CAPTURE_KEY, PACK_KEY, loadPack, loadCaptures, appendPackCard } from '../../src/lib/collection.js';
 import { TRAINER_KEY } from '../../src/lib/trainer.js';
@@ -299,7 +299,7 @@ class App {
   async _loadGallery() {
     const { ui } = this;
     try {
-      const stages = () => Promise.all([import('./post.js?v=4'), import('./model3d.js?v=44')]);
+      const stages = () => Promise.all([import('./post.js?v=4'), import('./model3d.js?v=46')]);
       const early = this.phone ? await Promise.all([this.loadLight(), stages()]) : null;
       if (!early) await this.loadLight();
       const start = this.startIndex;
@@ -835,7 +835,7 @@ class App {
     try {
       if (!this.pack) {
         // 开包场景按需加载
-        const { PackScene } = await import('./pack.js?v=44');
+        const { PackScene } = await import('./pack.js?v=46');
         this.pack = new PackScene(this);
       }
       if (this.binderOpen || (!this.active && !force)) return;

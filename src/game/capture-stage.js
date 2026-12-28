@@ -1,13 +1,13 @@
 // 收复 UR 卡展示台：粒子汇聚 → 能量凝聚轮廓 → 星爆铸造 UR / 闪光 UR 传说卡 + 完整视差 + 内嵌 3D 模型
 import * as THREE from 'three';
-import { CardAssets, CardView, CARD_W, CARD_H } from '../../vault/src/card.js?v=44';
+import { CardAssets, CardView, CARD_W, CARD_H } from '../../vault/src/card.js?v=46';
 import { loadRankIcons } from '../../vault/src/frames.js?v=44';
-import { ModelStage } from '../lib/model3d.js?v=44';
+import { ModelStage } from '../lib/model3d.js?v=46';
 import { BG_VERT, BG_FRAG } from '../lib/shaders.js';
 import { PostFX } from '../lib/post.js?v=44';
 import { clamp, damp, ease } from '../lib/util.js?v=43';
 import { sfx } from '../lib/sfx.js';
-import { FULL_VALUES } from './card-baker.js?v=45';
+import { FULL_VALUES } from './card-baker.js?v=46';
 
 const FOV = 30;
 const TAN = Math.tan((FOV * Math.PI) / 360);

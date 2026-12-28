@@ -34,7 +34,7 @@ const PAGE_DEFS = {
   vault: {
     hostId: 'vaultApp',
     html: '../../vault/index.html?v=24',
-    module: '../../vault/src/main.js?v=44',
+    module: '../../vault/src/main.js?v=46',
     factory: 'createVaultApp',
     opts: () => ({}),
   },

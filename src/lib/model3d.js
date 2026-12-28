@@ -7,7 +7,7 @@
 // 描边断断续续；遮罩只认剪影，和网格拓扑无关，所以每一只都能连成一圈。
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { PORTAL_LAYOUT, CARD_W, CARD_H } from './card.js?v=44';
+import { PORTAL_LAYOUT, CARD_W, CARD_H } from './card.js?v=46';
 import { lerp, clamp, ease, smoothstep } from './util.js?v=43';
 
 // 遮罩通道专用图层：只有模型网格和窗口模板在这一层，主通道照常画全部图层

@@ -148,8 +148,9 @@ function makeMaterial(pass, mirror) {
     fragmentShader: CARD_FRAG,
     // These variants never switch passes. Let the compiler discard unused branches.
     defines: { CARD_PASS: pass, CARD_MIRROR: mirror ? 1 : 0, MOBILE_TEXT: globalThis.__PK_MOBILE_LANDSCAPE ? 1 : false },
-    // A plane can only show one side per pixel. One double-sided pass suffices.
-    forceSinglePass: !!globalThis.__PK_MOBILE_LANDSCAPE,
+    // 双面透明材质分两次绘制会反转背面的绕序，让 gl_FrontFacing 两次都为真。
+    // 每层都是平面，单次双面绘制才能让卡背和正面文字层正确区分朝向。
+    forceSinglePass: true,
     uniforms,
     transparent: true,
     depthWrite: false,

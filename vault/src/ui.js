@@ -1,6 +1,6 @@
 // DOM 界面：信息区、参数面板、提示
 import { RARITY, typeInfo, rankList } from './data.js';
-import { SETTING_DEFS } from './card.js?v=44';
+import { SETTING_DEFS } from './card.js?v=46';
 import { makeLogoCanvas } from './frames.js?v=44';
 import { strengthOf, strengthLabel } from './strength.js';
 

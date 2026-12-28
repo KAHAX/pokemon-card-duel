@@ -1,7 +1,7 @@
 // 「卡包」收藏页：从卡包开出来的卡牌阵列（排序 / 数量角标 / 放大展示）
 // 卡面统一用主界面的 CardView 着色器离屏渲染：阵列是正视静态图，放大层是实时可交互卡牌（视差 + 动效）
 import * as THREE from 'three';
-import { CardAssets, CardView } from './card.js?v=44';
+import { CardAssets, CardView } from './card.js?v=46';
 import { RARITY, defaultRank } from './data.js?v=2';
 import { strengthOf, isDivine } from '../../src/lib/strength.js';
 import { loadTrainer, lockLimit } from '../../src/lib/trainer.js';
