@@ -132,35 +132,64 @@ const MATCH_LIMIT = 60;
 // ---------- 对局记录 + 难度模式 ----------
 // 只记「打完的牌局」：中途重新开局、关页面都不计入。
 // count = 打完的总局数（随缘模式按它算难度），list = 最近 MATCH_LIMIT 条，新的在前。
+function tallyMatches(list, wins, losses) {
+  for (const result of list) {
+    if (result.win === true) wins++;
+    else if (result.win === false) losses++;
+  }
+  return { wins, losses, total: wins + losses };
+}
+
+function normalizeMatches(data) {
+  const list = Array.isArray(data?.list) ? data.list.filter(r => r && typeof r === 'object') : [];
+  const n = Number(data?.count);
+  const count = Number.isSafeInteger(Math.floor(n)) ? Math.max(list.length, Math.floor(n)) : list.length;
+
+  // 只累计移出列表的已知结果。旧存档里早已丢失的胜负无法从总局数推断。
+  let { archivedWins = 0, archivedLosses = 0 } = data || {};
+  if (!Number.isSafeInteger(archivedWins) || archivedWins < 0 ||
+      !Number.isSafeInteger(archivedLosses) || archivedLosses < 0 ||
+      archivedWins + archivedLosses > count - list.length) {
+    archivedWins = archivedLosses = 0;
+  }
+  if (list.length > MATCH_LIMIT) {
+    const older = tallyMatches(list.splice(MATCH_LIMIT), archivedWins, archivedLosses);
+    archivedWins = older.wins;
+    archivedLosses = older.losses;
+  }
+  return { count, list, archivedWins, archivedLosses };
+}
+
+// 最近的记录仍可补写或修正，读取时再合计，避免重复记账。
+export function matchStats(data = loadMatches()) {
+  const { list, archivedWins, archivedLosses } = normalizeMatches(data);
+  return tallyMatches(list, archivedWins, archivedLosses);
+}
+
 export function loadMatches() {
   try {
-    const raw = localStorage.getItem(MATCH_KEY);
-    const data = raw ? JSON.parse(raw) : null;
-    const list = data && Array.isArray(data.list) ? data.list.filter((r) => r && typeof r === 'object') : [];
-    const n = data ? Number(data.count) : 0;
-    const count = Number.isFinite(n) && n > 0 ? Math.max(list.length, Math.floor(n)) : list.length;
-    return { count, list };
+    return normalizeMatches(JSON.parse(localStorage.getItem(MATCH_KEY)));
   } catch {
-    return { count: 0, list: [] };
+    return normalizeMatches(null);
   }
 }
 
 export function saveMatches(data) {
+  const saved = normalizeMatches(data);
   try {
-    localStorage.setItem(MATCH_KEY, JSON.stringify({ v: 1, count: data.count, list: data.list }));
+    localStorage.setItem(MATCH_KEY, JSON.stringify({ v: 1, ...saved }));
   } catch {
     /* 隐私模式等场景下忽略 */
   }
+  return saved;
 }
 
-// 记一局打完的牌局：计数 +1，记录插到最前面，超出上限的旧记录丢掉
+// 先插入完整的一局，由存档函数归档超出上限的明细。
 export function addMatch(rec) {
   const data = loadMatches();
   data.count += 1;
   data.list.unshift(rec);
-  if (data.list.length > MATCH_LIMIT) data.list.length = MATCH_LIMIT;
-  saveMatches(data);
-  return data;
+  return saveMatches(data);
 }
 
 // 给某一条记录补字段（收复发生在牌局结束之后，拿到手后再写回这条记录）

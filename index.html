@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="宝可梦斗地主" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<link rel="stylesheet" href="./src/game/styles.css?v=52" />
+<link rel="stylesheet" href="./src/game/styles.css?v=53" />
 <link rel="stylesheet" href="./assets/boot/boot.css" />
 <link rel="stylesheet" href="./src/lib/reward-lock.css?v=51" />
 <link rel="preload" as="audio" media="(pointer: fine)" href="./assets/bgm/duel-casual.mp3" crossorigin />
@@ -99,31 +99,72 @@
 
 <div id="settingsPanel" hidden>
   <section class="duel-settings" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
-    <div class="settings-head">
-      <h2 id="settingsTitle">游戏设置</h2>
-      <button type="button" id="closeSettings" aria-label="关闭设置">
-        <svg width="18" height="18" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 4l12 12M4 16 16 4"/></svg>
+    <div class="duel-head">
+      <svg class="duel-mark" viewBox="0 0 32 32" aria-hidden="true">
+        <circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="1.7"/>
+        <path fill="currentColor" d="M3 14.8a13 13 0 0 1 26 0h-6.8a6.35 6.35 0 0 0-12.4 0ZM3 17h7v1.6H3zm19 0h7v1.6h-7z"/>
+        <circle cx="16" cy="16" r="4" stroke="currentColor" fill="none" stroke-width="1.7"/>
+      </svg>
+      <h2 id="settingsTitle">游戏设置</h2><span aria-hidden="true">SETTINGS</span>
+      <button type="button" class="duel-close" id="closeSettings" aria-label="关闭游戏设置">
+        <svg width="18" height="18" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 4l12 12M4 16 16 4"/></svg>
       </button>
     </div>
-    <div class="setting">
-      <h3 id="modeTitle"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 16V12M10 16V8M17 16V4" stroke-width="3"/></svg>难度<small id="modeWhen"></small></h3>
-      <fieldset class="setting-options" id="difficulty" aria-labelledby="modeTitle" aria-describedby="modeHint"></fieldset>
-      <p id="modeHint"></p>
-    </div>
-    <div class="setting">
-      <h3 id="timeTitle"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 5v5l3 2"/></svg>思考时间<small id="timeWhen"></small></h3>
-      <fieldset class="setting-options" id="turnDuration" aria-labelledby="timeTitle"></fieldset>
-      <form id="customTime" hidden>
-        <input id="customSeconds" type="number" min="1" max="300" step="1" required inputmode="numeric" aria-label="思考时间秒数">
-        <span>秒（1–300）</span>
-        <button type="submit">确定</button><button type="button" id="cancelSeconds">取消</button>
-      </form>
-    </div>
-    <div class="setting">
-      <h3 id="qualityTitle"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="1.5" y="3" width="17" height="12" rx="2"/><path d="M7 18h6m-3-3v3"/></svg>画质<small>即时生效</small></h3>
-      <fieldset class="setting-options" id="tableQuality" aria-labelledby="qualityTitle" aria-describedby="qualityHint"></fieldset>
-      <p id="qualityHint"></p>
-    </div>
+    <fieldset class="setting" id="difficulty" aria-labelledby="modeTitle">
+      <div class="setting-row">
+        <label for="difficultyValue">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 3 3 .8L19.8 17M4 3l.8 3L12 13m-4 2-5 5 1 1 5-5m11.6 4.6L19 21l-5-5m1.5-2.5 4-4 1.5-6-6 1.5-3.1 3.1M6 13l5 5m2 0 5-5"/></svg>
+          <span><strong id="modeTitle">对局难度</strong><small id="modeWhen"></small></span>
+        </label>
+        <button type="button" class="step-back" aria-label="上一档对局难度"></button>
+        <button type="button" class="setting-value" id="difficultyValue" aria-controls="difficultyDetails" aria-expanded="false" aria-labelledby="modeTitle difficultyText">
+          <span id="difficultyText"></span><span class="level-ticks" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="step-forward" aria-label="下一档对局难度"></button>
+      </div>
+      <div class="setting-detail" id="difficultyDetails" hidden>
+        <div class="setting-options"></div>
+        <p id="modeHint"></p>
+      </div>
+    </fieldset>
+    <fieldset class="setting" id="turnDuration" aria-labelledby="timeTitle">
+      <div class="setting-row">
+        <label for="turnDurationValue">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="8.2"/><path d="M10 2h4m-2 0v3m6.2 2.7 1.9-1.9M12 9v4.5l3 1.8"/></svg>
+          <span><strong id="timeTitle">思考时间</strong><small id="timeWhen"></small></span>
+        </label>
+        <button type="button" class="step-back" aria-label="上一档思考时间"></button>
+        <button type="button" class="setting-value" id="turnDurationValue" aria-controls="turnDurationDetails" aria-expanded="false" aria-labelledby="timeTitle turnDurationText">
+          <span id="turnDurationText"></span><span class="level-ticks" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="step-forward" aria-label="下一档思考时间"></button>
+      </div>
+      <div class="setting-detail" id="turnDurationDetails" hidden>
+        <div class="setting-options"></div>
+        <form id="customTime" hidden>
+          <input id="customSeconds" type="number" min="1" max="300" step="1" required inputmode="numeric" aria-label="思考时间秒数">
+          <span>秒（1–300）</span>
+          <button type="submit">确定</button><button type="button" id="cancelSeconds">取消</button>
+        </form>
+      </div>
+    </fieldset>
+    <fieldset class="setting" id="tableQuality" aria-labelledby="qualityTitle">
+      <div class="setting-row">
+        <label for="tableQualityValue">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8m-4-3v3M5 14l4.5-5 3.5 4 2.4-2.5L19 14"/></svg>
+          <span><strong id="qualityTitle">画质</strong><small>即时生效</small></span>
+        </label>
+        <button type="button" class="step-back" aria-label="上一档画质"></button>
+        <button type="button" class="setting-value" id="tableQualityValue" aria-controls="tableQualityDetails" aria-expanded="false" aria-labelledby="qualityTitle tableQualityText">
+          <span id="tableQualityText"></span><span class="level-ticks" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="step-forward" aria-label="下一档画质"></button>
+      </div>
+      <div class="setting-detail" id="tableQualityDetails" hidden>
+        <div class="setting-options"></div>
+        <p id="qualityHint"></p>
+      </div>
+    </fieldset>
   </section>
 </div>
 
@@ -396,15 +437,29 @@
 
 <!-- 本机对局记录 -->
 <div id="modalMatches" class="modal hidden" role="dialog" aria-modal="true" aria-label="对局记录">
-  <div class="modal-card rules-card matches-card">
-    <div class="modal-head">
-      <div><b>对局记录</b><i>MATCH HISTORY</i></div>
-      <button id="btnCloseMatches" class="btn-text" type="button">关闭</button>
+  <div class="matches-card">
+    <div class="duel-head">
+      <svg class="duel-mark" viewBox="0 0 32 32" aria-hidden="true">
+        <circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="1.7"/>
+        <path fill="currentColor" d="M3 14.8a13 13 0 0 1 26 0h-6.8a6.35 6.35 0 0 0-12.4 0ZM3 17h7v1.6H3zm19 0h7v1.6h-7z"/>
+        <circle cx="16" cy="16" r="4" stroke="currentColor" fill="none" stroke-width="1.7"/>
+      </svg>
+      <h2 id="matchesTitle">对局记录</h2><span aria-hidden="true">MATCH HISTORY</span>
+      <button type="button" class="duel-close" id="btnCloseMatches" aria-label="关闭对局记录">
+        <svg width="18" height="18" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 4l12 12M4 16 16 4"/></svg>
+      </button>
     </div>
-    <div class="rules-body">
-      <div class="matches-sum" id="matchesSum"></div>
-      <div class="matches-list" id="matchesList"></div>
+    <div class="matches-sum" id="matchesSum">
+      <div class="match-rate"><span>胜率</span><strong id="matchRate">—</strong></div>
+      <div class="match-split">
+        <div><span><b id="matchWins">0</b> 胜</span><span><b id="matchLosses">0</b> 负</span></div>
+        <div class="match-meter" aria-hidden="true"><i></i></div>
+      </div>
+      <div class="match-count"><span>完成对局</span><strong id="matchCount">0</strong></div>
+      <div class="match-mode"><span>当前难度</span><strong><span id="matchMode"></span> <small id="matchIntensity"></small></strong></div>
     </div>
+    <p id="matchScope" hidden></p>
+    <div class="matches-list" id="matchesList" tabindex="0" aria-label="最近对局"></div>
   </div>
 </div>
 
@@ -480,6 +535,6 @@
 
 <div id="crt" class="crt" aria-hidden="true"><i></i></div>
 
-<script type="module" src="./src/game/game.js?v=52"></script>
+<script type="module" src="./src/game/game.js?v=53"></script>
 </body>
 </html>

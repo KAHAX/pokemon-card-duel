@@ -8,7 +8,7 @@ import { drawHand } from '../../mobile/hand.js?v=48';
 import { entrance } from './round-state.js';
 import { TURN_SECONDS, loadTurnSeconds, saveTurnSeconds, createTurnTimer } from './timing.js?v=51';
 import { loadCaptures, saveCaptures, lootPool } from '../lib/collection.js';
-import { loadMatches, addMatch, patchMatch, loadMode, saveMode, loadPack, savePack, loadStore, saveStore } from '../lib/util.js?v=43';
+import { loadMatches, matchStats, addMatch, patchMatch, loadMode, saveMode, loadPack, savePack, loadStore, saveStore } from '../lib/util.js?v=53';
 import { strengthOf, strengthLabel, starsText, modeInfo, modeWeights, pickByStars, isDivine, MODES, DEFAULT_MODE, MODE_KEYS, fateProgress, FATE_RAMP } from '../lib/strength.js';
 import { loadTrainer, applyRoundXp } from '../lib/trainer.js';
 import { loadCrystal, addCapturePoints, deductLossPoints, hasCrystalOrb, ORB_THRESHOLD } from '../lib/crystal.js';
@@ -347,14 +347,47 @@ class Game {
   // ================================================================== 绑定 UI
   bindSettings() {
     const panel = $('settingsPanel');
+    const expand = active => {
+      for (const field of panel.querySelectorAll('.setting')) {
+        const open = active === field;
+        field.querySelector('.setting-detail').hidden = !open;
+        field.querySelector('.setting-value').setAttribute('aria-expanded', String(open));
+      }
+      if (active !== $('turnDuration')) $('customTime').hidden = true;
+    };
     const options = (id, key, items, choose) => {
+      const field = $(id);
+      const values = field.querySelector('.setting-options');
+      const ticks = field.querySelector('.level-ticks');
+      const toggle = field.querySelector('.setting-value');
+      toggle.title = '查看全部选项';
+      toggle.addEventListener('click', () => expand(toggle.getAttribute('aria-expanded') === 'true' ? null : field));
+      // 两边箭头直接切换，点中间可以一次看到所有档位。
+      const step = direction => {
+        if (field.disabled) return;
+        const current = id === 'turnDuration' && !$('customTime').hidden
+          ? items.length - 1
+          : [...values.children].findIndex(b => b.getAttribute('aria-pressed') === 'true');
+        const index = (current + direction + items.length) % items.length;
+        const value = items[index][0];
+        if (value === 'custom') expand(field);
+        choose(value);
+      };
+      field.querySelector('.step-back').addEventListener('click', () => step(-1));
+      field.querySelector('.step-forward').addEventListener('click', () => step(1));
+      field.addEventListener('keydown', e => {
+        if (e.target.tagName === 'INPUT' || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+        e.preventDefault();
+        step(e.key === 'ArrowLeft' ? -1 : 1);
+      });
       for (const [value, label] of items) {
         const button = document.createElement('button');
         button.type = 'button';
         button.textContent = label;
         button.dataset[key] = value;
         button.addEventListener('click', () => choose(value));
-        $(id).append(button);
+        values.append(button);
+        ticks.append(document.createElement('i'));
       }
     };
     options('difficulty', 'mode', MODES.map(m => [m.key, m.name]), key => {
@@ -384,18 +417,19 @@ class Game {
       e.preventDefault();
       saveTurnSeconds(input.valueAsNumber);
       this.showTurnTime();
-      $('turnDuration').querySelector('[aria-pressed="true"]').focus();
+      $('turnDurationValue').focus();
     });
     $('cancelSeconds').addEventListener('click', () => {
       this.showTurnTime();
-      $('turnDuration').lastElementChild.focus();
+      $('turnDurationValue').focus();
     });
     $('btnSettings').addEventListener('click', () => {
+      expand(null);
       this.showDifficulty();
       this.showTurnTime();
       this.showQuality(this.scene.quality.preference);
       $('modeWhen').textContent = this.preDeal ? '切换后重新匹配' : '下一局生效';
-      $('timeWhen').textContent = this.preDeal ? '叫牌和出牌' : '下次操作生效';
+      $('timeWhen').textContent = this.preDeal ? '叫牌与出牌' : '下次操作生效';
       this.settingsOpen = true;
       panel.hidden = false;
       $('btnSettings').setAttribute('aria-expanded', 'true');
@@ -425,17 +459,21 @@ class Game {
   }
 
   markOption(id, key, value) {
-    for (const b of $(id).children) b.setAttribute('aria-pressed', String(b.dataset[key] === String(value)));
+    const field = $(id);
+    const ticks = field.querySelector('.level-ticks').children;
+    field.querySelectorAll('.setting-options button').forEach((button, i) => {
+      const active = button.dataset[key] === String(value);
+      button.setAttribute('aria-pressed', String(active));
+      ticks[i].classList.toggle('selected', active);
+      if (active) $(id + 'Text').textContent = button.textContent;
+    });
   }
 
   showTurnTime() {
     const n = loadTurnSeconds(), preset = TURN_SECONDS.includes(n);
     $('customTime').hidden = true;
-    const custom = $('turnDuration').lastElementChild;
-    custom.title = '自定义思考时间（1–300 秒）';
-    custom.textContent = preset ? '自定义' : n + ' 秒';
-    custom.setAttribute('aria-label', preset ? '自定义' : '自定义 ' + n + ' 秒');
     this.markOption('turnDuration', 'seconds', preset ? n : 'custom');
+    if (!preset) $('turnDurationText').textContent = n + ' 秒';
   }
 
   showDifficulty() {
@@ -461,6 +499,11 @@ class Game {
     // 对局记录
     $('btnMatches').addEventListener('click', () => this.showMatches());
     $('btnCloseMatches').addEventListener('click', () => this.hideMatches());
+    $('modalMatches').addEventListener('keydown', e => {
+      if (e.key !== 'Tab') return;
+      e.preventDefault();
+      (e.target === $('btnCloseMatches') ? $('matchesList') : $('btnCloseMatches')).focus();
+    });
     $('modalMatches').addEventListener('click', (e) => { if (e.target === $('modalMatches')) this.hideMatches(); });
     $('btnRestart').addEventListener('click', () => this.restart());
     $('btnDex').addEventListener('click', () => this.openPage('dex'));
@@ -2678,30 +2721,49 @@ class Game {
     this.closeSettings();
     this.renderMatches();
     $('modalMatches').classList.remove('hidden');
+    $('btnCloseMatches').focus({preventScroll:true});
   }
 
   hideMatches() {
-    $('modalMatches').classList.add('hidden');
+    const modal = $('modalMatches');
+    if (modal.classList.contains('hidden')) return;
+    modal.classList.add('hidden');
+    $('btnMatches').focus({preventScroll:true});
   }
 
   renderMatches() {
-    const { count, list } = loadMatches();
-    const sum = $('matchesSum');
+    const data = loadMatches();
+    const { count, list } = data;
+    const { wins, losses, total } = matchStats(data);
     const box = $('matchesList');
-    if (!sum || !box) return;
-    const wins = list.filter((r) => r && r.win).length;
-    const parts = [
-      `共打完 <b>${count}</b> 局`,
-      `近 ${list.length} 局胜 <b>${wins}</b> 局`,
-      `当前难度 <b>${modeInfo(this.mode).name}</b>`,
-    ];
-    if (this.mode === 'fate') parts.push(`随缘强度 <b>${Math.round(fateProgress(count) * 100)}%</b>`);
-    sum.innerHTML = parts.map((t) => `<span>${t}</span>`).join('');
+    const ratio = total ? wins / total : 0;
+    $('matchRate').textContent = total ? Number((ratio * 100).toFixed(1)) + '%' : '—';
+    $('matchWins').textContent = wins;
+    $('matchLosses').textContent = losses;
+    $('matchCount').textContent = count + ' 局';
+    $('matchMode').textContent = modeInfo(this.mode).name;
+    $('matchIntensity').textContent = this.mode === 'fate' ? '强度 ' + Math.round(fateProgress(count) * 100) + '%' : '';
+    const meter = $('matchesSum').querySelector('.match-meter');
+    meter.classList.toggle('no-results', !total);
+    meter.firstElementChild.style.width = ratio * 100 + '%';
+
+    // 旧存档可能只有最近 60 局的输赢。只用能确认的结果作分母。
+    const scope = [];
+    if (count > total) scope.push(total
+      ? '胜率按有记录的 ' + total + ' 局计算，另有 ' + (count - total) + ' 局胜负未知'
+      : '旧存档未记录胜负，暂无胜率');
+    if (data.archivedWins + data.archivedLosses && list.length) {
+      const recent = matchStats({ list });
+      scope.push('最近 ' + list.length + ' 局 · ' + recent.wins + ' 胜 ' + recent.losses + ' 负');
+    }
+    $('matchScope').textContent = scope.join('　');
+    $('matchScope').hidden = !scope.length;
+    box.scrollTop = 0;
     box.innerHTML = '';
     if (!list.length) {
       const empty = document.createElement('div');
       empty.className = 'matches-empty';
-      empty.textContent = '还没有打完的对局';
+      empty.textContent = count ? '暂无对局明细' : '还没有打完的对局';
       box.appendChild(empty);
       return;
     }
@@ -2710,12 +2772,13 @@ class Game {
 
   matchRow(r) {
     const row = document.createElement('div');
-    row.className = `match-row ${r.win ? 'win' : 'lose'}`;
+    const result = r.win === true ? 'win' : r.win === false ? 'lose' : 'unknown';
+    row.className = 'match-row ' + result;
     const head = document.createElement('div');
     head.className = 'mr-head';
     const res = document.createElement('span');
     res.className = 'mr-res';
-    res.textContent = r.win ? '胜利' : '惜败';
+    res.textContent = { win: '胜利', lose: '惜败', unknown: '未知' }[result];
     head.appendChild(res);
     const add = (text) => {
       const s = document.createElement('span');

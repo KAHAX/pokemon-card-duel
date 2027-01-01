@@ -6,8 +6,8 @@ import { PACK_KEY, CAPTURE_KEY, appendPackCard, loadPack, loadCaptures, savePack
 import { lockLimit, levelInfo, loadTrainer, saveTrainer, MAX_TOTAL_XP } from '../src/lib/trainer.js';
 import { loadCrystal, saveCrystal, addCrystalPoints, spendCrystalOrb } from '../src/lib/crystal.js';
 import { entrance, shouldRedeal } from '../src/game/round-state.js';
-import { loadPack as vaultPack } from '../vault/src/util.js';
-import { loadPack as gamePack } from '../src/lib/util.js';
+import { loadPack as vaultPack, matchStats as vaultStats } from '../vault/src/util.js';
+import { loadPack as gamePack, MATCH_KEY, loadMatches, saveMatches, addMatch, patchMatch, matchStats } from '../src/lib/util.js';
 
 beforeEach(() => {
   const store = new Map();
@@ -108,4 +108,46 @@ test('返回牌桌只重开已结束的对局，保留叫牌、进行中的手�
     assert.equal(shouldRedeal({state,captureBusy:true}),false);
     assert.equal(shouldRedeal({state,pendingCapture:{}}),false);
   }
+});
+
+test('胜率只统计旧存档里明确的胜负，既不推算缺失历史也不重置难度进度', () => {
+  assert.deepEqual(matchStats(), { wins: 0, losses: 0, total: 0 });
+  const old = { v: 1, count: 105, list: [
+    { win: true }, { win: false }, { win: false }, {}, { win: 0 }, { win: 'false' }, { win: null },
+  ] };
+  localStorage.setItem(MATCH_KEY, JSON.stringify(old));
+  assert.deepEqual(matchStats(), { wins: 1, losses: 2, total: 3 });
+  assert.equal(localStorage.getItem(MATCH_KEY), JSON.stringify(old));
+  const updated = addMatch({ uid: 'now', win: true });
+  assert.equal(updated.count, 106);
+  assert.deepEqual(matchStats(updated), { wins: 2, losses: 2, total: 4 });
+  assert.deepEqual(vaultStats(), matchStats(updated));
+});
+
+test('跨过 60 局后胜负继续累积，列表补写、反复存取及更正不会重复计算', () => {
+  const list = Array.from({length:60}, (_,i) => ({uid:i, win:i % 3 === 0}));
+  localStorage.setItem(MATCH_KEY, JSON.stringify({ v:1, count:100, list }));
+  for (let i = 0; i < 70; i++) addMatch({uid:'new' + i, win:i % 2 === 0});
+  const data = loadMatches();
+  assert.equal(data.count, 170);
+  assert.equal(data.list.length, 60);
+  assert.equal(data.list[0].uid, 'new69');
+  assert.deepEqual(matchStats(data), {wins:55, losses:75, total:130});
+  assert.equal(patchMatch('new69', {captured:[{id:1}]}), true);
+  assert.equal(patchMatch(1, {win:false}), false);
+  saveMatches(loadMatches());
+  assert.deepEqual(vaultStats(), {wins:55, losses:75, total:130});
+  patchMatch('new69', {win:true});
+  assert.deepEqual(matchStats(), {wins:56, losses:74, total:130});
+});
+
+test('损坏的统计不会覆盖仍可确认的对局，非法存档可重新开始', () => {
+  for (const archivedWins of [-1, '3', 1.5, 9]) {
+    const data = {count:9, list:[{win:false}], archivedWins, archivedLosses:1};
+    assert.deepEqual(matchStats(data), {wins:0, losses:1, total:1});
+  }
+  localStorage.setItem(MATCH_KEY, '{');
+  assert.deepEqual(matchStats(), {wins:0, losses:0, total:0});
+  addMatch({win:true});
+  assert.deepEqual(matchStats(), {wins:1, losses:0, total:1});
 });
