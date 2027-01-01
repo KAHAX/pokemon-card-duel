@@ -10,10 +10,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="宝可梦斗地主" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<link rel="stylesheet" href="./src/styles.css?v=49" />
+<link rel="stylesheet" href="./src/styles.css?v=51" />
 <link rel="stylesheet" href="../assets/boot/boot.css" />
-<link rel="stylesheet" href="./src/album.css?v=50" />
-<link rel="stylesheet" href="../src/lib/reward-lock.css?v=50" />
+<link rel="stylesheet" href="../src/lib/reward-lock.css?v=51" />
 <script src="../src/lib/mobile-landscape.js?v=48"></script>
 <script type="importmap">
 {
@@ -106,7 +105,7 @@
   <span class="binder-btn-text">图鉴</span>
 </a>
 
-<button id="btnBinder" class="binder-btn" type="button" aria-label="打开卡包收藏">
+<button id="btnBinder" class="binder-btn" type="button" aria-label="打开卡牌背包">
   <span class="binder-btn-icon" aria-hidden="true">
     <svg viewBox="0 0 36 36">
       <circle class="dot accent" cx="6" cy="6" r="1.9"/>
@@ -136,7 +135,7 @@
       <circle class="dot accent" cx="30" cy="30" r="1.9"/>
     </svg>
   </span>
-  <span class="binder-btn-text">卡包</span>
+  <span class="binder-btn-text">背包</span>
 </button>
 
 <div id="binder" class="binder" aria-hidden="true">
@@ -158,10 +157,10 @@
     <div class="binder-stats">
       <div class="binder-stat">
         <b id="binderCount">0</b>
-        <span>已收藏卡牌</span>
+        <span>已点亮款数</span>
       </div>
       <div class="binder-stat">
-        <b id="binderTotal">830</b>
+        <b id="binderTotal">939</b>
         <span>卡池总数</span>
       </div>
     </div>
@@ -190,7 +189,7 @@
       </button>
     </div>
     <div class="binder-tip">
-      从上往下排列 · 再点同一按钮反转顺序
+      灰色为未获得 · 输掉后保留点亮记录
       <br/>单击放大查看 · 双击折叠同宝可梦卡牌
         <br/>点锁保护单张卡 · 输牌仅会失去未锁定的 SR 或 UR
     </div>
@@ -208,12 +207,13 @@
   <main class="binder-main" id="binderMain">
     <div class="binder-head">
       <div class="binder-head-title"><b>卡牌陈列</b><i>COLLECTION</i></div>
+      <button id="binderHeld" type="button" aria-pressed="false">仅看持有</button>
       <div class="binder-head-note" id="binderLockCount" aria-live="polite"></div>
     </div>
     <div class="binder-grid" id="binderGrid"></div>
     <div class="binder-empty" id="binderEmpty">
       <span class="binder-empty-ico" aria-hidden="true">✦</span>
-      <span class="binder-empty-main">还没有获得卡牌</span>
+      <span class="binder-empty-main">还没有持有的卡牌</span>
       <span class="binder-empty-sub">去开一包试试吧</span>
     </div>
   </main>
@@ -331,6 +331,6 @@
     document.getElementById('bootFill').style.width = '0%';
   }
 </script>
-<script type="module" src="./src/main.js?v=50"></script>
+<script type="module" src="./src/main.js?v=51"></script>
 </body>
 </html>

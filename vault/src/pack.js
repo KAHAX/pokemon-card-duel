@@ -1,6 +1,6 @@
 // 开包场景：环形卡包 → 单独观察 → 横向滑动撕开封口 → 逐张展示 8 张卡牌 → 汇总
 import { sfx } from '../../src/lib/sfx.js';
-import { PackLocks } from '../../src/lib/reward-lock.js?v=50';
+import { PackLocks } from '../../src/lib/reward-lock.js?v=51';
 import { spendCrystalOrb, hasCrystalOrb } from '../../src/lib/crystal.js';
 import * as THREE from 'three';
 import {

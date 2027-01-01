@@ -202,8 +202,8 @@ test('旧版 215 个文件和三个模型分段可续传，跳过已经保存的
     '/src/game/phone-table.js','/src/game/round-state.js','/src/lib/collection.js',
     '/vault/src/crystal-hud.js','/vault/src/phone-prints.js',
     '/src/lib/render-quality.js','/vault/src/readiness.js',
-    '/src/game/lobby.js','/src/game/lobby.css','/src/game/timing.js','/src/lib/album.js',
-    '/src/lib/reward-lock.js','/src/lib/reward-lock.css','/vault/src/album.js','/vault/src/album.css']);
+    '/src/game/timing.js','/src/lib/album.js',
+    '/src/lib/reward-lock.js','/src/lib/reward-lock.css']);
   const done = pack.files.filter(f => !added.has(f.url) && (!f.parts || f.url.startsWith('/assets/') ||
     f.url.startsWith('/mobile/bgm/') || f.url.endsWith('.glb') && f.url < '/mobile/models/0026.glb'));
   assert.equal(done.length,215);

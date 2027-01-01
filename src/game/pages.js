@@ -33,8 +33,8 @@ const PAGE_DEFS = {
   },
   vault: {
     hostId: 'vaultApp',
-    html: '../../vault/index.html?v=50',
-    module: '../../vault/src/main.js?v=50',
+    html: '../../vault/index.html?v=51',
+    module: '../../vault/src/main.js?v=51',
     factory: 'createVaultApp',
     opts: () => ({}),
   },
@@ -183,20 +183,18 @@ export class Pages {
     const game = this.game;
     this.current = name;
     game.pageMode = name;
-    const returnLabel = game.lobby ? '返回主页' : '返回牌局';
-    if (game.lobby) game.lobby.root.inert = true;
     game.paused = true;
     if (globalThis.__PK_MOBILE_LANDSCAPE) {
       if (!document.body.classList.contains('subpage-open')) game.scene?.post?.suspendPhone();
       document.body.classList.add('subpage-open');
     }
     setCardViewing(name === 'vault');
-    const nextScene = name === 'dex' ? 'dex' : (opts.binder || opts.album ? 'binder' : 'vault');
+    const nextScene = name === 'dex' ? 'dex' : (opts.binder ? 'binder' : 'vault');
     bgm.setScene(nextScene);
     bgm.setTrack(name === 'dex' ? 'dex' : 'vault');
     this.layer.classList.remove('hidden');
     this.layer.setAttribute('aria-hidden', 'false');
-    this.loadingText.textContent = name === 'dex' ? '正在打开宝可梦图鉴…' : (opts.album ? '正在打开收藏图册…' : opts.binder ? '正在打开卡包…' : '正在打开卡牌藏馆…');
+    this.loadingText.textContent = name === 'dex' ? '正在打开宝可梦图鉴…' : (opts.binder ? '正在打开卡牌背包…' : '正在打开卡牌藏馆…');
     this.loading.classList.remove('ready');
     this.loading.querySelector('.load-actions')?.remove();
     this.loading.classList.toggle('vault-wait', name === 'vault');
@@ -208,12 +206,6 @@ export class Pages {
         if (p === page || p.el.hidden) continue;
         p.el.hidden = true;
         if (p.app) p.app.hide();
-      }
-      app.returnLabel = returnLabel;
-      for (const button of page.shadow.querySelectorAll('#toGame,#btnReturnGame,#binderReturnGame,.vault-recovery button:last-child')) {
-        button.setAttribute('aria-label', returnLabel);
-        const label = button.querySelector('.to-cards-text') || button;
-        for (const n of label.childNodes) if (n.nodeType === 3 && n.textContent.trim().startsWith('返回')) n.textContent = returnLabel;
       }
       page.el.hidden = false;
       this.loading.classList.add('ready'); // 接下来由子页自己的加载界面接手
@@ -251,7 +243,7 @@ export class Pages {
       this.loadingText.textContent = '加载未完成，请检查网络';
       const actions = document.createElement('div');
       actions.className = 'load-actions';
-      for (const [label, fn] of [['重试', () => this.open(name, opts)], [returnLabel, () => this.close()]]) {
+      for (const [label, fn] of [['重试', () => this.open(name, opts)], ['返回牌局', () => this.close()]]) {
         const button = document.createElement('button');
         button.className = 'btn';
         button.textContent = label;
@@ -281,11 +273,7 @@ export class Pages {
     game.pageMode = null;
     game.paused = false;
     game.clockLast = performance.now();
-    if (game.lobby) {
-      game.lobby.root.inert = false;
-      game.lobby.refresh();
-    }
-    if (!game.lobby && redeal && shouldRedeal(game)) {
+    if (redeal && shouldRedeal(game)) {
       // 只在真正回到牌桌时开新局。子页面之间的跳转不发牌。
       void game.startRound(false);
     } else {

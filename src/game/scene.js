@@ -1,6 +1,6 @@
 // 第一人称 3D 牌桌场景：虚空星海 + 镜面地板 + 圆桌精灵球纹章 + 宝可梦座位适配 + 无游戏视差的静态卡牌
 import * as THREE from 'three';
-import { phoneScene } from '../../mobile/table.js?v=50';
+import { phoneScene } from '../../mobile/table.js?v=51';
 import { PhoneTable } from './phone-table.js?v=48';
 import { sfx } from '../lib/sfx.js';
 const modelRuntime = () => globalThis.__PK_MOBILE_LANDSCAPE

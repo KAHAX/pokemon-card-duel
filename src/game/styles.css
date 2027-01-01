@@ -3891,3 +3891,62 @@ html.ml-ios .play-banner .pb-main em { font-size: 15px; }
 .page-loading .load-actions { display:flex; gap:10px; }
 .page-loading:has(.load-actions) { flex-direction:column; }
 .page-loading:has(.load-actions) .spinner { display:none; }
+
+
+/* 发牌前共用牌桌和原有 HUD，只在牌局信息与操作区域内切换控件。 */
+body:not(.predeal) :is(#preTime,.pre-actions),
+body.predeal :is(.match-bar:not(#preTime), #handInfo, #bottomCards, .op-foot, .op-role, .op-bar, .op-desc, #handWrap),
+#preTime [hidden] { display: none !important; }
+#preTime {
+  pointer-events: auto !important;
+  color: #dedee7;
+  font-size: 12px;
+  white-space: nowrap;
+  letter-spacing: .06em;
+  background: rgba(6,9,18,.7);
+  border: 1px solid #ffffff30;
+  padding: 0 12px;
+  min-height: 34px;
+  align-items: center;
+}
+#chooseTime, #customTime { display: flex; align-items: center; gap: 8px; }
+#chooseTime, #turnDuration, #customTime button { cursor: pointer; }
+#chooseTime svg { color: #ffce83; }
+#preTime :is(select, input, button) {
+  background: transparent;
+  border: none;
+  color: #ffda94;
+  font: bold 13px var(--mono);
+  padding: 5px 2px;
+  color-scheme: dark;
+}
+#preTime select { max-width: 7em; }
+#preTime option { background: #12151e; color: #fff; }
+#preTime input { width: 5em; padding-left: 5px; background: #ffffff14; }
+#preTime button:hover { color: white; }
+.pre-actions {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  top: clamp(68%, calc(60% + 10vw), 76.5%);
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  white-space: nowrap;
+}
+#btnStart { min-width: 174px; }
+#btnStart:disabled { color: #fff2d9; background: #100e14c4; border-color: #ffda944a; }
+#btnStart:disabled .ico { display: none; }
+html.ml-land #preTime { min-height: 40px; font-size: 14px; }
+html.ml-land #preTime :is(select, input, button) { font-size: 15px; }
+html.ml-land .pre-actions { top: 74%; }
+html:not(.ml-land) body.predeal .to-links { bottom: clamp(24px, 5vh, 72px); }
+@media (max-aspect-ratio: 6/5) {
+  html:not(.ml-land) body.predeal .op-types { display: none; }
+  html:not(.ml-land) body.predeal .op-power { margin-top: 5px; }
+}
+@media (max-width: 879px) {
+  html:not(.ml-land) #preTime { top: 62px; }
+}
+@media (max-width: 680px) {
+  html:not(.ml-land) #preTime { padding: 0 6px; min-height: 30px; font-size: 11px; }
+}

@@ -44,7 +44,7 @@ function draw(host, rewards, first, summary = false) {
     }
   });
   if (first) {
-    const label = summary ? '图册点亮 +' + first : '图册首次点亮';
+    const label = summary ? '首次收集 ' + first + ' 款' : '首次收集';
     element(panel, 'div', 'reward-first', '✦  ' + label);
   }
   if (!rewards.length) return;

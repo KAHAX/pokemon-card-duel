@@ -60,8 +60,7 @@ class TableBase {
       return;
     }
     const w = post._W, h = post._H;
-    // The menu has its own fixed off-axis view. Never reuse it for a deal.
-    const key = w + '/' + h + '/' + camera.fov + '/' + camera.aspect + '/' + (camera.view?.enabled ? 'home' : 'play');
+    const key = w + '/' + h + '/' + camera.fov + '/' + camera.aspect;
     if (key !== this.key) {
       this.release();
       const depth = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
@@ -219,7 +218,7 @@ export const phoneScene = Base => class AndroidTable extends Base {
       this.camera.updateProjectionMatrix();
     }
     this.ultZoom = this.ultDim = 0;
-    if (!this.camera.view?.enabled) this.camTarget.y = tall ? .86 : .66;
+    this.camTarget.y = tall ? .86 : .66;
     this.camera.position.copy(this.camBase);
     this.camera.lookAt(this.camTarget);
     this.camera.updateMatrixWorld(true);
