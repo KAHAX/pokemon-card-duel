@@ -5,7 +5,7 @@ import { PACK_KEY, CAPTURE_KEY, appendPackCard, loadPack, loadCaptures, savePack
   countLocked, setCardLock, lootPool } from '../src/lib/collection.js';
 import { lockLimit, levelInfo, loadTrainer, saveTrainer, MAX_TOTAL_XP } from '../src/lib/trainer.js';
 import { loadCrystal, saveCrystal, addCrystalPoints, spendCrystalOrb } from '../src/lib/crystal.js';
-import { fateWinRate } from '../src/lib/strength.js';
+import { fateStats, fateWinRate, FATE_WINDOW } from '../src/lib/strength.js';
 import { entrance, shouldRedeal } from '../src/game/round-state.js';
 import { loadPack as vaultPack, matchStats as vaultStats } from '../vault/src/util.js';
 import { loadPack as gamePack, MATCH_KEY, loadMatches, saveMatches, addMatch, patchMatch, matchStats } from '../src/lib/util.js';
@@ -111,14 +111,41 @@ test('返回牌桌只重开已结束的对局，保留叫牌、进行中的手�
   }
 });
 
-test('胜率只统计旧存档里明确的胜负，随缘模式与战绩共用统计口径', () => {
+test('随缘前 3 局随机，第 4 至 10 局看累计，第 11 局起只看最近 10 局', () => {
+  assert.equal(FATE_WINDOW, 10);
+  const outcomes = [false, true, false, true, true, false, true, false, true, true, true, false];
+  const rates = [null, null, null, 1/3, 2/4, 3/5, 3/6, 4/7, 4/8, 5/9, 6/10, 7/10, 6/10];
+  for (let i = 0; i < rates.length; ++i) {
+    const results = fateStats(loadMatches());
+    assert.equal(results.total, Math.min(i, 10));
+    assert.equal(fateWinRate(results), rates[i], '第 ' + (i + 1) + ' 局匹配');
+    if (i < outcomes.length) addMatch({uid: i, mode: i % 2 ? 'casual' : 'fate', win: outcomes[i]});
+  }
+  assert.deepEqual(matchStats(), { wins: 7, losses: 5, total: 12 });
+  patchMatch(0, {win:true});
+  assert.equal(fateWinRate(fateStats(loadMatches())), .6);
+  patchMatch(11, {win:true});
+  assert.equal(fateWinRate(fateStats(loadMatches())), .7);
+});
+
+test('近十局跳过未知胜负，跨过列表上限后不混入更早的归档结果', () => {
+  const list = [{}, {win:'true'}, {win:1}, {win:null},
+    ...Array.from({length:56}, (_, i) => ({win:i<7}))];
+  const data = saveMatches({count:106, list, archivedWins:2, archivedLosses:44});
+  assert.deepEqual(matchStats(data), { wins:9, losses:93, total:102 });
+  assert.deepEqual(fateStats(data), { wins:7, losses:3, total:10 });
+  assert.equal(fateWinRate(fateStats(loadMatches())), .7);
+  assert.equal(fateWinRate(fateStats({count:200, list:[{}, {win:true}, {win:false}]})), null);
+});
+
+test('胜率只统计旧存档里明确的胜负，随缘模式与战绩都跳过未知对局', () => {
   assert.deepEqual(matchStats(), { wins: 0, losses: 0, total: 0 });
   const old = { v: 1, count: 105, list: [
     { win: true }, { win: false }, { win: false }, {}, { win: 0 }, { win: 'false' }, { win: null },
   ] };
   localStorage.setItem(MATCH_KEY, JSON.stringify(old));
   assert.deepEqual(matchStats(), { wins: 1, losses: 2, total: 3 });
-  assert.equal(fateWinRate(matchStats()), 1/3);
+  assert.equal(fateWinRate(fateStats(loadMatches())), 1/3);
   assert.equal(localStorage.getItem(MATCH_KEY), JSON.stringify(old));
   const updated = addMatch({ uid: 'now', win: true });
   assert.equal(updated.count, 106);
@@ -135,7 +162,7 @@ test('跨过 60 局后胜负继续累积，列表补写、反复存取及更正�
   assert.equal(data.list.length, 60);
   assert.equal(data.list[0].uid, 'new69');
   assert.deepEqual(matchStats(data), {wins:55, losses:75, total:130});
-  assert.equal(fateWinRate(matchStats(data)), 55/130);
+  assert.equal(fateWinRate(fateStats(data)), .5);
   assert.equal(patchMatch('new69', {captured:[{id:1}]}), true);
   assert.equal(patchMatch(1, {win:false}), false);
   saveMatches(loadMatches());

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { buildCards } from '../src/lib/data.js';
 import {
   strengthOf, starsText, strengthLabel, skillOfStars, stageOf, isLegendary, isMythical,
-  MODES, DEFAULT_MODE, MODE_KEYS, modeWeights, pickByStars, fateWinRate, FATE_RANDOM_GAMES,
+  MODES, DEFAULT_MODE, MODE_KEYS, modeWeights, pickByStars, fateWinRate, FATE_RANDOM_GAMES, FATE_HIGH_RATE,
 } from '../src/lib/strength.js';
 import { createDeck, shuffle, sortHand, parseCombo, canBeat, chooseAIMove, aiBid } from '../src/game/rules.js';
 
@@ -97,8 +97,6 @@ test('随缘按胜率连续调整，胜率相同不随场次数增加难度', ()
     const w = modeWeights('fate', {wins, total: 100});
     assert.ok(w.every(n => n > 0));
     assert.ok(Math.abs(w.reduce((a,b) => a + b, 0) - 1) < 1e-12);
-    const expected = w.reduce((sum, n, i) => sum + n * (i + 1), 0);
-    assert.ok(Math.abs(expected - (1.5 + .03 * wins)) < 1e-12);
     if (previous) {
       for (let i = 1; i < 5; i++) {
         const tail = weights => weights.slice(i).reduce((a,b) => a + b, 0);
@@ -112,12 +110,22 @@ test('随缘按胜率连续调整，胜率相同不随场次数增加难度', ()
   }
 });
 
+test('随缘对手在 60% 胜率时平均达到 4 星，超过 60% 仍有上升空间', () => {
+  assert.equal(FATE_HIGH_RATE, .6);
+  for (const [wins, target] of [[0,1.5], [4,3], [5,3.5], [6,4], [7,4.125], [10,4.5]]) {
+    const w = modeWeights('fate', {wins, total:10});
+    const mean = w.reduce((sum, n, i) => sum + n * (i + 1), 0);
+    assert.ok(Math.abs(mean - target) < 1e-12);
+    if (wins >= 6) assert.ok(w[3] + w[4] > .73);
+  }
+});
+
 test('真实图鉴两席抽取的平均星级与高星出现率均随胜率提升', () => {
   const pool = cards.map(c => ({id:c.id, stars:strengthOf(c).stars}));
   let avg = 0, high = 0;
-  for (const wins of [0, 1, 2, 3, 4]) {
+  for (const wins of [0, 2, 4, 5, 6, 7, 8, 10]) {
     const rng = mulberry(101);
-    const weights = modeWeights('fate', { wins, total:4 });
+    const weights = modeWeights('fate', { wins, total:10 });
     let sum = 0, hits = 0;
     for (let i = 0; i < 2000; i++) {
       const pair = pickByStars(pool, weights, rng, 2);

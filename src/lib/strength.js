@@ -110,11 +110,13 @@ export function strengthLabel(stars, max = 5) {
 // ================================================================== 难度模式
 // 模式只决定「按星级抽到对手的权重」（下标 0~4 = 1★~5★）；抽到谁，就由谁的星级决定它打牌的智力。
 export const FATE_RANDOM_GAMES = 3;
+export const FATE_WINDOW = 10;
+export const FATE_HIGH_RATE = 0.6;
 export const MODES = [
   { key: 'casual', name: '休闲', hint: '对手多是 1~2 星的小家伙' },
   { key: 'serious', name: '认真', hint: '对手多在 3~4 星' },
   { key: 'god', name: '现神', hint: '对手基本都是 4~5 星的神兽' },
-  { key: 'fate', name: '随缘', hint: `前 ${FATE_RANDOM_GAMES} 局随机，之后胜率越高，对手越强` },
+  { key: 'fate', name: '随缘', hint: `前 ${FATE_RANDOM_GAMES} 局随机 · 第 ${FATE_RANDOM_GAMES + 1}～${FATE_WINDOW} 局看累计 · 之后看近 ${FATE_WINDOW} 局` },
 ];
 export const DEFAULT_MODE = 'fate';
 export const MODE_KEYS = MODES.map((m) => m.key);
@@ -126,7 +128,18 @@ export function modeInfo(key) {
   return MODES.find((m) => m.key === key) || MODES[MODES.length - 1];
 }
 
-// 和对局记录共用已知胜负。旧存档可能只保留了总局数，不能把缺失的记录算作失败。
+// 明细按从新到旧排列。前 10 局内取全部已知结果，之后只取最近 10 个。
+// 不按局数或归档胜负推测顺序，旧存档里的未知结果也不占名额。
+export function fateStats(data) {
+  let total = 0, wins = 0;
+  for (const row of data?.list || []) {
+    if (typeof row?.win !== 'boolean') continue;
+    if (row.win) wins++;
+    if (++total === FATE_WINDOW) break;
+  }
+  return { wins, losses: total - wins, total };
+}
+
 export function fateWinRate({ wins, total } = {}) {
   if (!Number.isSafeInteger(total) || total < FATE_RANDOM_GAMES ||
       !Number.isSafeInteger(wins) || wins < 0 || wins > total) return null;
@@ -143,9 +156,13 @@ export function modeWeights(mode, stats) {
       const rate = fateWinRate(stats);
       if (rate === null) return [0.2, 0.2, 0.2, 0.2, 0.2];
 
-      // 星级 = 1 + Binomial(4, p)，平均星级随胜率从 1.5 平滑升至 4.5。
-      // 胜率 50% 时以 3 星为主，全胜或全败时仍有随机性。
-      const p = 0.125 + 0.75 * rate;
+      // 星级 = 1 + Binomial(4, p)。40% 对应 3 星，60% 对应 4 星，
+      // 超过 60% 仍逐步增强，全胜时平均 4.5 星，给低星保留出场机会。
+      const mean = rate > FATE_HIGH_RATE
+        ? 4 + 0.5 * (rate - FATE_HIGH_RATE) / (1 - FATE_HIGH_RATE)
+        : rate >= 0.4 ? 3 + (rate - 0.4) / (FATE_HIGH_RATE - 0.4)
+        : 1.5 + 1.5 * rate / 0.4;
+      const p = (mean - 1) / 4;
       const q = 1 - p;
       return [q ** 4, 4 * p * q ** 3, 6 * p ** 2 * q ** 2, 4 * p ** 3 * q, p ** 4];
     }
