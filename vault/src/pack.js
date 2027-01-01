@@ -1,5 +1,6 @@
 // 开包场景：环形卡包 → 单独观察 → 横向滑动撕开封口 → 逐张展示 8 张卡牌 → 汇总
 import { sfx } from '../../src/lib/sfx.js';
+import { PackLocks } from '../../src/lib/reward-lock.js?v=50';
 import { spendCrystalOrb, hasCrystalOrb } from '../../src/lib/crystal.js';
 import * as THREE from 'three';
 import {
@@ -208,6 +209,7 @@ function makeNode(card, tex, backTex, index) {
 export class PackScene {
   constructor(app) {
     this.app = app;
+    this.rewardLocks = new PackLocks(app.$('packUi'));
     this.glow = 1;
     this.bgDim = 1;
     this.state = 'idle';
@@ -352,6 +354,7 @@ export class PackScene {
 
   exit() {
     const { app } = this;
+    this.rewardLocks.reset();
     this._sessionToken++;
     app.galleryWindow.reset();
     this.drag = null;
@@ -834,6 +837,7 @@ export class PackScene {
   }
 
   _reset() {
+    this.rewardLocks.reset();
     this.cut = 0;
     this.away = 0;
     this.open = 0;
@@ -1479,6 +1483,7 @@ export class PackScene {
       });
     }
     const isNew = app.addOwned(card, rarity, rank, shiny);
+    this.rewardLocks.reveal(app.collection[app.collection.length - 1], card.name, this.cursor + 1);
     const info = RARITY[rarity];
     const badgeText = shiny
       ? `✦ SHINY UR · ${rank === '日' ? '闪光大王' : '闪光小王'}`
@@ -1505,6 +1510,7 @@ export class PackScene {
   _finish() {
     const { app } = this;
     this.state = 'summary';
+    this.rewardLocks.summary();
     sfx('on');
     this.auto = false;
     this.revealBtn = false;

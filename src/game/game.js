@@ -1,11 +1,12 @@
 // POKÉ CARD DUEL —— 第一人称 3D 三人斗地主主流程
 import * as THREE from 'three';
-import { GameScene, TIER_CFG } from './scene.js?v=49';
+import { GameScene, TIER_CFG } from './scene.js?v=50';
 import { loadDeck, resolveFaceDefs } from './card-baker.js?v=49';
 import { CaptureStage } from './capture-stage.js?v=49';
 import { buildCards, typeInfo, RARITY } from '../lib/data.js';
 import { drawHand } from '../../mobile/hand.js?v=48';
 import { entrance } from './round-state.js';
+import { createTurnTimer } from './timing.js?v=50';
 import { loadCaptures, saveCaptures, lootPool } from '../lib/collection.js';
 import { loadMatches, addMatch, patchMatch, loadMode, saveMode, loadPack, savePack, loadStore, saveStore } from '../lib/util.js?v=43';
 import { strengthOf, strengthLabel, starsText, modeInfo, modeWeights, pickByStars, isDivine, MODES, DEFAULT_MODE, MODE_KEYS, fateProgress, FATE_RAMP } from '../lib/strength.js';
@@ -18,7 +19,10 @@ import { skillOf } from './skills.js?v=3';
 import { quoteFor } from './quotes.js?v=2';
 import { sfx, startWithSound, setCardViewing } from '../lib/sfx.js';
 import { bgm } from '../lib/bgm.js?v=43';
-import { Pages } from './pages.js?v=49';
+import { Pages } from './pages.js?v=50';
+import { Lobby } from './lobby.js?v=50';
+import { syncAlbum, unlockAlbum } from '../lib/album.js?v=50';
+import { showCaptureLock } from '../lib/reward-lock.js?v=50';
 import {
   createDeck, shuffle, dealDeck, sortHand, sortAsc, parseCombo, canBeat, chooseAIMove, aiBid, hintMove,
   springMultiplier, COMBO_NAMES, RANK_LABELS,
@@ -75,7 +79,7 @@ class Game {
     this.pendingBid = null;
     this.pendingPlay = null;
     this.pendingCapture = null;
-    this.turnTimer = null; // { kind: 'bid'|'play', token, total: 15, left: 15, lastSec: 15 }
+    this.turnTimer = null;
     // 牌局结束、等待玩家点「继续」才进入结算
     this.pendingContinue = null;
     // 亮出来的对面底牌：[{ side, pid, strip, cards }]，窗口尺寸变化时重新排位
@@ -129,9 +133,8 @@ class Game {
   // ================================================================== 启动
   async boot() {
     try {
-      // 游戏默认开局始终为「随缘」模式（BGM 已在 index.html 顶部抢先启动，避免重复打断同曲起播）
-      this.mode = DEFAULT_MODE;
-      saveMode(DEFAULT_MODE);
+      const saved = loadMode();
+      this.mode = MODE_KEYS.includes(saved) ? saved : DEFAULT_MODE;
       bgm.setScene('duel');
       this.matchCount = loadMatches().count;
       this.trainer = loadTrainer();
@@ -157,28 +160,16 @@ class Game {
       if (!globalThis.__PK_MOBILE_LANDSCAPE) await bgm.readyOnce?.(280);
       this.scene = new GameScene($('stage'));
       this.scene.quality.mount(document.querySelector('.top-actions'), $('btnRules'));
-      this.warmOpponents();
       this.captureStage = new CaptureStage($('captureCanvas'));
       this.bindUI();
       this.bindZoneLimits();
       this.updateOppPanelScale();
 
-      this.setBoot(0.18, globalThis.__PK_MOBILE_LANDSCAPE ? '正在读取手牌…' : '烘焙卡牌贴图（牌局阶段关闭视差）…');
-      const defs = resolveFaceDefs(this.cards);
-      this.faceCardByKey = new Map(defs.map((d) => [d.key, d.card]));
-      const deck = await loadDeck(defs, (i, n, f) => {
-        const nm = f.card ? f.card.name : f.key;
-        this.setBoot(0.18 + 0.5 * (i / n), `${globalThis.__PK_MOBILE_LANDSCAPE ? '读取牌面' : '烘焙牌面'} ${Math.min(i + 1, n)} / ${n} · ${nm}`);
-      });
-      this.faces = deck.faces;
-      this.back = deck.back;
-      this.sharedFrames = deck.sharedFrames;
-      if (!this.faces.size) throw new Error('卡面贴图烘焙失败');
-      this.scene.setCardTextures(this.faces, this.back);
+      this.state.phase = 'lobby';
+      this.lobby = new Lobby(this);
       this.startLoop();
-
-      this.setBoot(0.82, '随机抽取两位宝可梦对手，正在入座…');
-      await this.startRound(true);
+      this.setBoot(1, '准备就绪');
+      this.hideBoot();
     } catch (err) {
       console.error('[game] 启动失败', err);
       const el = $('bootStatus');
@@ -200,15 +191,60 @@ class Game {
     boot.classList.add('done');
     setTimeout(() => {
       boot.classList.add('hidden');
-      // 牌局可以玩了：开始盯着空闲时间，到点在后台预加载图鉴 / 卡牌藏馆
       this.pages.gameReady();
-      if (!globalThis.__PK_MOBILE_LANDSCAPE) {
-        const prepare = () => this.captureStage.init(this.sharedFrames)
-          .catch(err => console.warn('[capture] 预编译失败', err));
-        if (window.requestIdleCallback) requestIdleCallback(prepare, { timeout: 3000 });
-        else setTimeout(prepare, 500);
-      }
+      // 不让发牌准备阻塞收藏入口，收藏玩家无需等待对手入座。
+      const warm = () => {
+        if (!this.lobby || this.pageMode || document.hidden || navigator.connection?.saveData) return;
+        this.warmOpponents();
+        this.ensureDeck().catch(err => console.warn('[game] 牌面预热失败', err));
+      };
+      if (window.requestIdleCallback) requestIdleCallback(warm, { timeout: 1800 });
+      else setTimeout(warm, 500);
     }, 720);
+  }
+
+  ensureDeck() {
+    if (!this.deckPromise) this.deckPromise = this.prepareDeck().catch(err => {
+      this.deckPromise = null;
+      throw err;
+    });
+    return this.deckPromise;
+  }
+
+  async prepareDeck() {
+    const defs = resolveFaceDefs(this.cards);
+    this.faceCardByKey = new Map(defs.map(d => [d.key, d.card]));
+    const deck = await loadDeck(defs, (i, n) => this.lobby?.progress(i, n));
+    if (!deck.faces.size || !deck.back) throw new Error('卡面贴图加载失败');
+    this.faces = deck.faces;
+    this.back = deck.back;
+    this.sharedFrames = deck.sharedFrames;
+    this.scene.setCardTextures(this.faces, this.back);
+    if (!globalThis.__PK_MOBILE_LANDSCAPE) {
+      const prepare = () => this.captureStage.init(this.sharedFrames)
+        .catch(err => console.warn('[capture] 预编译失败', err));
+      if (window.requestIdleCallback) requestIdleCallback(prepare, { timeout: 3000 });
+      else setTimeout(prepare, 500);
+    }
+  }
+
+  async begin() {
+    if (!this.lobby || this.lobby.busy || this.pageMode) return;
+    this.lobby.setBusy(true);
+    startWithSound();
+    try {
+      this.warmOpponents();
+      await this.ensureDeck();
+      this.lobby.progress(1, 1);
+      await this.startRound(true);
+    } catch (err) {
+      console.error('[game] 开局失败', err);
+      if (this.lobby) {
+        this.state.phase = 'lobby';
+        this.scene.holdIntro = false;
+        this.lobby.setBusy(false);
+      } else this.toast('开局失败，请重新开局');
+    }
   }
 
   // 可暂停的等待：打开图鉴 / 藏馆 / 收复展示台时，AI 思考与演出计时也会暂停
@@ -540,7 +576,12 @@ class Game {
           return;
         }
         this.scene.tuneQuality(rawDt);
+        this.lobby?.update(dt, this.time);
         this.scene.update(dt, this.time);
+        if (this.lobby) {
+          requestAnimationFrame(frame);
+          return;
+        }
         if (!this.nextLabel || now >= this.nextLabel || (phone && !this.scene.restCamera)) {
           this.updateFanBadges();
           this.nextLabel = now + (phone ? 66 : 30);
@@ -550,7 +591,7 @@ class Game {
           this.updateBubblePositions();
         }
         this.tickBanter();
-        this.tickTurnTimer(dt);
+        this.tickTurnTimer(Math.min(1, Math.max(0, rawDt)));
       }
       requestAnimationFrame(frame);
     };
@@ -724,14 +765,8 @@ class Game {
     if (!plan) {
       this.scene.holdIntro = false;
       if (first) {
-        this.setBoot(.82, '对手模型加载超时，点击这里重试');
-        const retry = $('bootStatus');
-        retry.style.pointerEvents = 'auto';
-        retry.onclick = () => {
-          retry.onclick = null;
-          this.setBoot(.82, '正在重新加载对手…');
-          void this.startRound(true);
-        };
+        s.phase = 'lobby';
+        this.lobby.setBusy(false);
       } else {
         this.updateChips('待重试', 1, null);
         this.setHandInfo('模型加载超时，请点击右上角重新开局', '');
@@ -762,9 +797,8 @@ class Game {
     this.warmOpponents();
 
     if (first) {
-      this.setBoot(1, '准备就绪');
-      startWithSound();
-      this.hideBoot();
+      this.lobby.dispose();
+      this.lobby = null;
       if (!phone) await this.sleep(.28);
       if (token !== s.token) return;
     }
@@ -811,7 +845,7 @@ class Game {
 
   async restart() {
     // 收复演出 / 冲印展示进行中不打断；收复完成（结果弹窗已出）后「再来一局」必须能重新开局
-    if (this.captureBusy || this.openingPair || !this.back) return;
+    if (this.lobby || this.captureBusy || this.openingPair || !this.back) return;
     const now = performance.now();
     if (now - this.lastRestartAt < 400) return;
     this.lastRestartAt = now;
@@ -967,7 +1001,7 @@ class Game {
       this.pendingBid = { resolve, kind, token };
       if (!this.paused) sfx('hint', .83);
       this.showBidActions(kind);
-      this.startTurnTimer('bid', token, 15);
+      this.startTurnTimer('bid', token);
       if (kind === 'call') {
         this.setHandInfo('轮到你叫地主', '叫地主后其他人可以抢；没人抢时你成为地主，倍数 ×1');
       } else {
@@ -1195,7 +1229,7 @@ class Game {
       this.pendingPlay = { resolve, prev, token };
       if (!this.paused) sfx('yourTurn');
       this.showPlayActions(!!prev);
-      this.startTurnTimer('play', token, 15);
+      this.startTurnTimer('play', token);
       this.updateSelectionState();
     });
   }
@@ -1324,9 +1358,12 @@ class Game {
     pending.resolve(null);
   }
 
-  // ---------- 15 秒抢地主 / 出牌倒计时 ----------
-  startTurnTimer(kind, token, seconds = 15) {
-    this.turnTimer = { kind, token, total: seconds, left: seconds, lastSec: seconds };
+  // ---------- 叫地主 / 抢地主 / 出牌倒计时 ----------
+  startTurnTimer(kind, token, seconds) {
+    this.turnTimer = createTurnTimer(kind, token, seconds);
+    if (!this.turnTimer) return this.stopTurnTimer();
+    const el = $('turnTimer');
+    if (el) el.title = `操作倒计时（${this.turnTimer.total} 秒）`;
     this.renderTurnTimer();
   }
 
@@ -1589,6 +1626,7 @@ class Game {
 
   // 输牌结算：按规矩从卡包里随机拿走 SR / UR 卡并立刻落盘，返回 [{ pid, name, card | null }]（card 为 null = 没抢到）
   takeLoot(winner) {
+    syncAlbum();
     const s = this.state;
     const takers = s.landlord === 0 ? [1, 2] : [s.landlord];
     takers.sort((a, b) => (b === winner ? 1 : 0) - (a === winner ? 1 : 0)); // 赢家先挑
@@ -2529,6 +2567,10 @@ class Game {
   syncDuelBgm(opts = {}) {
     if (this.pageMode) return;
     bgm.setScene('duel');
+    if (this.lobby) {
+      bgm.setTrack('duel-casual');
+      return;
+    }
     const opp = [this.state?.players?.[1]?.mon, this.state?.players?.[2]?.mon];
     const intro = opts.intro || entrance(opp, this.starById, this.mode);
     bgm.setTrack(intro.track, { restart: !!opts.newRound && intro.bosses.length > 0 });
@@ -2542,6 +2584,7 @@ class Game {
     this.hideModeMenu();
     const label = $('modeName');
     if (label) label.textContent = modeInfo(key).name;
+    if (this.lobby) return;
     this.syncDuelBgm();
     this.toast(`难度已切换为「${modeInfo(key).name}」· 下一局生效`, 2200);
   }
@@ -2639,6 +2682,7 @@ class Game {
     const arr = loadCaptures();
     arr.push(rec);
     if (!saveCaptures(arr)) this.toast('本地存储不可用，未能保存收服记录');
+    else Object.defineProperty(rec, 'albumFirst', { value: unlockAlbum(rec.id) });
   }
 
   async startCaptureFlow() {
@@ -2695,7 +2739,7 @@ class Game {
       this.renderFanBadges();
       this.currentCapId = p.mon.id;
       this.captureIndex = { index: i, total: targets.length };
-      if (card) await this.showCaptureStage(card, rank, i, targets.length, crysRes, isShiny);
+      if (card) await this.showCaptureStage(card, rank, i, targets.length, crysRes, isShiny, rec);
     }
     s.capturedList = records;
     s.phase = 'captured';
@@ -2709,8 +2753,9 @@ class Game {
     this.showCapturedResult();
   }
 
-  async showCaptureStage(card, rank, index, total, crysRes = null, shiny = false) {
+  async showCaptureStage(card, rank, index, total, crysRes = null, shiny = false, rec = null) {
     const layer = $('captureLayer');
+    showCaptureLock(layer, rec);
     const idxEl = $('capIndex');
     const isLast = index >= total - 1;
     // 多只收复时，前几只只提供「下一只」；最后一只才允许直接打开卡牌藏馆

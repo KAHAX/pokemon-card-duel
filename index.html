@@ -10,8 +10,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="宝可梦斗地主" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<link rel="stylesheet" href="./src/game/styles.css?v=49" />
+<link rel="stylesheet" href="./src/game/styles.css?v=50" />
 <link rel="stylesheet" href="./assets/boot/boot.css" />
+<link rel="stylesheet" href="./src/game/lobby.css?v=50" />
+<link rel="stylesheet" href="./src/lib/reward-lock.css?v=50" />
 <link rel="preload" as="audio" media="(pointer: fine)" href="./assets/bgm/duel-casual.mp3" crossorigin />
 <script src="./src/lib/mobile-landscape.js?v=48"></script>
 <script type="importmap">
@@ -23,7 +25,7 @@
 }
 </script>
 </head>
-<body class="game">
+<body class="game at-home">
 <script type="module">
   import { bgm } from './src/lib/bgm.js?v=43';
   bgm.setScene('duel');
@@ -31,8 +33,40 @@
 </script>
 <canvas id="stage" aria-label="3D 圆桌牌局"></canvas>
 
-<!-- 顶栏放在 #hud 之外（#hud 自己是一个 z-index:10 的层叠上下文，留在里面就抬不到结算遮罩之上）：
-     结算弹窗打开时 body.result-open .topbar 把顶栏提到遮罩上面，右上角「重新开局 / 规则」才点得到 -->
+<main id="lobby" aria-label="主菜单">
+  <div class="home-top">
+    <div class="home-mark"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2 18a18 18 0 0 1 36 0" fill="currentColor"/><circle cx="20" cy="20" r="7.5" fill="#0c1021" stroke="currentColor" stroke-width="1.8"/><circle cx="20" cy="20" r="3.2" fill="currentColor"/></svg>POKÉ CARD DUEL</div>
+    <button id="homeSettings" type="button" aria-expanded="false" aria-controls="homePrefs"><svg viewBox="0 0 24 24"><path d="m9 3 1-1h4l1 3 2 1 3-.4 2 4-2.1 2v2L22 15l-2.5 4-3-.5-2 1L14 22h-4l-1-3-2-1-3 .6-2-4L4 13v-2L2 9l2-4 3 .7L9 5Z"/><circle cx="12" cy="12" r="3.5"/></svg>游戏设置</button>
+    <section id="homePrefs" hidden aria-label="游戏设置">
+      <div><strong>游戏设置</strong><button id="homeDismiss" aria-label="关闭设置">×</button></div>
+      <label>渲染画质<select id="homeQuality"><option value="auto">自动</option><option value="low">流畅</option><option value="medium">均衡</option><option value="high">高画质</option><option value="ultra">最高画质</option></select></label>
+      <label>背景音乐<button type="button" id="homeMusic" role="switch"></button></label>
+      <button type="button" id="homeRules">玩法规则 <span>↗</span></button>
+    </section>
+  </div>
+  <div class="home-body">
+    <div class="home-kicker"><i></i> 3D 卡牌对战 <i></i></div>
+    <h1>宝可梦<span>斗地主</span></h1>
+    <div class="home-options">
+      <label><svg viewBox="0 0 24 24"><path d="M4 19v-4m8 4V9m8 10V4" stroke-width="3"/></svg>难度<select id="homeMode" aria-label="难度选择"></select></label>
+      <label><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>思考时间<select id="homeTime" aria-label="思考时间"></select></label>
+    </div>
+    <form id="homeCustom" hidden>
+      <label>思考时间 <input type="number" inputmode="numeric" required min="1" max="300" step="1" id="homeSeconds" aria-label="自定义秒数"> 秒</label>
+      <button id="homeCancel" type="button">取消</button>
+      <button type="submit">确定</button>
+    </form>
+    <button id="homeStart" type="button"><span aria-live="polite">开始牌局</span><svg viewBox="0 0 30 24"><path d="M3 12h23m-9-9 9 9-9 9"/></svg></button>
+    <nav aria-label="探索与收藏">
+      <button id="homeVault"><svg viewBox="0 0 36 36"><path d="m11 28-5 1L1 10l12-3m11 0 11 3-5 19-5-1"/><rect x="10.5" y="5" width="15" height="26" rx="2" fill="#19213a"/><path d="M18 11q0 7 5 7-5 0-5 7 0-7-5-7 5 0 5-7" fill="currentColor" stroke-width="1"/></svg><span>卡牌藏馆</span></button>
+      <button id="homeDex"><svg viewBox="0 0 36 36"><rect x="5" y="3" width="26" height="30" rx="3"/><path d="M5 11h9l3-3h14M5 25h26m-8 4h3"/><circle cx="11" cy="7" r="1.6" fill="currentColor"/><circle cx="18" cy="18" r="4.5"/><path d="M14 18h8"/></svg><span>宝可梦图鉴</span></button>
+      <button id="homeAlbum"><svg viewBox="0 0 36 36"><path d="M18 10C13 6 8 6 3 7v21c5-1 10-1 15 2 5-3 10-3 15-2V7c-5-1-10-1-15 3v20"/><path d="M8 13l5 1m-5 4 5 1m10-4 5-1m-5 6 5-1"/></svg><span>收藏图册</span></button>
+    </nav>
+  </div>
+  <div class="home-foot"><span id="homeTrainer"></span><i></i><span>图册 <b id="homeCount"></b></span></div>
+  <div class="home-caption" hidden><i>ϟ</i><span>皮卡丘<small>NO. 025　PIKACHU</small></span></div>
+</main>
+<!-- 顶栏放在 #hud 之外，让结算时的重新开局按钮仍可用。 -->
 <header class="topbar">
   <div class="brand">
     <span class="brand-ball" aria-hidden="true">
@@ -149,14 +183,14 @@
     <span id="handInfoSub"></span>
   </div>
 
-  <!-- 出牌 / 叫地主按钮 + 15 秒倒计时环 -->
+  <!-- 出牌 / 叫地主按钮 + 操作倒计时环 -->
   <div id="actions" class="actions">
-    <div id="turnTimer" class="turn-timer hidden" aria-live="off" title="操作倒计时（15秒）">
+    <div id="turnTimer" class="turn-timer hidden" aria-live="off" title="操作倒计时（30秒）">
       <svg class="tt-ring" viewBox="0 0 36 36" aria-hidden="true">
         <circle class="tt-track" cx="18" cy="18" r="15"/>
         <circle class="tt-arc" id="turnTimerArc" cx="18" cy="18" r="15" stroke-dasharray="94.25" stroke-dashoffset="0"/>
       </svg>
-      <b id="turnTimerSec">15</b>
+      <b id="turnTimerSec">30</b>
     </div>
     <div class="action-group" id="playActions">
       <button id="btnHint" class="act-btn ghost" type="button">
@@ -333,6 +367,7 @@
       <section>
         <h4>三人斗地主</h4>
         <p>一副 54 张牌，每人 17 张，留 3 张底牌。随机首家开始「叫地主 / 抢地主」，每次抢地主倍数 ×2；连续两家不抢则最后叫 / 抢者成为地主并拿走 3 张底牌，地主先出牌。</p>
+        <p>叫地主、抢地主和出牌共用主页的思考时间，默认 30 秒，可以自定义 1 至 300 秒或选择不限时。</p>
       </section>
       <section>
         <h4>牌型</h4>
@@ -344,7 +379,9 @@
       </section>
       <section class="rules-capture">
         <h4>卡牌保护</h4>
-        <p>在卡牌背包点锁形图标可保护单张卡。败局只会失去未锁定的 SR 或 UR 卡，N 和 R 卡始终安全。见习训练家可锁 1 张，传说大师最多可锁 6 张。</p>
+        <p>收服或开包获得 SR、UR 时即可锁定，也可以在背包里逐张管理。败局只会失去未锁定的 SR 或 UR 卡，N 和 R 卡始终安全。见习训练家可锁 1 张，传说大师最多可锁 6 张。</p>
+        <h4>收藏图册</h4>
+        <p>收服或开包首次获得某种宝可梦，就会点亮它的剪影。输掉卡牌后图册依然保留记录。图鉴和藏馆的预览全部开放。</p>
         <h4>精灵球收复</h4>
         <p>你是地主并获胜：可以用精灵球依次收复两位对手宝可梦，它们会化为 <b>UR 传说卡</b>。对手是地主、你作为农民获胜：可以收复那只地主宝可梦。收复得到的 UR 卡在「卡牌藏馆」里可查看完整视差与 3D 模型。</p>
       </section>
@@ -438,6 +475,6 @@
 
 <div id="crt" class="crt" aria-hidden="true"><i></i></div>
 
-<script type="module" src="./src/game/game.js?v=49"></script>
+<script type="module" src="./src/game/game.js?v=50"></script>
 </body>
 </html>

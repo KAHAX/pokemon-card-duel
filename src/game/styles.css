@@ -1204,7 +1204,7 @@ body.result-open .topbar { z-index: 85; }
   gap: 12px;
   pointer-events: none;
 }
-/* 15 秒抢地主 / 出牌倒计时圆环 */
+/* 叫抢地主和出牌共用思考时间设置 */
 .turn-timer {
   position: relative;
   flex: none;
@@ -3783,6 +3783,7 @@ html.ml-land .result-actions {
   grid-area: actions; align-self: end; flex-wrap: nowrap; gap: 16px; margin: 0;
   pointer-events: auto; touch-action: manipulation;
 }
+html.ml-land .cap-hint { display: none; }
 html.ml-land .result-actions .btn { height: 48px; min-width: 182px; font-size: 16px; border-radius: 10px; }
 html.ml-land body.result-open #pkBgmDock { visibility: hidden; }
 

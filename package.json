@@ -8,6 +8,6 @@
     "serve": "python serve.py 8127",
     "mobile:fit": "node scripts/build-phone-fit.mjs",
     "offline:build": "node scripts/build-offline.mjs",
-    "test": "node --test tests/rules.test.mjs tests/strength.test.mjs tests/mobile.test.mjs tests/offline.test.mjs tests/transfer.test.mjs tests/progression.test.mjs tests/card-back.test.mjs tests/vault-loading.test.mjs"
+    "test": "node --test tests/rules.test.mjs tests/strength.test.mjs tests/mobile.test.mjs tests/offline.test.mjs tests/transfer.test.mjs tests/progression.test.mjs tests/card-back.test.mjs tests/vault-loading.test.mjs tests/timing.test.mjs tests/album.test.mjs tests/reward-lock.test.mjs"
   }
 }

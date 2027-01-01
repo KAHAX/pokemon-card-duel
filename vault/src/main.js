@@ -19,6 +19,8 @@ import { PhoneFrames } from '../../mobile/frame-budget.js';
 import { PhonePrints } from './phone-prints.js?v=47';
 import { CrystalHud } from './crystal-hud.js';
 import { UI } from './ui.js?v=49';
+import { Album } from './album.js?v=50';
+import { syncAlbum, unlockAlbum } from '../../src/lib/album.js?v=50';
 import { Binder, createOffRenderer } from './binder.js?v=49';
 import { clamp, lerp, damp, smoothDamp, smoothstep, wrapDiff, mod, ease, Tweens, loadStore, saveStore, mixHex } from './util.js?v=43';
 import { CAPTURE_KEY, PACK_KEY, loadPack, loadCaptures, appendPackCard } from '../../src/lib/collection.js';
@@ -121,6 +123,8 @@ class App {
     this.pack = null;
     this.model3d = null;
     this.binder = new Binder(this);
+    this.album = new Album(this);
+    syncAlbum();
     this.galleryWindow = new GalleryWindow(this);
     this.quality = createRenderQuality('vault');
     this.quality.mount(this.root.querySelector('.top-actions'), this.$('btnReturnGame'));
@@ -226,7 +230,7 @@ class App {
       }
     }
     if (this.galleryReady && this.index >= 0) this.applyIndex(this.index, true);
-    if (this.binderOpen && !this.opening) this.binder.render();
+    if (this.binderOpen && !this.opening && !this.album.isOpen) this.binder.render();
   }
 
   // 轻量段：数据、收藏记录、卡面资源、收藏页缩略图。卡包按钮只需要这一段。
@@ -364,14 +368,15 @@ class App {
   }
 
   start() {
-    return this.open({ focus: this.params.has('focus'), binder: this.params.has('binder') });
+    return this.open({ focus: this.params.has('focus'), binder: this.params.has('binder'), album: this.params.has('album') });
   }
 
   // Shared by direct URLs, the game, dex, binder and return from a pack.
   async open(opts = {}) {
     const id = ++this.openId;
     const current = () => this.openId === id;
-    const warm = this.galleryReady || (opts.binder && this.lightReady);
+    const light = opts.binder || opts.album;
+    const warm = this.galleryReady || (light && this.lightReady);
     this.opening = true;
     this.galleryWindow.reset();
     this.drag = null;
@@ -383,10 +388,11 @@ class App {
     try {
       await nextFrame();
       if (!current()) return false;
-      await (opts.binder ? this.loadLight() : this.loadGallery());
+      await (light ? this.loadLight() : this.loadGallery());
       if (!current()) return false;
       if (this.binderOpen) {
         this.binderOpen = false;
+        this.album.close();
         this.binder.close();
         this.ui.setBinder(false);
       }
@@ -396,14 +402,14 @@ class App {
         this.ui.setMode('gallery', this.panelOpen);
         this.ui.setHint(GALLERY_HINT);
       }
-      if (this.mode === 'focus' && (opts.id != null || opts.gallery || opts.binder)) this.exitFocus();
+      if (this.mode === 'focus' && (opts.id != null || opts.gallery || light)) this.exitFocus();
       if (this.manual) this.syncFromStore();
       this.assets.beginFrame();
       this.ui.progress(.6, '正在准备卡牌…');
-      if (opts.binder) {
+      if (light) {
         this.binderOpen = true;
         this.ui.setBinder(true);
-        await this.binder.open(p => {
+        await (opts.album ? this.album : this.binder).open(p => {
           if (current()) this.ui.progress(.60 + p * .34);
         });
       } else if (opts.pack) {
@@ -456,6 +462,7 @@ class App {
       }
       if (warm) this.boot.hide(true);
       else this.ui.bootDone();
+      if (opts.album) this.album.reveal();
       return true;
     } catch (err) {
       if (!current()) return false;
@@ -747,6 +754,7 @@ class App {
     // 卡包落盘：切到图鉴 / 刷新网页都还在
     this.packItems.push(entry);
     if (!appendPackCard(entry)) this.ui.setHint('本地存储不可用，未能保存新卡牌');
+    else Object.defineProperty(entry, 'albumFirst', { value: unlockAlbum(card.id) });
     this.persist();
     this.updateOwned();
     return isNew;
@@ -878,7 +886,7 @@ class App {
 
   async enterPack() {
     if (!this.pack) {
-      const { PackScene } = await import('./pack.js?v=49');
+      const { PackScene } = await import('./pack.js?v=50');
       this.pack = new PackScene(this);
     }
     if (this.mode === 'focus') this.exitFocus();
@@ -1032,7 +1040,7 @@ class App {
   }
 
   onWheel(e) {
-    if (this.opening) return;
+    if (this.opening || this.album.isOpen) return;
     // 鼠标在参数面板上：滚轮滚动面板内容，不切换卡牌。
     // 嵌在 Shadow DOM 里时，事件到宿主这一层已经被重定向成宿主元素，所以取 composedPath 的第一个（真正的目标）。
     const t = (e.composedPath && e.composedPath()[0]) || e.target;
@@ -1087,7 +1095,7 @@ class App {
     const k = e.key;
     const N = this.cards.length;
     if (this.binderOpen) {
-      if (k === 'Escape') this.binder.back();
+      if (k === 'Escape') this.album.isOpen ? this.open({ gallery: true }) : this.binder.back();
       return;
     }
     if (this.mode === 'pack') {
@@ -1337,6 +1345,7 @@ class App {
   // 隐藏：停掉帧循环，资源留在内存里，下次 show() 直接接着画
   hide() {
     ++this.openId;
+    this.album.close();
     this.opening = false;
     this.galleryWindow.reset();
     if (this.active) setCardViewing(false);

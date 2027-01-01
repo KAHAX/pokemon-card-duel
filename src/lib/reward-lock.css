@@ -1,0 +1,95 @@
+/* 收服与开包共用的保护控件。避开右上角的稀有度 / 水晶球。 */
+.reward-lock {
+  position: absolute;
+  top: 58px;
+  right: 28px;
+  z-index: 44;
+  display: grid;
+  justify-items: end;
+  gap: 7px;
+  pointer-events: none;
+  font-size: 12px;
+  line-height: 1.3;
+}
+.pack-ui .reward-lock { top: 147px; }
+/* 汇总时右上方是本包的最后几张稀有卡，改用已清空的开包提示区。 */
+@media (min-width: 920px) {
+  .pack-ui .reward-summary { top: 83px; right: 50%; transform: translateX(50%); justify-items: center; }
+}
+.reward-lock .reward-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 37px;
+  padding: 0 13px;
+  color: #ffe3a4;
+  background: linear-gradient(125deg, #392e20, #13131df5 73%);
+  border: 1px solid #ebc679a6;
+  border-radius: 9px;
+  font: inherit;
+  font-weight: 650;
+  letter-spacing: .06em;
+  cursor: pointer;
+  white-space: nowrap;
+  pointer-events: auto;
+  touch-action: manipulation;
+  box-shadow: inset 0 1px 0 #ffffff18, 0 4px 15px #0005;
+  transition: color .15s, border-color .15s, transform .15s;
+}
+.reward-button small { padding-left: 8px; border-left: 1px solid #ffecbf59; color: inherit; font-size: .92em; opacity: .85; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+.reward-button small:empty, .reward-status:empty, .reward-list[hidden] { display: none; }
+.reward-button[aria-pressed="true"] {
+  color: #9dffe1;
+  background: linear-gradient(125deg, #124043, #091922f5);
+  border-color: #62e6cab0;
+}
+.reward-button[aria-expanded]::after { content: '⌄'; }
+.reward-button[aria-expanded="true"]::after { transform: rotate(180deg); }
+.reward-button:hover, .reward-button:focus-visible { border-color: currentColor; }
+.reward-button:active { transform: scale(.97); }
+.reward-button:disabled { opacity: .55; cursor: default; }
+.reward-first, .reward-status {
+  color: #c5f5ff;
+  font-size: 11px;
+  padding: 5px 9px;
+  border-radius: 5px;
+  background: #080d1ded;
+  text-shadow: 0 0 10px #53e4ff91;
+  letter-spacing: .06em;
+}
+.reward-first { order: 1; }
+.reward-status { order: 2; color: #ffefcc; }
+.reward-list {
+  max-height: min(330px, 42vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  pointer-events: auto;
+  background: #0d111bf7;
+  padding: 6px 13px;
+  border-radius: 12px;
+  border: 1px solid #eddba13b;
+  box-shadow: 0 10px 35px #0008;
+}
+.reward-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.reward-card { font-weight: 500; color: #f3e5c4; background: #0b0e17eb; padding: 6px; border-radius: 4px; }
+.reward-list .reward-card { background: none; padding: 0; }
+.reward-list .reward-row { padding: 6px 0; }
+.reward-list .reward-row + .reward-row { border-top: 1px solid #ffffff12; }
+@media (max-width: 760px) {
+  .reward-lock { right: 16px; }
+  .reward-lock > .reward-row { flex-direction: column-reverse; align-items: flex-end; gap: 6px; }
+}
+html.ml-land .reward-lock { right: 14px; }
+html.ml-land .pack-ui .reward-lock { top: 132px; }
+html.ml-land .pack-ui .reward-summary { top: 62px; right: 50%; transform: translateX(50%); justify-items: center; }
+html.ml-land .reward-summary > .reward-row { flex-direction: row; align-items: center; }
+html.ml-land .reward-button { min-height: 42px; font-size: 14px; }
+html.ml-land .reward-card, html.ml-land .reward-status, html.ml-land .reward-first { font-size: 13px; }
+@media (prefers-reduced-motion: no-preference) {
+  .reward-first { animation: reward-spark .68s ease-out; }
+}
+@keyframes reward-spark {
+  from { transform: translateY(-3px); color: #fff; box-shadow: 0 0 17px #7ae9ff85; }
+}
