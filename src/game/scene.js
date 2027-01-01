@@ -8,8 +8,8 @@ const modelRuntime = () => globalThis.__PK_MOBILE_LANDSCAPE
   : import('../../mobile/runtime.js?v=45');
 const seatPan = side => side === 'left' ? -.5 : side === 'right' ? .5 : 0;
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { PostFX } from '../lib/post.js?v=49';
-import { createRenderQuality, touchRenderer } from '../lib/render-quality.js?v=49';
+import { PostFX } from '../lib/post.js?v=52';
+import { createRenderQuality, touchRenderer } from '../lib/render-quality.js?v=52';
 import { COMMON } from '../lib/shaders.js';
 import { clamp, lerp, damp, ease } from '../lib/util.js?v=43';
 import {

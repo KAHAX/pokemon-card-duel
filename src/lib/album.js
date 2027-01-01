@@ -111,6 +111,21 @@ export function markAlbumSeen(keys) {
   if (album.fresh.size !== before) saveAlbum(album);
 }
 
+// 仅影响陈列。保留每款点亮记录；从未获得过的宝可梦只借用普通 UR 日卡作灰色预览。
+// 各组分别排序，以免反向排序将未获得的卡排在持有卡或历史卡之前。
+export function binderDisplayTiles(tiles, onlyHeld, compare) {
+  const earned = tiles.filter(t => t.lit && (!onlyHeld || t.count > 0)).sort(compare);
+  if (onlyHeld) return earned;
+  const seen = new Set(earned.map(t => t.card.id));
+  const previews = [];
+  for (const tile of tiles) {
+    if (tile.rarity !== 3 || tile.rank !== '日' || tile.shiny || seen.has(tile.card.id)) continue;
+    previews.push(tile);
+    seen.add(tile.card.id);
+  }
+  return earned.concat(previews.sort(compare));
+}
+
 // 大厅可传完整卡池，背包可传展开后的卡面或键。历史失卡算收集进度，不算当前持有。
 export function albumProgress(cards, album = syncAlbum(cards)) {
   const keys = new Set();

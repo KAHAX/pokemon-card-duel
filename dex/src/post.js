@@ -5,7 +5,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { touchRenderer } from '../../src/lib/render-quality.js?v=49';
+import { touchRenderer } from '../../src/lib/render-quality.js?v=52';
 
 const CRTShader = {
   uniforms: {

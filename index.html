@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="宝可梦斗地主" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<link rel="stylesheet" href="./src/game/styles.css?v=51" />
+<link rel="stylesheet" href="./src/game/styles.css?v=52" />
 <link rel="stylesheet" href="./assets/boot/boot.css" />
 <link rel="stylesheet" href="./src/lib/reward-lock.css?v=51" />
 <link rel="preload" as="audio" media="(pointer: fine)" href="./assets/bgm/duel-casual.mp3" crossorigin />
@@ -81,16 +81,6 @@
     </button>
   </div>
 
-  <div id="preTime" class="match-bar">
-    <label id="chooseTime">
-      <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 5v5l3 2"/></svg>
-      思考时间 <select id="turnDuration" aria-label="思考时间"></select>
-    </label>
-    <form id="customTime" hidden>
-      <input id="customSeconds" type="number" min="1" max="300" step="1" required inputmode="numeric" aria-label="思考时间秒数"> 秒
-      <button type="submit" aria-label="确认秒数">确定</button><button type="button" id="cancelSeconds" aria-label="取消自定义">×</button>
-    </form>
-  </div>
   <div class="match-bar" aria-label="牌局信息">
     <div class="chip"><i>阶段</i><b id="chipPhase">入座中</b></div>
     <div class="chip gold" id="chipMultiBox"><i>倍数</i><b id="chipMulti">×1</b></div>
@@ -99,16 +89,43 @@
 
   <div class="top-actions">
     <button id="btnMatches" class="btn btn-ghost" type="button">对局记录</button>
-    <div class="mode-pick" id="modePick">
-      <button id="btnMode" class="btn btn-ghost mode-btn" type="button" aria-haspopup="true" aria-expanded="false">
-        <span>难度</span><b id="modeName">随缘</b>
-      </button>
-      <div id="modeMenu" class="mode-menu hidden" role="menu" aria-label="难度选择"></div>
-    </div>
     <button id="btnRules" class="btn btn-ghost" type="button">规则</button>
     <button id="btnRestart" class="btn btn-ghost" type="button">重新开局</button>
+    <button id="btnSettings" class="btn btn-ghost" type="button" aria-controls="settingsPanel" aria-haspopup="dialog" aria-expanded="false">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M9.6 2h4.8l.6 2.6 1.8 1 2.6-.7 2.4 4.2-2 1.9v2l2 1.9-2.4 4.2-2.6-.7-1.8 1-.6 2.6H9.6L9 19.4l-1.8-1-2.6.7-2.4-4.2 2-1.9v-2l-2-1.9 2.4-4.2 2.6.7 1.8-1Z"/><circle cx="12" cy="12" r="3.5"/></svg>设置
+    </button>
   </div>
 </header>
+
+<div id="settingsPanel" hidden>
+  <section class="duel-settings" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="settings-head">
+      <h2 id="settingsTitle">游戏设置</h2>
+      <button type="button" id="closeSettings" aria-label="关闭设置">
+        <svg width="18" height="18" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 4l12 12M4 16 16 4"/></svg>
+      </button>
+    </div>
+    <div class="setting">
+      <h3 id="modeTitle"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 16V12M10 16V8M17 16V4" stroke-width="3"/></svg>难度<small id="modeWhen"></small></h3>
+      <fieldset class="setting-options" id="difficulty" aria-labelledby="modeTitle" aria-describedby="modeHint"></fieldset>
+      <p id="modeHint"></p>
+    </div>
+    <div class="setting">
+      <h3 id="timeTitle"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 5v5l3 2"/></svg>思考时间<small id="timeWhen"></small></h3>
+      <fieldset class="setting-options" id="turnDuration" aria-labelledby="timeTitle"></fieldset>
+      <form id="customTime" hidden>
+        <input id="customSeconds" type="number" min="1" max="300" step="1" required inputmode="numeric" aria-label="思考时间秒数">
+        <span>秒（1–300）</span>
+        <button type="submit">确定</button><button type="button" id="cancelSeconds">取消</button>
+      </form>
+    </div>
+    <div class="setting">
+      <h3 id="qualityTitle"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="1.5" y="3" width="17" height="12" rx="2"/><path d="M7 18h6m-3-3v3"/></svg>画质<small>即时生效</small></h3>
+      <fieldset class="setting-options" id="tableQuality" aria-labelledby="qualityTitle" aria-describedby="qualityHint"></fieldset>
+      <p id="qualityHint"></p>
+    </div>
+  </section>
+</div>
 
 <div id="hud">
   <!-- 图鉴网页同款 HUD 装饰：四角细角标 + 侧边刻度 -->
@@ -155,9 +172,16 @@
 
   <!-- 手牌提示 -->
   <div class="pre-actions">
-    <button type="button" class="act-btn primary" id="btnStart" disabled>
-      <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3 2h2v1h2v1h2v1h2v1h2v1h1v2h-1v1h-2v1H9v1H7v1H5v1H3Z"/></svg>
-      <span id="startLabel" aria-live="polite">正在入座…</span>
+    <button type="button" id="btnStart" disabled>
+      <span class="start-face">
+        <svg class="start-ball" viewBox="0 0 28 28" aria-hidden="true" fill="currentColor">
+          <path d="M1 12.8a13 13 0 0 1 26 0h-7.4a5.75 5.75 0 0 0-11.2 0z"/>
+          <path d="M2.2 15.2a11.86 11.86 0 0 0 23.6 0h-5.2m-13.2 0H2.2" stroke="currentColor" stroke-width="2.15" fill="none"/>
+          <circle cx="14" cy="14" r="3.65"/>
+        </svg>
+        <span id="startLabel" aria-live="polite">正在入座…</span>
+        <svg class="start-arrows" viewBox="0 0 20 18" fill="currentColor" aria-hidden="true"><path d="M0 1h4l6 8-6 8H0l6-8z" opacity=".42"/><path d="M8 1h4l6 8-6 8H8l6-8z"/></svg>
+      </span>
     </button>
   </div>
   <div id="handInfo" class="hand-info">
@@ -349,7 +373,7 @@
       <section>
         <h4>三人斗地主</h4>
         <p>一副 54 张牌，每人 17 张，留 3 张底牌。随机首家开始「叫地主 / 抢地主」，每次抢地主倍数 ×2；连续两家不抢则最后叫 / 抢者成为地主并拿走 3 张底牌，地主先出牌。</p>
-        <p>叫地主、抢地主和出牌共用牌桌上设置的思考时间，默认 30 秒，可以自定义 1 至 300 秒或选择不限时。</p>
+        <p>叫地主、抢地主和出牌共用右上角「设置」里的思考时间，默认 30 秒，可以自定义 1 至 300 秒或选择不限时。</p>
       </section>
       <section>
         <h4>牌型</h4>
@@ -362,7 +386,7 @@
       <section class="rules-capture">
         <h4>卡牌保护</h4>
         <p>收服或开包获得 SR、UR 时即可锁定，也可以在背包里逐张管理。败局只会失去未锁定的 SR 或 UR 卡，N 和 R 卡始终安全。见习训练家可锁 1 张，传说大师最多可锁 6 张。</p>
-        <p>卡牌背包默认按稀有度排列，灰色卡牌尚未获得。已点亮的款式即使输掉也会保留，数量显示为 0。可以切换到「仅看持有」管理手中的卡牌。</p>
+        <p>卡牌背包优先展示已获得的款式。未获得过的宝可梦只展示一张灰色 UR 日卡。已点亮的款式即使输掉也会保留，数量显示为 0。可以切换到「仅看持有」管理手中的卡牌。</p>
         <h4>精灵球收复</h4>
         <p>你是地主并获胜：可以用精灵球依次收复两位对手宝可梦，它们会化为 <b>UR 传说卡</b>。对手是地主、你作为农民获胜：可以收复那只地主宝可梦。收复得到的 UR 卡在「卡牌藏馆」里可查看完整视差与 3D 模型。</p>
       </section>
@@ -456,6 +480,6 @@
 
 <div id="crt" class="crt" aria-hidden="true"><i></i></div>
 
-<script type="module" src="./src/game/game.js?v=51"></script>
+<script type="module" src="./src/game/game.js?v=52"></script>
 </body>
 </html>

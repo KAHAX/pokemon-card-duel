@@ -1,8 +1,8 @@
 // POKÉ CARD DUEL —— 第一人称 3D 三人斗地主主流程
 import * as THREE from 'three';
-import { GameScene, TIER_CFG } from './scene.js?v=51';
+import { GameScene, TIER_CFG } from './scene.js?v=52';
 import { loadDeck, resolveFaceDefs } from './card-baker.js?v=49';
-import { CaptureStage } from './capture-stage.js?v=49';
+import { CaptureStage } from './capture-stage.js?v=52';
 import { buildCards, typeInfo, RARITY } from '../lib/data.js';
 import { drawHand } from '../../mobile/hand.js?v=48';
 import { entrance } from './round-state.js';
@@ -19,8 +19,8 @@ import { skillOf } from './skills.js?v=3';
 import { quoteFor } from './quotes.js?v=2';
 import { sfx, startWithSound, setCardViewing } from '../lib/sfx.js';
 import { bgm } from '../lib/bgm.js?v=43';
-import { Pages } from './pages.js?v=51';
-import { syncAlbum, unlockAlbum } from '../lib/album.js?v=51';
+import { Pages } from './pages.js?v=52';
+import { syncAlbum, unlockAlbum } from '../lib/album.js?v=52';
 import { showCaptureLock } from '../lib/reward-lock.js?v=51';
 import {
   createDeck, shuffle, dealDeck, sortHand, sortAsc, parseCombo, canBeat, chooseAIMove, aiBid, hintMove,
@@ -159,7 +159,6 @@ class Game {
       // 这样加载进度条和 3D 渲染初始化期间音乐就会持续响起，不会出现开局 2~3 秒无声。
       if (!globalThis.__PK_MOBILE_LANDSCAPE) await bgm.readyOnce?.(280);
       this.scene = new GameScene($('stage'));
-      this.scene.quality.mount(document.querySelector('.top-actions'), $('btnRules'));
       this.captureStage = new CaptureStage($('captureCanvas'));
       this.bindUI();
       this.bindZoneLimits();
@@ -228,6 +227,9 @@ class Game {
   async prepareTable() {
     if (this.preparing || !this.preDeal) return;
     this.preparing = true;
+    // 禁用正在重新匹配的选项前，把键盘焦点留在设置面板内。
+    if ($('difficulty').contains(document.activeElement)) $('closeSettings').focus({preventScroll:true});
+    $('difficulty').disabled = true;
     this.state.phase = 'seating';
     $('btnStart').disabled = true;
     $('startLabel').textContent = '正在入座…';
@@ -241,12 +243,12 @@ class Game {
       console.warn('[game] 入座失败', err);
       this.scene.holdIntro = false;
       this.state.phase = 'seatError';
-      $('startLabel').textContent = '加载失败 · 重试';
+      $('startLabel').textContent = '重新入座';
       $('btnStart').disabled = false;
     } finally {
       this.preparing = false;
       $('btnRestart').disabled = false;
-      $('btnMode').disabled = false;
+      $('difficulty').disabled = false;
       this.hideBoot();
     }
   }
@@ -257,7 +259,7 @@ class Game {
     if (this.state.phase !== 'ready') return;
     this.preDeal = false;
     document.body.classList.remove('predeal');
-    this.hideModeMenu();
+    this.closeSettings();
     this.hideBossBanner();
     startWithSound();
     this.banterAt = performance.now() / 1000 + 6 + Math.random() * 4;
@@ -323,7 +325,7 @@ class Game {
         const panel = rect($(zone === 'left' ? 'panelLeft' : 'panelRight'));
         if (panel) sides.push(panel);
       }
-      for (const sel of ['#bottomCards', '.match-bar:not(#preTime)']) {
+      for (const sel of ['#bottomCards', '.match-bar']) {
         const r = rect(document.querySelector(sel));
         if (r) above.push(r);
       }
@@ -343,65 +345,123 @@ class Game {
   }
 
   // ================================================================== 绑定 UI
-  bindTurnTime() {
-    const time = $('turnDuration');
-    for (const n of TURN_SECONDS) time.add(new Option(n ? n + ' 秒' : '不限时', n));
-    time.add(new Option('自定义', 'custom'));
-    const form = $('customTime'), input = $('customSeconds');
-    const showTime = () => {
-      const n = loadTurnSeconds();
-      time.querySelector('[data-user]')?.remove();
-      if (!TURN_SECONDS.includes(n)) {
-        const user = new Option(n + ' 秒', n);
-        user.dataset.user = '';
-        time.add(user, time.options.length - 1);
+  bindSettings() {
+    const panel = $('settingsPanel');
+    const options = (id, key, items, choose) => {
+      for (const [value, label] of items) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = label;
+        button.dataset[key] = value;
+        button.addEventListener('click', () => choose(value));
+        $(id).append(button);
       }
-      time.value = String(n);
-      form.hidden = true;
-      $('chooseTime').hidden = false;
     };
-    showTime();
-    time.addEventListener('change', () => {
-      if (time.value === 'custom') {
-        $('chooseTime').hidden = true;
+    options('difficulty', 'mode', MODES.map(m => [m.key, m.name]), key => {
+      this.setMode(key);
+      this.showDifficulty();
+    });
+    options('tableQuality', 'quality', Object.entries(this.scene.quality.labels), value => {
+      this.scene.quality.select(value);
+      this.showQuality(value);
+    });
+
+    const input = $('customSeconds'), form = $('customTime');
+    const presets = TURN_SECONDS.map(n => [n, n ? n + ' 秒' : '不限时']);
+    options('turnDuration', 'seconds', [...presets, ['custom', '自定义']], value => {
+      if (value === 'custom') {
+        if (!form.hidden) return this.showTurnTime();
         form.hidden = false;
         input.value = loadTurnSeconds() || 30;
         input.focus();
         input.select();
       } else {
-        saveTurnSeconds(time.value);
-        showTime();
+        saveTurnSeconds(value);
+        this.showTurnTime();
       }
-      sfx('dial');
     });
     form.addEventListener('submit', e => {
       e.preventDefault();
       saveTurnSeconds(input.valueAsNumber);
-      showTime();
-      time.focus();
+      this.showTurnTime();
+      $('turnDuration').querySelector('[aria-pressed="true"]').focus();
     });
-    $('cancelSeconds').addEventListener('click', showTime);
-    form.addEventListener('keydown', e => { if (e.key === 'Escape') showTime(); });
-    $('btnStart').addEventListener('click', () => {
-      if (!form.hidden) form.requestSubmit();
-      if (form.hidden) this.begin();
+    $('cancelSeconds').addEventListener('click', () => {
+      this.showTurnTime();
+      $('turnDuration').lastElementChild.focus();
+    });
+    $('btnSettings').addEventListener('click', () => {
+      this.showDifficulty();
+      this.showTurnTime();
+      this.showQuality(this.scene.quality.preference);
+      $('modeWhen').textContent = this.preDeal ? '切换后重新匹配' : '下一局生效';
+      $('timeWhen').textContent = this.preDeal ? '叫牌和出牌' : '下次操作生效';
+      this.settingsOpen = true;
+      panel.hidden = false;
+      $('btnSettings').setAttribute('aria-expanded', 'true');
+      panel.firstElementChild.scrollTop = 0;
+      $('closeSettings').focus({preventScroll:true});
+    });
+    $('closeSettings').addEventListener('click', () => this.closeSettings());
+    panel.addEventListener('click', e => { if (e.target === panel) this.closeSettings(); });
+    panel.addEventListener('keydown', e => {
+      if (e.key !== 'Tab') return;
+      const active = [...panel.querySelectorAll('button:enabled, input:enabled')].filter(el => el.getClientRects().length);
+      const first = active[0], last = active[active.length - 1];
+      if (e.shiftKey ? e.target === first : e.target === last) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      }
     });
   }
 
+  closeSettings() {
+    if (!this.settingsOpen) return;
+    this.settingsOpen = false;
+    $('settingsPanel').hidden = true;
+    $('customTime').hidden = true;
+    $('btnSettings').setAttribute('aria-expanded', 'false');
+    $('btnSettings').focus({preventScroll:true});
+  }
+
+  markOption(id, key, value) {
+    for (const b of $(id).children) b.setAttribute('aria-pressed', String(b.dataset[key] === String(value)));
+  }
+
+  showTurnTime() {
+    const n = loadTurnSeconds(), preset = TURN_SECONDS.includes(n);
+    $('customTime').hidden = true;
+    const custom = $('turnDuration').lastElementChild;
+    custom.title = '自定义思考时间（1–300 秒）';
+    custom.textContent = preset ? '自定义' : n + ' 秒';
+    custom.setAttribute('aria-label', preset ? '自定义' : '自定义 ' + n + ' 秒');
+    this.markOption('turnDuration', 'seconds', preset ? n : 'custom');
+  }
+
+  showDifficulty() {
+    this.markOption('difficulty', 'mode', this.mode);
+    const info = modeInfo(this.mode);
+    const progress = this.matchCount >= FATE_RAMP ? '已达最高强度' : '强度 ' + Math.round(fateProgress(this.matchCount) * 100) + '%';
+    $('modeHint').textContent = info.hint + (this.mode === 'fate' ? ' · ' + this.matchCount + ' 局 · ' + progress : '');
+  }
+
+  showQuality(value) {
+    this.markOption('tableQuality', 'quality', value);
+    $('qualityHint').textContent = value === 'auto'
+      ? '根据设备性能与实时帧率自动调整'
+      : '牌桌、图鉴和卡牌藏馆共用此画质';
+  }
+
   bindUI() {
-    this.bindTurnTime();
+    this.bindSettings();
+    $('btnStart').addEventListener('click', () => this.begin());
     $('btnRules').addEventListener('click', () => this.showRules());
     $('btnCloseRules').addEventListener('click', () => this.hideRules());
     $('modalRules').addEventListener('click', (e) => { if (e.target === $('modalRules')) this.hideRules(); });
-    // 对局记录 + 难度选择
+    // 对局记录
     $('btnMatches').addEventListener('click', () => this.showMatches());
     $('btnCloseMatches').addEventListener('click', () => this.hideMatches());
     $('modalMatches').addEventListener('click', (e) => { if (e.target === $('modalMatches')) this.hideMatches(); });
-    $('btnMode').addEventListener('click', () => this.toggleModeMenu());
-    document.addEventListener('click', (e) => {
-      if (!e.target.closest?.('#modePick')) this.hideModeMenu();
-    });
-    this.renderModeMenu();
     $('btnRestart').addEventListener('click', () => this.restart());
     $('btnDex').addEventListener('click', () => this.openPage('dex'));
     $('btnVault').addEventListener('click', () => this.openPage('vault'));
@@ -579,10 +639,10 @@ class Game {
     });
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        if (!this.pageMode && document.querySelector('#modalRules:not(.hidden),#modalMatches:not(.hidden),#modeMenu:not(.hidden)')) sfx('back');
+        if (!this.pageMode && document.querySelector('#modalRules:not(.hidden),#modalMatches:not(.hidden),#settingsPanel:not([hidden])')) sfx('back');
         if (!$('modalRules').classList.contains('hidden')) this.hideRules();
         if (!$('modalMatches').classList.contains('hidden')) this.hideMatches();
-        this.hideModeMenu();
+        this.closeSettings();
       }
     });
   }
@@ -693,7 +753,7 @@ class Game {
   // 先把下一局的模型、纹理、动画和站位全部准备好，再同时替换两侧座位。
   // 电脑额外保留一组应对连续重开，手机只预备一组。切换难度后丢弃旧抽签。
   warmOpponents() {
-    const key = modeWeights(this.mode, this.matchCount).join(',');
+    const key = this.mode + ':' + modeWeights(this.mode, this.matchCount).join(',');
     if (this.pairKey !== key) {
       for (const old of this.upcoming || []) this.dropPair(old);
       this.pairKey = key;
@@ -723,7 +783,7 @@ class Game {
 
   queuePair() {
     const cards = this.pickOpponents();
-    const pair = { cards, controller: new AbortController(), models: [], done: false };
+    const pair = { cards, mode: this.mode, controller: new AbortController(), models: [], done: false };
     this.upcoming.push(pair);
     const { signal } = pair.controller;
     const timeout = setTimeout(() => pair.controller.abort(), this.state.players.length ? 8500 : 18000);
@@ -799,7 +859,7 @@ class Game {
     this.hideResult(); this.hideRules(); this.hideActions(); this.hideBubbles();
     this.clearLootCards();
     this.hideReveal();
-    this.hideMatches(); this.hideModeMenu();
+    this.hideMatches();
     this.hidePlayBanner();
     this.hideSkillBanner();
     this.hideBossBanner();
@@ -810,7 +870,6 @@ class Game {
     $('bcList').replaceChildren();
     const restart = $('btnRestart');
     restart.disabled = true;
-    if (waitForStart) $('btnMode').disabled = true;
     this.updateChips('洗牌中', 1, null);
     this.setHandInfo('正在洗牌…', '');
     const showShuffle = setTimeout(() => {
@@ -874,7 +933,9 @@ class Game {
     }
     this.scene.holdIntro = false;
     // 神兽 / 5★ 强敌登场横幅（普通 1~4★ 闪光保持轻柔克制，不触发大横幅）
-    const intro = entrance([monL, monR], this.starById, this.mode);
+    // 改难度只重排等待中的对手，本局的登场与战绩沿用匹配时的难度。
+    s.mode = plan.mode ?? this.mode;
+    const intro = entrance([monL, monR], this.starById, s.mode);
     this.syncDuelBgm({ newRound: true, intro });
     const { bosses, divine } = intro;
     const bossHasShiny = bosses.some((m) => m && m.shiny);
@@ -1472,7 +1533,7 @@ class Game {
 
   tickTurnTimer(dt) {
     const t = this.turnTimer;
-    if (!t) return;
+    if (!t || this.settingsOpen) return;
     if (t.token !== this.state.token) { this.stopTurnTimer(); return; }
     t.left = Math.max(0, t.left - dt);
     const sec = Math.ceil(t.left);
@@ -1675,7 +1736,7 @@ class Game {
     const data = addMatch({
       uid,
       t,
-      mode: this.mode,
+      mode: s.mode ?? this.mode,
       win: !!s.humanWon,
       role: s.landlord === 0 ? 'landlord' : 'farmer',
       mult: s.totalMult,
@@ -2596,80 +2657,25 @@ class Game {
 
   // ================================================================== 难度模式
   // 模式只决定「按星级抽到对手的权重」；抽到谁，就由谁的星级决定它打牌的智力。
-  // 切换后从下一局开始生效（当前这局的对手已经入座）。
-  renderModeMenu() {
-    const menu = $('modeMenu');
-    if (!menu) return;
-    menu.innerHTML = '';
-    for (const m of MODES) {
-      const on = m.key === this.mode;
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = `mode-item${on ? ' on' : ''}`;
-      b.dataset.mode = m.key;
-      b.setAttribute('role', 'menuitemradio');
-      b.setAttribute('aria-checked', String(on));
-      const title = document.createElement('b');
-      title.textContent = m.name;
-      const desc = document.createElement('span');
-      if (m.key === 'fate') {
-        const pct = Math.round(fateProgress(this.matchCount) * 100);
-        desc.textContent = `${m.hint} · 已打完 ${this.matchCount} 局${this.matchCount >= FATE_RAMP ? '（已到顶）' : `（强度 ${pct}%）`}`;
-      } else {
-        desc.textContent = m.hint;
-      }
-      b.append(title, desc);
-      b.addEventListener('click', () => this.setMode(m.key));
-      menu.appendChild(b);
-    }
-    const label = $('modeName');
-    if (label) label.textContent = modeInfo(this.mode).name;
-  }
-
-  toggleModeMenu() {
-    const menu = $('modeMenu');
-    if (!menu) return;
-    const open = menu.classList.contains('hidden');
-    if (open) this.renderModeMenu();
-    menu.classList.toggle('hidden', !open);
-    $('btnMode').setAttribute('aria-expanded', String(open));
-  }
-
-  hideModeMenu() {
-    const menu = $('modeMenu');
-    if (!menu || menu.classList.contains('hidden')) return;
-    menu.classList.add('hidden');
-    $('btnMode').setAttribute('aria-expanded', 'false');
-  }
-
   syncDuelBgm(opts = {}) {
     if (this.pageMode) return;
     bgm.setScene('duel');
     const opp = [this.state?.players?.[1]?.mon, this.state?.players?.[2]?.mon];
-    const intro = opts.intro || entrance(opp, this.starById, this.mode);
+    const intro = opts.intro || entrance(opp, this.starById, this.state?.mode ?? this.mode);
     bgm.setTrack(intro.track, { restart: !!opts.newRound && intro.bosses.length > 0 });
   }
 
   setMode(key) {
-    if (!MODE_KEYS.includes(key) || (this.preDeal && this.openingPair)) return;
-    const changed = this.mode !== key;
+    if (key === this.mode || !MODE_KEYS.includes(key) || (this.preDeal && this.preparing)) return;
     this.mode = key;
     saveMode(key);
     this.warmOpponents();
-    this.hideModeMenu();
-    const label = $('modeName');
-    if (label) label.textContent = modeInfo(key).name;
-    if (this.preDeal) {
-      if (changed) void this.prepareTable();
-      return;
-    }
-    this.syncDuelBgm();
-    this.toast(`难度已切换为「${modeInfo(key).name}」· 下一局生效`, 2200);
+    if (this.preDeal) void this.prepareTable();
   }
 
   // ================================================================== 对局记录
   showMatches() {
-    this.hideModeMenu();
+    this.closeSettings();
     this.renderMatches();
     $('modalMatches').classList.remove('hidden');
   }

@@ -8,8 +8,8 @@ import { sfx } from '../../src/lib/sfx.js';
 import { bgm } from '../../src/lib/bgm.js?v=43';
 import { initDevMode } from '../../src/lib/devmode.js?v=2';
 import { PhoneFrames } from '../../mobile/frame-budget.js';
-import { Stage } from './stage.js?v=49';
-import { PostFX } from './post.js?v=49';
+import { Stage } from './stage.js?v=52';
+import { PostFX } from './post.js?v=52';
 import { UI } from './ui.js?v=49';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));

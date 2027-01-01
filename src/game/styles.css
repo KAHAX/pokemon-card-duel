@@ -246,49 +246,6 @@ body.result-open .topbar { z-index: 85; }
 
 .top-actions { display: flex; align-items: center; gap: 8px; }
 
-/* ---------- 难度选择（放在「规则」左边）+ 对局记录按钮 ---------- */
-.mode-pick { position: relative; }
-.mode-btn { gap: 8px; }
-.mode-btn span { color: var(--dim); letter-spacing: 0.2em; }
-.mode-btn b { font-weight: 600; letter-spacing: 0.14em; color: #ffd9a6; }
-.mode-menu {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  z-index: 30;
-  width: 252px;
-  padding: 6px;
-  background: rgba(6, 7, 11, 0.96);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.62);
-}
-.mode-menu.hidden { display: none; }
-.mode-item {
-  appearance: none;
-  display: block;
-  width: 100%;
-  text-align: left;
-  padding: 9px 12px;
-  border: 0;
-  border-left: 2px solid transparent;
-  background: none;
-  color: var(--fg);
-  cursor: pointer;
-  transition: background 0.18s ease, border-color 0.18s ease;
-}
-.mode-item:hover { background: rgba(255, 154, 60, 0.12); }
-.mode-item.on { border-left-color: var(--warm); background: rgba(255, 154, 60, 0.1); }
-.mode-item b { display: block; font-size: 12px; font-weight: 600; letter-spacing: 0.2em; }
-.mode-item.on b { color: #ffd9a6; }
-.mode-item span {
-  display: block;
-  margin-top: 4px;
-  font-size: 10px;
-  line-height: 1.55;
-  letter-spacing: 0.04em;
-  color: var(--dim);
-}
-
 /* 按钮：图鉴网页右下角 .to-cards 的语言 —— 直角、细描边、暖橙淡底、等宽小字 */
 .btn {
   appearance: none;
@@ -2733,10 +2690,6 @@ html.ml-land .top-actions .btn {
 }
 html.ml-land .top-actions .btn:hover { transform: none; }
 html.ml-land .top-actions .btn:active { transform: scale(0.93); }
-html.ml-land .mode-menu { width: 264px; padding: 8px; border-radius: 12px; background: rgba(10, 12, 22, 0.96); backdrop-filter: none; }
-html.ml-land .mode-item { padding: 12px 14px; border-radius: 9px; }
-html.ml-land .mode-item b { font-size: 14px; }
-html.ml-land .mode-item span { font-size: 11.5px; margin-top: 4px; }
 
 /* 顶部三张底牌 */
 html.ml-land .bottom-cards { top: 52px; }
@@ -3512,7 +3465,6 @@ html.ml-land .cb-orb-wrap { width: 38px; height: 38px; flex: 0 0 38px; }
 html.ml-land .cb-canvas { width: 31px; height: 31px; }
 
 /* Keep the additional quality control clear of the centered round status. */
-html.ml-land .top-actions .mode-btn span { display: none; }
 html.ml-land .top-actions .btn { padding-inline: 8px; }
 @media (max-width: 1100px) {
   html:not(.ml-land) .topbar .brand-text { display: none; }
@@ -3520,7 +3472,6 @@ html.ml-land .top-actions .btn { padding-inline: 8px; }
   html:not(.ml-land) .top-actions .btn { padding-inline: 8px; letter-spacing: .06em; white-space: nowrap; }
 }
 @media (max-width: 835px) {
-  html:not(.ml-land) .top-actions .mode-btn span { display: none; }
   html:not(.ml-land) .top-actions .btn { padding-inline: 6px; font-size: 10px; }
   html:not(.ml-land) .topbar .brand-text,
   html:not(.ml-land) .trainer-badge .tb-title { display: none; }
@@ -3534,7 +3485,6 @@ html.ml-land .top-actions .btn { padding-inline: 8px; }
   html:not(.ml-land) .topbar .chip { padding-inline: 5px; }
   html:not(.ml-land) .topbar .chip b { font-size: 11px; }
   html:not(.ml-land) .topbar .top-actions { margin-left: auto; }
-  html:not(.ml-land) .topbar .mode-menu { right: -118px; }
 }
 @media (max-width: 570px) {
   html:not(.ml-land) .topbar .top-actions { flex-basis: 100%; justify-content: flex-end; }
@@ -3894,36 +3844,10 @@ html.ml-ios .play-banner .pb-main em { font-size: 15px; }
 
 
 /* 发牌前共用牌桌和原有 HUD，只在牌局信息与操作区域内切换控件。 */
-body:not(.predeal) :is(#preTime,.pre-actions),
-body.predeal :is(.match-bar:not(#preTime), #handInfo, #bottomCards, .op-foot, .op-role, .op-bar, .op-desc, #handWrap),
-#preTime [hidden] { display: none !important; }
-#preTime {
-  pointer-events: auto !important;
-  color: #dedee7;
-  font-size: 12px;
-  white-space: nowrap;
-  letter-spacing: .06em;
-  background: rgba(6,9,18,.7);
-  border: 1px solid #ffffff30;
-  padding: 0 12px;
-  min-height: 34px;
-  align-items: center;
-}
-#chooseTime, #customTime { display: flex; align-items: center; gap: 8px; }
-#chooseTime, #turnDuration, #customTime button { cursor: pointer; }
-#chooseTime svg { color: #ffce83; }
-#preTime :is(select, input, button) {
-  background: transparent;
-  border: none;
-  color: #ffda94;
-  font: bold 13px var(--mono);
-  padding: 5px 2px;
-  color-scheme: dark;
-}
-#preTime select { max-width: 7em; }
-#preTime option { background: #12151e; color: #fff; }
-#preTime input { width: 5em; padding-left: 5px; background: #ffffff14; }
-#preTime button:hover { color: white; }
+body:not(.predeal) .pre-actions,
+body.predeal :is(.match-bar, #handInfo, #bottomCards, .op-foot, .op-role, .op-bar, .op-desc, #handWrap),
+#settingsPanel[hidden], #settingsPanel [hidden] { display: none !important; }
+
 .pre-actions {
   position: absolute;
   z-index: 6;
@@ -3933,20 +3857,171 @@ body.predeal :is(.match-bar:not(#preTime), #handInfo, #bottomCards, .op-foot, .o
   pointer-events: auto;
   white-space: nowrap;
 }
-#btnStart { min-width: 174px; }
-#btnStart:disabled { color: #fff2d9; background: #100e14c4; border-color: #ffda944a; }
-#btnStart:disabled .ico { display: none; }
-html.ml-land #preTime { min-height: 40px; font-size: 14px; }
-html.ml-land #preTime :is(select, input, button) { font-size: 15px; }
+/* 开局按钮的双层切角和牌桌的金属圈呼应。 */
+.pre-actions::before, .pre-actions::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 10px);
+  width: clamp(36px, 5vw, 88px);
+  height: 10px;
+  background: linear-gradient(90deg, transparent, #ffca71 80%, #fff4ca);
+  clip-path: polygon(0 45%, calc(100% - 10px) 45%, calc(100% - 5px) 0, 100% 50%, calc(100% - 5px) 100%, calc(100% - 10px) 55%, 0 55%);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.pre-actions::after { left: calc(100% + 10px); right: auto; transform: translateY(-50%) scaleX(-1); }
+#btnStart {
+  --cut: polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);
+  width: clamp(224px, 15.5vw, 260px);
+  height: clamp(62px, 4.3vw, 72px);
+  display: block;
+  position: relative;
+  appearance: none;
+  font: 800 clamp(19px, 1.35vw, 22px)/1 var(--sans);
+  letter-spacing: .19em;
+  padding: 5px;
+  border: none;
+  background: transparent;
+  color: #321a07;
+  cursor: pointer;
+  filter: drop-shadow(0 5px 5px #090712ac) drop-shadow(0 0 12px #ffa83c60);
+  transition: transform .18s ease, filter .2s ease;
+}
+#btnStart::before, #btnStart::after {
+  position: absolute;
+  content: "";
+  inset: 0;
+  clip-path: var(--cut);
+  background: linear-gradient(115deg, #ffda88, #fff9e3 29%, #bea05b 54%, #ffe4a4 89%);
+}
+#btnStart::after { inset: 1.5px; background: #3b261a; }
+.start-face {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .68em;
+  height: 100%;
+  clip-path: polygon(9px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 9px);
+  background:
+    linear-gradient(116deg, transparent 58%, #fff7d530 58%, transparent 78%),
+    linear-gradient(105deg, #ffbb55, #fff1b2 41%, #ffda82 66%, #ffae40);
+  box-shadow: inset 0 2px #fff3c3, inset 0 -3px #b35e237d;
+  text-shadow: 0 1px #fff5cf89;
+}
+.start-ball { width: 1.22em; }
+.start-arrows { width: .94em; margin-left: -.18em; transition: transform .2s; }
+#btnStart:focus-visible { outline: 2px solid white; outline-offset: 4px; }
+@media (hover:hover) {
+  #btnStart:hover:enabled { transform: translateY(-2px); filter: brightness(1.08) drop-shadow(0 6px 6px #08051494) drop-shadow(0 0 16px #ffb13e8a); }
+  #btnStart:hover .start-arrows { transform: translateX(3px); }
+}
+#btnStart:active:enabled { transform: translateY(1px) scale(.975); }
+#btnStart:disabled { cursor: progress; filter: none; color: #ffe9bf; font-size: 16px; }
+#btnStart:disabled .start-face { background: #141526; box-shadow: none; text-shadow: none; }
+#btnStart:disabled .start-arrows { display: none; }
+html.ml-land #btnStart { width: 214px; height: 60px; font-size: 19px; }
 html.ml-land .pre-actions { top: 74%; }
 html:not(.ml-land) body.predeal .to-links { bottom: clamp(24px, 5vh, 72px); }
 @media (max-aspect-ratio: 6/5) {
   html:not(.ml-land) body.predeal .op-types { display: none; }
   html:not(.ml-land) body.predeal .op-power { margin-top: 5px; }
 }
-@media (max-width: 879px) {
-  html:not(.ml-land) #preTime { top: 62px; }
+
+/* 只在牌桌右上角展开设置，保持原有场景与渲染循环。 */
+#btnSettings svg { color: #ffda96; }
+#btnSettings[aria-expanded="true"] { color: #ffe6ae; border-color: #ffd390; background: #382a20; }
+#settingsPanel {
+  position: fixed;
+  inset: 0;
+  z-index: 92;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 64px var(--pad-x) 16px;
+  background: linear-gradient(105deg,#03051012 25%,#0407144d);
 }
-@media (max-width: 680px) {
-  html:not(.ml-land) #preTime { padding: 0 6px; min-height: 30px; font-size: 11px; }
+.duel-settings {
+  width: min(406px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 0 22px 17px;
+  font: 13px/1.5 var(--sans);
+  letter-spacing: .035em;
+  color: #fff9ef;
+  background: radial-gradient(ellipse at 90% 0, #3430418a, transparent 62%), linear-gradient(145deg, #161b2bf9, #090b14fb 75%);
+  border: 1px solid #ffe0af4d;
+  border-top: 2px solid #efc587;
+  border-radius: 5px;
+  box-shadow: inset 0 1px #fff5dc29, 0 16px 44px #01031391;
+  scrollbar-width: thin;
+  color-scheme: dark;
+}
+.settings-head, .setting h3 { display: flex; align-items: center; gap: 9px; }
+.settings-head { justify-content: space-between; min-height: 54px; }
+.settings-head h2, .setting h3 { margin: 0; font-size: 14px; letter-spacing: .06em; }
+.settings-head h2 { font-size: 17px; letter-spacing: .12em; }
+.setting { border-top: 1px solid #f1f5ff1f; padding: 15px 0; }
+.setting:last-child { padding-bottom: 0; }
+.setting h3 svg { width: 16px; height: 16px; fill: none; stroke: #ffcf83; stroke-width: 1.6; stroke-linecap: round; }
+.setting small, .setting p { color: #b3bacc; font-size: 12px; font-weight: 400; letter-spacing: .03em; }
+.setting small { margin-left: auto; }
+.setting p { margin: 8px 0 0; }
+.duel-settings button {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font: 600 13px/1 var(--sans);
+  white-space: nowrap;
+  color: #d3d7e2;
+  border-radius: 3px;
+  cursor: pointer;
+  min-height: 35px;
+}
+#closeSettings { display: grid; place-items: center; width: 36px; margin-right: -9px; }
+.setting-options {
+  min-width: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 3px;
+  padding: 3px;
+  margin: 10px 0 0;
+  background: #040611a8;
+  border: 1px solid #f2f6ff24;
+  border-radius: 5px;
+}
+@media (hover:hover) {
+  .duel-settings button:enabled:hover:not([aria-pressed="true"]) { background: #ffffff14; color: white; }
+}
+.duel-settings :focus-visible { outline: 2px solid #ffce7a; outline-offset: 1px; }
+.duel-settings button[aria-pressed="true"], #customTime button[type="submit"] {
+  color: #301b0d;
+  background: linear-gradient(110deg, #ffe7aa, #ffbf65);
+  box-shadow: inset 0 1px #fff7ce;
+}
+.duel-settings button:disabled { cursor: wait; opacity: .65; }
+#customTime { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; color: #bac3d8; }
+#customTime input { font: 16px var(--mono); width: 65px; padding: 6px; color: white; border: 1px solid #ffffff42; border-radius: 3px; background: #050711; user-select: text; }
+#customTime button { padding-inline: 12px; }
+#customTime button[type="submit"] { margin-left: auto; }
+html.ml-land #settingsPanel { padding: 55px 12px 10px; }
+html.ml-land .duel-settings { width: 426px; padding-bottom: 12px; }
+html.ml-land .settings-head { min-height: 46px; }
+html.ml-land .setting { padding-top: 11px; }
+html.ml-land .setting-options { margin-top: 7px; }
+html.ml-land .duel-settings button { min-height: 38px; font-size: 14px; }
+@media (max-width: 879px) {
+  html:not(.ml-land) #settingsPanel { padding: 55px 10px 10px; }
+}
+@media (max-width: 414px) {
+  html:not(.ml-land) .duel-settings { padding-inline: 10px; }
+  html:not(.ml-land) .setting-options { gap: 1px; }
+  html:not(.ml-land) .setting-options button { font-size: 12px; }
+  html:not(.ml-land) #customTime button { padding-inline: 8px; }
 }

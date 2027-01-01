@@ -236,7 +236,7 @@ function fsMaterial(frag, uniforms) {
 }
 
 import { phonePost } from '../../mobile/post.js';
-import { touchRenderer } from './render-quality.js?v=49';
+import { touchRenderer } from './render-quality.js?v=52';
 class BasePostFX {
   // config.stencil = true：场景缓冲带模板附件（卡内 3D 视差用「窗口模板」把模型限制在立绘窗口里）。
   // 场景缓冲挂的是深度纹理，three.js 只有在深度纹理本身是 DepthStencilFormat 时才会把模板一起挂上，

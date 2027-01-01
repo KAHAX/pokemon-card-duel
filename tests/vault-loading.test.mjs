@@ -88,7 +88,13 @@ test('持续慢帧自动降档，稳定后恢复，手动画质跨场景锁定',
   assert.equal(quality.level, 0);
   run(1800, .016);
   assert.equal(quality.level, 2);
+  const table = createRenderQuality('table');
   quality.select('ultra');
+  assert.equal(table.preference, 'ultra');
+  assert.equal(table.labels[table.preference], '最高画质');
+  assert.equal(table.mode, 'auto');
+  assert.ok(table.sample(.016));
+  assert.equal(table.mode, 'ultra');
   run(200, .055);
   assert.equal(quality.level, 3);
   assert.equal(createRenderQuality('table').mode, 'ultra');

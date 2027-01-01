@@ -2,7 +2,7 @@
 // 场景先画进一张半浮点的线性 HDR 缓冲（保留高光余量），再由合成通道统一处理并转成 sRGB。
 // 辉光分两级：紧贴高光的柔光（Bloom）和更宽、偏暖红的一圈（Halation，胶片高光溢出）。
 import * as THREE from 'three';
-import { touchRenderer } from '../../src/lib/render-quality.js?v=49';
+import { touchRenderer } from '../../src/lib/render-quality.js?v=52';
 import { COMMON } from './shaders.js';
 
 const VERT = /* glsl */ `

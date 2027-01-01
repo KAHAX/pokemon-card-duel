@@ -2,7 +2,7 @@
 // dex, capture and vault. A slow scene must not lower the others indefinitely.
 const KEY = 'poke_render_quality_v1';
 const modes = ['low', 'medium', 'high', 'ultra'];
-const labels = { auto: '自动', low: '流畅', medium: '均衡', high: '高画质', ultra: '最高画质' };
+const labels = Object.freeze({ auto: '自动', low: '流畅', medium: '均衡', high: '高画质', ultra: '最高画质' });
 const valid = value => value === 'auto' || modes.includes(value);
 const phone = !!globalThis.__PK_MOBILE_LANDSCAPE;
 // A 720p laptop is still a desktop. Never disable the whole lighting pipeline
@@ -37,6 +37,9 @@ export function createRenderQuality(scene) {
     return true;
   }
   return {
+    // Paused scenes can still edit settings. Keep the selection separate from the last rendered frame.
+    get preference() { return preference; },
+    labels,
     get mode() { return mode; },
     get level() { return level; },
     select(value) {

@@ -6,7 +6,7 @@ import { CardAssets, CardView } from './card.js?v=49';
 import { RARITY, defaultRank } from './data.js?v=2';
 import { strengthOf, isDivine } from '../../src/lib/strength.js';
 import { loadTrainer, lockLimit } from '../../src/lib/trainer.js';
-import { cardVariants, markAlbumSeen, syncAlbum, variantKey } from '../../src/lib/album.js?v=51';
+import { binderDisplayTiles, cardVariants, markAlbumSeen, syncAlbum, variantKey } from '../../src/lib/album.js?v=52';
 import { countLocked, setCardLock } from '../../src/lib/collection.js';
 import { sfx } from '../../src/lib/sfx.js';
 import { clamp } from './util.js?v=43';
@@ -430,14 +430,14 @@ export class Binder {
     for (const tile of variants.values()) {
       if (tile.lit && tile.seq < total) this.litCount++;
       if (!tile.count) {
-        if (!this.onlyHeld) tiles.push(tile);
+        tiles.push(tile);
         continue;
       }
       if (!this.stackedIds.has(tile.card.id)) {
         tiles.push(tile);
         continue;
       }
-      // 只叠有实物的卡，未获得和已失去的款式仍留在自己的格子。
+      // 只叠手里有的款式，已点亮但后来输掉的卡单独保留。
       const group = stacks.get(tile.card.id) || [];
       group.push(tile);
       stacks.set(tile.card.id, group);
@@ -451,21 +451,15 @@ export class Binder {
       tiles.push({ ...stack[0], key: 's' + id, stacked: true, stack, stackVariants: stack.length,
         t: Math.min(...stack.map(t => t.t)), stackTotal: stack.reduce((n, t) => n + t.count, 0) });
     }
-    const arr = tiles;
-    if (this.sortMode === 'id') {
-      // 编号：默认从小到大；同编号按稀有度降序
-      arr.sort((a, b) => (a.card.id - b.card.id) || compareByRarity(a, b));
-    } else if (this.sortMode === 'rarity') {
-      // 稀有度：卡牌稀有度（大王 > 小王 > SR > R > N）→ 宝可梦稀有度（神兽 > 星级 > 种族值）→ 牌面编号
-      arr.sort(compareByRarity);
-    } else {
-      // 正反序都优先展示持有的款式。缺乏获得时间的款式按默认图鉴顺序收尾。
-      const dated = arr.filter(t => t.count).sort((a, b) => (a.t - b.t) || compareByRarity(a, b));
-      if (this.sortDir < 0) dated.reverse();
-      return dated.concat(arr.filter(t => !t.count).sort((a, b) => (a.card.id - b.card.id) || compareByRarity(a, b)));
-    }
-    if (this.sortDir < 0) arr.reverse();
-    return arr;
+    const byId = (a, b) => (a.card.id - b.card.id) || compareByRarity(a, b);
+    const compare = (a, b) => {
+      if (this.sortMode === 'id') return this.sortDir * byId(a, b);
+      if (this.sortMode === 'rarity') return this.sortDir * compareByRarity(a, b);
+      // 获得时间排序时，历史失卡没有可用的持有时间，仍放在有时间的款式之后。
+      if (!a.count || !b.count) return Number(!!b.count) - Number(!!a.count) || byId(a, b);
+      return this.sortDir * ((a.t - b.t) || compareByRarity(a, b));
+    };
+    return binderDisplayTiles(tiles, this.onlyHeld, compare);
   }
 
   render(progress) {

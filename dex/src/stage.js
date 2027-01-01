@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { sfx } from '../../src/lib/sfx.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { createRenderQuality, touchRenderer } from '../../src/lib/render-quality.js?v=49';
+import { createRenderQuality, touchRenderer } from '../../src/lib/render-quality.js?v=52';
 
 const TIER_SCALE = { S: 1, M: 2, L: 3 };
 // 模型在画面高度里的占比：相机按模型包围球自动拉近/拉远，

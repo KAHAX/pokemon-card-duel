@@ -4,8 +4,8 @@ import { CardAssets, CardView, CARD_W, CARD_H } from '../../vault/src/card.js?v=
 import { loadRankIcons } from '../../vault/src/frames.js?v=44';
 import { ModelStage } from '../lib/model3d.js?v=47';
 import { BG_VERT, BG_FRAG } from '../lib/shaders.js';
-import { PostFX } from '../lib/post.js?v=49';
-import { createRenderQuality } from '../lib/render-quality.js?v=49';
+import { PostFX } from '../lib/post.js?v=52';
+import { createRenderQuality } from '../lib/render-quality.js?v=52';
 import { clamp, damp, ease } from '../lib/util.js?v=43';
 import { sfx } from '../lib/sfx.js';
 import { FULL_VALUES } from './card-baker.js?v=46';

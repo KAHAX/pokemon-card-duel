@@ -19,13 +19,13 @@ import { PhoneFrames } from '../../mobile/frame-budget.js';
 import { PhonePrints } from './phone-prints.js?v=47';
 import { CrystalHud } from './crystal-hud.js';
 import { UI } from './ui.js?v=49';
-import { syncAlbum, unlockAlbum } from '../../src/lib/album.js?v=51';
-import { Binder, createOffRenderer } from './binder.js?v=51';
+import { syncAlbum, unlockAlbum } from '../../src/lib/album.js?v=52';
+import { Binder, createOffRenderer } from './binder.js?v=52';
 import { clamp, lerp, damp, smoothDamp, smoothstep, wrapDiff, mod, ease, Tweens, loadStore, saveStore, mixHex } from './util.js?v=43';
 import { CAPTURE_KEY, PACK_KEY, loadPack, loadCaptures, appendPackCard } from '../../src/lib/collection.js';
 import { TRAINER_KEY } from '../../src/lib/trainer.js';
 
-import { createRenderQuality, touchRenderer } from '../../src/lib/render-quality.js?v=49';
+import { createRenderQuality, touchRenderer } from '../../src/lib/render-quality.js?v=52';
 import { GalleryWindow } from './readiness.js';
 
 const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
@@ -306,7 +306,7 @@ class App {
   async _loadGallery() {
     const { ui } = this;
     try {
-      const stages = () => Promise.all([import('./post.js?v=49'), import('./model3d.js?v=49')]);
+      const stages = () => Promise.all([import('./post.js?v=52'), import('./model3d.js?v=49')]);
       const [, modules] = await Promise.all([this.loadLight(), stages()]);
       const start = this.startIndex;
       ui.progress(0.46, '搭建舞台…');

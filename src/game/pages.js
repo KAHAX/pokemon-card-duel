@@ -22,8 +22,8 @@ const painted = () => Promise.race([
 const PAGE_DEFS = {
   dex: {
     hostId: 'dexApp',
-    html: '../../dex/index.html?v=49',
-    module: '../../dex/src/main.js?v=49',
+    html: '../../dex/index.html?v=52',
+    module: '../../dex/src/main.js?v=52',
     factory: 'createDexApp',
     // 图鉴页的资源地址按「页面所在目录」写的（../）；嵌在牌局页里时改成站点根
     opts: () => ({
@@ -33,8 +33,8 @@ const PAGE_DEFS = {
   },
   vault: {
     hostId: 'vaultApp',
-    html: '../../vault/index.html?v=51',
-    module: '../../vault/src/main.js?v=51',
+    html: '../../vault/index.html?v=52',
+    module: '../../vault/src/main.js?v=52',
     factory: 'createVaultApp',
     opts: () => ({}),
   },
