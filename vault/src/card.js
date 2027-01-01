@@ -1,9 +1,9 @@
 // 卡牌视图：网格、材质、纹理调度
 import * as THREE from 'three';
-import { buildCharArtAsync, makeCharTextures, loadImage, ART_SIZE } from '../../src/lib/art.js?v=49';
+import { buildCharArtAsync, makeCharTextures, loadImage, ART_SIZE } from '../../src/lib/art.js?v=54';
 import { buildFrameBase, makeFrameTextures, buildCardBack, drawCardTextLayers, makeTextTexture, JOKER_BOX, FRAME_W, FRAME_H } from './frames.js?v=44';
 import { defaultRank } from './data.js?v=2';
-import { CARD_VERT, CARD_FRAG } from './cardgl.js?v=49';
+import { CARD_VERT, CARD_FRAG } from './cardgl.js?v=54';
 import { lerp, clamp } from './util.js?v=43';
 
 export const CARD_W = 2.5;
@@ -177,7 +177,17 @@ export class CardAssets {
     this.text = new Map(); // `${id}:${rarity}:${rank}` → texture
     this.pending = new Map();
     this.queue = [];
-    this.running = false;
+    // Keep the GPU working set small. On larger desktops retain CPU buffers
+    // from recent evictions so reversing a long scroll needs no SDF rebuild.
+    const phone = !!globalThis.__PK_MOBILE_LANDSCAPE;
+    const cores = navigator.hardwareConcurrency || 4;
+    const ram = navigator.deviceMemory || 4;
+    const background = limit >= 20 && !phone && typeof Worker !== 'undefined';
+    const threads = !background || cores <= 2 || ram <= 2 ? 1 : cores >= 8 && ram >= 8 ? 3 : 2;
+    this.lanes = Array.from({length:threads}, (_, i) => i);
+    this.pumpScheduled = false;
+    this.spare = new Map();
+    this.spareLimit = background && ram >= 8 ? 27 : 0;
     this.tick = 0;
     this.reserved = new Set(); // 当前目标窗口可能还在加载，不能被后台缩略图挤掉
     this.protect = new Set(); // 本帧正在显示的纹理键，回收时跳过
@@ -210,86 +220,86 @@ export class CardAssets {
     this.back = makeFrameTextures(buildCardBack(), this.maxAniso);
   }
 
-  _enqueue(key, priority, job) {
-    const existing = this.pending.get(key);
-    if (existing) {
-      existing.priority = Math.min(existing.priority, priority);
-      return existing.promise;
-    }
-    let resolve;
-    let reject;
-    const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
-    const entry = { key, priority, job, promise, resolve, reject };
-    this.pending.set(key, entry);
-    this.queue.push(entry);
-    this._pump();
-    return promise;
-  }
-
-  prioritize(cards, index, radius = 3) {
-    const near = new Map();
-    for (let k = -radius; k <= radius; k++) {
-      const card = cards[(index + k + cards.length) % cards.length];
-      if (card) near.set('art:' + card.id, Math.abs(k));
-    }
-    this.queue = this.queue.filter(entry => {
-      if (near.has(entry.key)) {
-        entry.priority = near.get(entry.key);
-        return true;
+  // Fetches run independently of the worker queue. A slow speculative
+  // download must never occupy a worker needed for a new centre card.
+  prioritize(cards, order) {
+    const near = new Map(order.map((index, i) => [cards[index].id, i]));
+    for (const [id, entry] of this.pending) {
+      if (near.has(id)) entry.priority = near.get(id);
+      else if (!entry.running) {
+        this.pending.delete(id);
+        entry.resolve(null);
       }
-      if (!entry.key.startsWith('art:')) return true;
-      this.pending.delete(entry.key);
-      entry.resolve(null);
-      return false;
-    });
+    }
+    this.queue = this.queue.filter(e => this.pending.get(e.id) === e);
   }
 
   _pump() {
-    if (this.running) return;
-    this.running = true;
-    const step = () => {
-      if (!this.queue.length) {
-        this.running = false;
-        return;
-      }
+    if (this.pumpScheduled || !this.lanes.length || !this.queue.length) return;
+    this.pumpScheduled = true;
+    setTimeout(() => {
+      this.pumpScheduled = false;
       this.queue.sort((a, b) => a.priority - b.priority);
-      const entry = this.queue.shift();
-      this._run(entry).finally(() => setTimeout(step, 0));
-    };
-    setTimeout(step, 0);
+      while (this.lanes.length && this.queue.length) {
+        const entry = this.queue.shift();
+        const lane = this.lanes.pop();
+        entry.running = true;
+        this._run(entry, lane).finally(() => {
+          this.pending.delete(entry.id);
+          this.lanes.push(lane);
+          this._pump();
+        });
+      }
+    }, 0);
   }
 
-  async _run(entry) {
+  _storeArt(id, built) {
+    const tex = makeCharTextures(built, this.maxAniso);
+    const entry = { ...tex, fit: built.fit, used: this.tick };
+    this.art.set(id, entry);
+    this._prune();
+    return entry;
+  }
+
+  async _run(entry, lane) {
     try {
-      const result = await entry.job();
-      this.pending.delete(entry.key);
-      entry.resolve(result);
+      const built = await buildCharArtAsync(entry.img, lane);
+      entry.resolve(this._storeArt(entry.id, built));
     } catch (err) {
-      this.pending.delete(entry.key);
-      console.warn('[card-vault] 纹理生成失败', entry.key, err);
       entry.reject(err);
     }
   }
 
   ensureArt(card, priority = 5) {
-    const have = this.art.get(card.id);
-    if (have) {
-      have.used = this.tick;
-      return Promise.resolve(have);
+    const id = card.id;
+    const have = this.getArt(id);
+    if (have) return Promise.resolve(have);
+    const existing = this.pending.get(id);
+    if (existing) {
+      existing.priority = Math.min(existing.priority, priority);
+      return existing.promise;
     }
-    // Begin network I/O in parallel; only the expensive canvas/SDF jobs are serialized.
-    const preview = !this.pending.has('art:' + card.id)
-      ? loadImage(card.image) : null;
-    preview?.catch(() => {});
-    return this._enqueue(`art:${card.id}`, priority, async () => {
-      const img = await (preview || loadImage(card.image));
-      const built = await buildCharArtAsync(img);
-      const tex = makeCharTextures(built, this.maxAniso);
-      const entry = { color: tex.color, sdf: tex.sdf, fit: built.fit, used: this.tick };
-      this.art.set(card.id, entry);
-      this._prune();
-      return entry;
+    const cached = this.spare.get(id);
+    if (cached) {
+      this.spare.delete(id);
+      return Promise.resolve(this._storeArt(id, cached));
+    }
+    const entry = { id, priority, running: false };
+    entry.promise = new Promise((resolve, reject) => {
+      entry.resolve = resolve;
+      entry.reject = reject;
     });
+    this.pending.set(id, entry);
+    loadImage(card.image).then(img => {
+      if (this.pending.get(id) !== entry) return;
+      entry.img = img;
+      this.queue.push(entry);
+      this._pump();
+    }, err => {
+      if (this.pending.get(id) === entry) this.pending.delete(id);
+      entry.reject(err);
+    });
+    return entry.promise;
   }
 
   ensureText(card, rarity, priority = 5, rank = defaultRank(card, rarity), shiny = false) {
@@ -347,6 +357,11 @@ export class CardAssets {
       for (const [id, e] of list) {
         if (this.art.size <= this.limit) break;
         if (this.reserved.has(id) || this.protect.has(`art:${id}`)) continue;
+        if (this.spareLimit) {
+          this.spare.set(id, { size: ART_SIZE, fit: e.fit,
+            colorData: e.color.image.data, sdfData: e.sdf.image.data });
+          if (this.spare.size > this.spareLimit) this.spare.delete(this.spare.keys().next().value);
+        }
         e.color.dispose();
         e.sdf.dispose();
         this.art.delete(id);

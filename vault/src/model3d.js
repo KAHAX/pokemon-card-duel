@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { desktopGLTF, phoneGLTF, releaseModel } from '../../mobile/runtime.js?v=44';
-import { PORTAL_LAYOUT, CARD_W, CARD_H } from './card.js?v=49';
+import { PORTAL_LAYOUT, CARD_W, CARD_H } from './card.js?v=54';
 import { lerp, clamp, ease, smoothstep } from './util.js?v=43';
 
 // 遮罩通道专用图层：只有模型网格和窗口模板在这一层，主通道照常画全部图层
@@ -203,6 +203,7 @@ void main(){
 // 这里只是给一个兜底，防止极端参数下模型大到离谱。
 const MAX_STAGE = 3.4;
 const CACHE_MAX = globalThis.__PK_MOBILE_LANDSCAPE ? 3 : 8; // 缓存的模型数：当前卡 ± 2 张 + 正在退场的那张
+const PREFETCH_CONCURRENCY = globalThis.__PK_MOBILE_LANDSCAPE ? 1 : 2;
 const SWAP_HOLD = 1.2; // 换卡后，旧模型在它自己那张卡上最多再留多久（秒）
 const YAW = -0.32; // 模型绕 y 轴的朝向（弧度）
 const Z0 = -0.46; // 模型在卡内的深度
@@ -343,9 +344,8 @@ function weightedMedian(xs, ws) {
 //
 // 身体中心用「面积加权的中位数」（沿卡面上的横向轴）：尾巴又长又薄、占的面积小，中位数会落在身体上；
 // 而对称展开的翅膀面积分布均匀，中位数就在正中 —— 比包围盒中心更适合当视觉中心。
-function sampleSkinned(root, mixer, clip, yaw) {
+function* sampleBatches(root, mixer, clip, yaw) {
   const v = new THREE.Vector3();
-  const all = [];
   const xs = [];
   const ws = [];
   const cs = Math.cos(yaw);
@@ -358,6 +358,8 @@ function sampleSkinned(root, mixer, clip, yaw) {
     if (o.isMesh && o.geometry.attributes.position) total += o.geometry.attributes.position.count;
   });
   const stride = Math.max(1, Math.ceil((total * steps) / 240000));
+  const all = new Float32Array(total * steps * 3);
+  let length = 0;
   for (let s = 0; s < steps; s++) {
     if (mixer) mixer.setTime((dur * s) / steps);
     root.updateMatrixWorld(true);
@@ -378,7 +380,16 @@ function sampleSkinned(root, mixer, clip, yaw) {
         p[i * 3 + 1] = v.y;
         p[i * 3 + 2] = v.z;
       }
-      for (let i = 0; i < n; i += stride) all.push(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]);
+      if (stride === 1) {
+        all.set(p, length);
+        length += p.length;
+      } else {
+        for (let i = 0; i < n; i += stride) {
+          all[length++] = p[i * 3];
+          all[length++] = p[i * 3 + 1];
+          all[length++] = p[i * 3 + 2];
+        }
+      }
       const idx = geo.index;
       if (idx) {
         const cnt = idx.count;
@@ -405,11 +416,13 @@ function sampleSkinned(root, mixer, clip, yaw) {
         }
       }
     });
+    yield;
   }
   if (mixer) mixer.setTime(0); // 采样完把动画拨回开头
-  const n = all.length / 3;
+  const n = length / 3;
   if (!n) return null;
   const picked = new Set();
+  let axes = 0;
   for (const [dx, dy, dz] of HULL_DIRS) {
     let best = -Infinity;
     let bi = 0;
@@ -421,6 +434,7 @@ function sampleSkinned(root, mixer, clip, yaw) {
       }
     }
     picked.add(bi);
+    if (++axes % 16 === 0) yield;
   }
   const out = new Float32Array(picked.size * 3);
   let k = 0;
@@ -436,6 +450,28 @@ function sampleSkinned(root, mixer, clip, yaw) {
 }
 
 // The build script uses this same sampler for the packaged mobile GLBs.
+// 离线工具仍使用同步版本，运行时按同一顺序分批计算，所有姿势和轮廓方向不变。
+function sampleSkinned(...args) {
+  const batches = sampleBatches(...args);
+  let step;
+  do { step = batches.next(); } while (!step.done);
+  return step.value;
+}
+
+async function fitInSlices(root, mixer, clip, yaw, signal) {
+  const batches = sampleBatches(root, mixer, clip, yaw);
+  let start = performance.now();
+  for (;;) {
+    if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
+    const step = batches.next();
+    if (step.done) return step.value;
+    if (performance.now() - start < 4) continue;
+    if (globalThis.scheduler?.yield) await globalThis.scheduler.yield();
+    else await new Promise(resolve => setTimeout(resolve, 0));
+    start = performance.now();
+  }
+}
+
 export { buildFlyClip, sampleSkinned, TUNE, YAW };
 
 function stencilOn(material) {
@@ -543,6 +579,9 @@ export class ModelStage {
     this.loader = new GLTFLoader();
     this.cache = new Map(); // id → entry
     this.pending = new Map(); // id → Promise
+    this.fitCache = new Map(); // 模型被淘汰后只保留小型轮廓，不保留网格、骨骼或纹理
+    this.lookahead = new Map(); // id → 当前预取优先级，0 为目标卡
+    this.queue = [];
     this.slots = [new Slot(), new Slot()];
     this.cur = 0;
     this.lights = null;
@@ -556,6 +595,9 @@ export class ModelStage {
       depthWrite: false,
     });
     stencilOn(this.maskMat);
+    // Build the environment behind the initial loading screen, not during
+    // the first wheel gesture when the resting model prefetch starts.
+    if (app.mode3d && !app.phone) this._ensureLights();
   }
 
   // ---- 调试 / 外部读取用（当前槽位）----
@@ -625,48 +667,132 @@ export class ModelStage {
       have.used = performance.now();
       return Promise.resolve(have);
     }
-    let p = this.pending.get(card.id);
-    if (!p) {
-      const controller = new AbortController();
-      p = this._build(card, controller?.signal).then((entry) => {
-        this.cache.set(card.id, entry);
-        this._evict();
-        return entry;
-      });
-      p.catch(() => {}); // 没人接的 rejection 不该冒到控制台
-      p.cancel = () => controller.abort();
-      this.pending.set(card.id, p);
-      p.then(
-        () => this.pending.delete(card.id),
-        () => this.pending.delete(card.id),
-      );
-    }
-    return p;
+    const id = card.id;
+    if (this.pending.has(id)) return this.pending.get(id);
+    const controller = new AbortController();
+    const task = this._build(card, controller.signal).then(entry => {
+      if (controller.signal.aborted) {
+        entry.mixer?.stopAllAction();
+        releaseModel(entry.holder);
+        throw new DOMException('Cancelled', 'AbortError');
+      }
+      this.cache.set(id, entry);
+      this._evict();
+      return entry;
+    });
+    // 来回滚动时可能刚取消便再次命中相同 id，旧任务不得清除重开的请求。
+    task.card = card;
+    task.cancel = () => {
+      if (this.pending.get(id) === task) this.pending.delete(id);
+      controller.abort();
+    };
+    this.pending.set(id, task);
+    const finish = () => {
+      if (this.pending.get(id) !== task) return;
+      this.pending.delete(id);
+      this._pump();
+    };
+    task.then(finish, finish);
+    return task;
   }
 
-  // A requested focus has priority over speculative neighbours. Keep both
-  // mounted slots alive until the new model can be attached synchronously.
+  // 真正要看的卡不排在预取队尾，已在加载中的同一只直接复用。
   prepare(card) {
     this.requestedId = card.id;
+    if (!this.cached(card.id) && !this.pending.has(card.id) && this.pending.size >= PREFETCH_CONCURRENCY) {
+      // 折返时最远的推测请求让出并发名额。仍在预取窗口的卡移回队尾。
+      const rank = task => this.lookahead.get(task.card.id) ?? Infinity;
+      const last = [...this.pending.values()].sort((a, b) => rank(b) - rank(a))[0];
+      last.cancel();
+      if (this.lookahead.has(last.card.id)) this.queue.push(last.card);
+    }
     return this._ensure(card);
   }
 
-  // 预加载：把当前卡牌前后几张的模型先备好，切换时直接命中缓存
-  preload(cards, center, radius = 2) {
-    const N = cards.length;
-    for (let d = -radius; d <= radius; d++) {
-      const card = cards[(((center + d) % N) + N) % N];
-      if (!card || !card.model) continue;
-      if (this.cache.has(card.id) || this.pending.has(card.id)) continue;
-      this._ensure(card).catch(() => {});
+  // Queue the same shader variants used by PostFX before a prefetched
+  // model moves on screen. Limit uploads to one model texture per frame.
+  warmGPU() {
+    const { renderer, scene, camera, post } = this.app;
+    if (!this.lookahead.size || !renderer.extensions.has('KHR_parallel_shader_compile')) return;
+    for (const id of this.lookahead.keys()) {
+      const entry = this.cache.get(id);
+      if (!entry || entry.gpuReady) continue;
+      if (entry.holder.parent) { entry.gpuReady = true; continue; }
+      if (!entry.maps) {
+        const target = renderer.getRenderTarget();
+        try {
+          renderer.setRenderTarget(post.scene);
+          if (!this.effectsCompiled) {
+            renderer.compile(this.slots[0].quad, camera, scene);
+            renderer.compile(this.slots[0].portal, camera, scene);
+            this.effectsCompiled = true;
+          }
+          renderer.compile(entry.holder, camera, scene);
+        } finally {
+          renderer.setRenderTarget(target);
+        }
+        entry.maps = [...new Set(entry.mats.map(m => m.map).filter(Boolean))];
+        return;
+      }
+      if (entry.maps.length) {
+        renderer.initTexture(entry.maps.pop());
+        return;
+      }
+      entry.gpuReady = true;
     }
+  }
+
+  cancelPreload() {
+    this.queue.length = 0;
+    this.lookahead.clear();
+    this.requestedId = null;
+    for (const task of this.pending.values()) task.cancel();
+  }
+
+  preload(cards, center, radius = 2, direction = 0) {
+    const n = cards.length;
+    const sign = direction < 0 ? -1 : 1;
+    const offsets = [0];
+    for (let d = 1; d <= radius; d++) offsets.push(sign * d, -sign * d);
+    // 连续滚动时同方向排在前，静止时按近到远交替预热两侧。
+    if (direction) offsets.sort((a, b) => Number(a * sign < 0) - Number(b * sign < 0));
+    this.lookahead.clear();
+    this.queue.length = 0;
+    for (const offset of offsets) {
+      const card = cards[((center + offset) % n + n) % n];
+      if (!card?.model || this.lookahead.has(card.id)) continue;
+      this.lookahead.set(card.id, this.lookahead.size);
+      if (!this.cache.has(card.id) && !this.pending.has(card.id)) this.queue.push(card);
+    }
+    for (const [id, task] of this.pending) {
+      if (id !== this.requestedId && !this.lookahead.has(id)) task.cancel();
+    }
+    this._pump();
+  }
+
+  _pump() {
+    while (this.queue.length && this.pending.size < PREFETCH_CONCURRENCY) {
+      const card = this.queue[0];
+      // 手机两个挂载槽和切换目标可能正好占满 3 个名额，等新卡挂好再预取。
+      const held = this._held();
+      if (held.size >= CACHE_MAX && !held.has(card.id)) return;
+      this.queue.shift();
+      if (!this.cache.has(card.id) && !this.pending.has(card.id)) this._ensure(card);
+    }
+  }
+
+  _held() {
+    const keep = new Set();
+    if (this.requestedId != null) keep.add(this.requestedId);
+    for (const slot of this.slots) if (slot.entry) keep.add(slot.cardId);
+    return keep;
   }
 
   _evict(limit = CACHE_MAX) {
     if (this.cache.size <= limit) return;
-    const keep = new Set([this.requestedId]);
-    for (const s of this.slots) if (s.entry) keep.add(s.cardId);
-    const old = [...this.cache.entries()].sort((a, b) => a[1].used - b[1].used);
+    const keep = this._held();
+    const rank = id => this.lookahead.get(id) ?? Infinity;
+    const old = [...this.cache.entries()].sort((a, b) => rank(b[0]) - rank(a[0]) || a[1].used - b[1].used);
     for (const [id, entry] of old) {
       if (this.cache.size <= limit) break;
       if (keep.has(id)) continue;
@@ -714,10 +840,21 @@ export class ModelStage {
     // 轮廓极值点 + 身体中心（模型空间）：动画多个时间点上蒙皮后顶点的凸包
     const th = tune.yaw ?? YAW;
     const fit = gltf.phoneFit;
-    // Keep the live skeleton and parallax. Only its fitting calculation is static.
-    const raw = fit && fit.yaw === th && fit.clip === (clip?.name || '')
-      ? { hull: fit.hull, cen: fit.cen } : sampleSkinned(root, mixer, clip, th);
-    if (fit && mixer) mixer.setTime(0);
+    const key = [card.model, card.fly, th, clip?.name].join('|');
+    let raw = fit && fit.yaw === th && fit.clip === (clip?.name || '')
+      ? fit : this.fitCache.get(key);
+    if (raw) {
+      mixer?.setTime(0);
+    } else {
+      try {
+        raw = await fitInSlices(root, mixer, clip, th, signal);
+        if (raw) this.fitCache.set(key, raw);
+      } catch (err) {
+        mixer?.stopAllAction();
+        releaseModel(root);
+        throw err;
+      }
+    }
     const box = new THREE.Box3();
     if (raw) {
       const p = new THREE.Vector3();
@@ -891,9 +1028,6 @@ export class ModelStage {
       return;
     }
     // 换卡：当前槽位留在原来的卡牌上继续显示（跟着它滑走），另一个槽位接手新卡
-    if (globalThis.__PK_MOBILE_LANDSCAPE) {
-      for (const [id, task] of this.pending) if (id !== card.id) task.cancel?.();
-    }
     cur.ttl = SWAP_HOLD;
     const next = this.slots[1 - this.cur];
     this.cur = 1 - this.cur;
@@ -916,9 +1050,11 @@ export class ModelStage {
     }
     this._layout(next);
     this._applyScale(next);
+    this._pump();
   }
 
   suspendPhone() {
+    this.cancelPreload();
     this.maskRT?.dispose();
     this.maskRT = null;
     for (const slot of this.slots) slot.quad.material.uniforms.tMask.value = null;
@@ -926,11 +1062,8 @@ export class ModelStage {
   }
 
   detach() {
-    if (globalThis.__PK_MOBILE_LANDSCAPE) {
-      for (const task of this.pending.values()) task.cancel?.();
-      this.suspendPhone();
-    }
     for (const s of this.slots) this._clear(s);
+    if (globalThis.__PK_MOBILE_LANDSCAPE) this.suspendPhone();
   }
 
   async _load(slot, card) {
@@ -1134,6 +1267,7 @@ export class ModelStage {
         this._applyScale(old);
       } else if (old.ttl <= 0) {
         this._clear(old);
+        this._pump();
       }
     }
     if (this.lights) {

@@ -10,11 +10,11 @@ import {
   SHINY_RING_VERT, SHINY_RING_FRAG,
 } from './shaders.js?v=7';
 import { drawPackArt, drawPackBackArt } from './frames.js?v=44';
-import { retryAsset } from './readiness.js';
-import { loadImage } from '../../src/lib/art.js?v=49';
-import { CardView } from './card.js?v=49';
+import { retryAsset } from './readiness.js?v=54';
+import { loadImage } from '../../src/lib/art.js?v=54';
+import { CardView } from './card.js?v=54';
 import { rollPack, PACK_FEATURED, RARITY } from './data.js?v=2';
-import { rarityBadgeSvg } from './ui.js?v=47';
+import { rarityBadgeSvg } from './ui.js?v=54';
 import { clamp, lerp, damp, wrapDiff, mod, ease, hexToRgb, smoothstep } from './util.js?v=43';
 
 const PACK_W = 2.0;

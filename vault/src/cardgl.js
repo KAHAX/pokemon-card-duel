@@ -8,7 +8,7 @@
 //   uPass = 1 文字层（预乘 alpha，叠在角色或 3D 模型之上）
 import { COMMON } from './shaders.js';
 // Keep the distance-field texel size identical to the generator in card.js.
-import { ART_SIZE } from '../../src/lib/art.js?v=49';
+import { ART_SIZE } from '../../src/lib/art.js?v=54';
 
 export const CARD_VERT = /* glsl */ `
 varying vec2 vUv;

@@ -12,21 +12,21 @@ import { bgm } from '../../src/lib/bgm.js?v=43';
 import { initDevMode } from '../../src/lib/devmode.js?v=2';
 import * as THREE from 'three';
 import { buildCards, typeInfo, defaultRank, rankList, variantTotal } from './data.js?v=2';
-import { CardAssets, CardView, SETTING_DEFS } from './card.js?v=49';
+import { CardAssets, CardView, SETTING_DEFS } from './card.js?v=54';
 import { loadRankIcons } from './frames.js?v=44';
 import { BG_VERT, BG_FRAG } from './shaders.js?v=7';
 import { PhoneFrames } from '../../mobile/frame-budget.js';
 import { PhonePrints } from './phone-prints.js?v=47';
 import { CrystalHud } from './crystal-hud.js';
-import { UI } from './ui.js?v=49';
+import { UI } from './ui.js?v=54';
 import { syncAlbum, unlockAlbum } from '../../src/lib/album.js?v=52';
-import { Binder, createOffRenderer } from './binder.js?v=52';
+import { Binder, createOffRenderer } from './binder.js?v=54';
 import { clamp, lerp, damp, smoothDamp, smoothstep, wrapDiff, mod, ease, Tweens, loadStore, saveStore, mixHex } from './util.js?v=43';
 import { CAPTURE_KEY, PACK_KEY, loadPack, loadCaptures, appendPackCard } from '../../src/lib/collection.js';
 import { TRAINER_KEY } from '../../src/lib/trainer.js';
 
 import { createRenderQuality, touchRenderer } from '../../src/lib/render-quality.js?v=52';
-import { GalleryWindow } from './readiness.js';
+import { GalleryWindow, reachable, windowIndices } from './readiness.js?v=54';
 
 const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
 const FOV = 30;
@@ -277,7 +277,7 @@ class App {
       await loadRankIcons();
       // 离屏渲染器：收藏页的缩略图 / 放大层用（展厅自己的渲染器等 loadGallery() 再建）
       this.offRenderer = globalThis.__PK_MOBILE_LANDSCAPE ? null : createOffRenderer();
-      this.assets = new CardAssets(this.offRenderer, this.phone ? 9 : 24);
+      this.assets = new CardAssets(this.offRenderer, this.phone ? 11 : 24);
       if (globalThis.__PK_MOBILE_LANDSCAPE) await this.assets.initPhoneFrames();
       else this.assets.initFrames();
       this.updateOwned();
@@ -306,17 +306,28 @@ class App {
   async _loadGallery() {
     const { ui } = this;
     try {
-      const stages = () => Promise.all([import('./post.js?v=52'), import('./model3d.js?v=49')]);
+      const stages = () => Promise.all([import('./post.js?v=52'), import('./model3d.js?v=54')]);
       const [, modules] = await Promise.all([this.loadLight(), stages()]);
       const start = this.startIndex;
       ui.progress(0.46, '搭建舞台…');
       // 后期 / 3D 模型 / 开包场景都是大块头：到这里才按需加载
       const [{ PostFX }, { ModelStage }] = modules;
       const near = [];
+      // Overlap the first window with shader compilation. A capture deep
+      // link should prioritise that exact card, not the default selection.
+      const requested = this.cards.findIndex(c => c.id === Number(this.openIntent?.id));
+      const centerIndex = requested < 0 ? start : requested;
+      if (!this.openIntent?.pack && (this.opening || (!this.phone && !navigator.connection?.saveData))) {
+        const focused = requested >= 0 || this.openIntent?.focus;
+        const radius = focused ? 1 : this.isMobile ? 3 : 6;
+        windowIndices(centerIndex, this.cards.length, radius).forEach((i, k) => {
+          this.assets.ensureArt(this.cards[i], k).catch(() => {});
+        });
+      }
       if (this.phone) {
         // Start the worker and rasterize the first label before any GPU upload.
         // Otherwise the first text canvas can block on pending shader work.
-        const center = this.cards[start], r = this.rarityOf(center);
+        const center = this.cards[centerIndex], r = this.rarityOf(center);
         this.assets.ensureArt(center, 0).catch(() => {});
         this.assets.ensureText(center, r, 0, this.rankOf(center, r));
       }
@@ -372,6 +383,8 @@ class App {
   // Shared by direct URLs, the game, dex, binder and return from a pack.
   async open(opts = {}) {
     const id = ++this.openId;
+    this.openIntent = opts;
+    this.directJump = false;
     const current = () => this.openId === id;
     const warm = this.galleryReady || (opts.binder && this.lightReady);
     this.opening = true;
@@ -424,9 +437,11 @@ class App {
         this.resize();
         const plan = this.galleryWindow.plan(index, this.radius(), !!this.focus && this.mode3d);
         this.ui.progress(.61, plan.model ? '加载立绘与 3D 模型…' : '冲印展厅卡牌…');
-        await this.galleryWindow.prepare(plan, p => {
+        const prepared = this.galleryWindow.prepare(plan, p => {
           if (current()) this.ui.progress(.61 + p * .31);
         });
+        this.galleryWindow.prefetch();
+        await prepared;
         if (!current()) return false;
         for (const i of plan.indices) {
           const v = this.views[i];
@@ -765,6 +780,7 @@ class App {
     const N = this.cards.length;
     const base = Math.round(this.target);
     this.target = base + wrapDiff(mod(i, N) - base, N);
+    this.directJump = Math.abs(this.target - this.pos) > 7;
     this.lastInput = performance.now();
   }
 
@@ -881,7 +897,7 @@ class App {
 
   async enterPack() {
     if (!this.pack) {
-      const { PackScene } = await import('./pack.js?v=51');
+      const { PackScene } = await import('./pack.js?v=54');
       this.pack = new PackScene(this);
     }
     if (this.mode === 'focus') this.exitFocus();
@@ -1072,11 +1088,14 @@ class App {
     else if (e.deltaMode === 2) dy *= 400;
     // 累积满一格才走一步：鼠标一格换一张，触控板的小增量不会让卡牌乱跳
     const now = performance.now();
-    const unit = clamp(dy / 100, -1.5, 1.5);
-    this.wheelAcc = now - this.wheelAt > 240 ? unit : this.wheelAcc + unit;
+    this.directJump = false;
+    // Three line units and 100 pixels are both one mouse detent. Preserve
+    // coalesced wheel ticks, including when the GPU is rendering a long frame.
+    const unit = clamp(dy / (e.deltaMode === 1 ? 99 : 100), -4, 4);
+    this.wheelAcc = now - this.wheelAt > 240 || unit * this.wheelAcc < 0 ? unit : this.wheelAcc + unit;
     this.wheelAt = now;
     let steps = 0;
-    while (Math.abs(this.wheelAcc) >= 1 && steps < 3) {
+    while (Math.abs(this.wheelAcc) >= 1 && steps < 4) {
       const s = Math.sign(this.wheelAcc);
       this.target += s;
       this.wheelAcc -= s;
@@ -1146,10 +1165,9 @@ class App {
     r.base = damp(r.base, r.baseTarget, 6.5, dt);
   }
 
-  updateGallery(dt) {
+  updateGallery(dt, destination) {
     const N = this.cards.length;
     const now = performance.now();
-    this.wheelAcc *= Math.exp(-dt * 5);
     if ((!this.phone || !this.drag) && now - this.lastInput > (this.phone ? 105 : 140)) {
       const s = Math.round(this.target);
       if (s !== this.target) {
@@ -1158,11 +1176,14 @@ class App {
       }
     }
     // 临界阻尼跟随：起步没有速度突变，连续滚动时也不会一顿一顿
-    const [np, nv] = this.phone && this.drag?.moved > 8 ? [this.target, 0]
-      : smoothDamp(this.pos, this.target, this.posVel, this.phone ? .115 : .16, dt);
+    const goal = destination ?? this.target;
+    const velocity = this.posVel * (goal - this.pos) > 0 ? this.posVel : 0;
+    let [np, nv] = this.phone && this.drag?.moved > 8 ? [goal, 0]
+      : smoothDamp(this.pos, goal, velocity, this.phone ? .105 : .135, dt);
+    if ((np - goal) * (this.pos - goal) < 0) { np = goal; nv = 0; }
     this.pos = np;
     this.posVel = nv;
-    if (Math.abs(this.target - this.pos) < 0.0005 && Math.abs(this.posVel) < 0.02) {
+    if (destination == null && Math.abs(this.target - this.pos) < 0.0005 && Math.abs(this.posVel) < 0.02) {
       this.pos = this.target;
       this.posVel = 0;
     }
@@ -1364,7 +1385,7 @@ class App {
     this.frame(this.last);
   }
 
-  draw(dt, rawDt) {
+  draw(dt, rawDt, destination) {
     this.time += dt;
     this.env.time = this.time;
     this.tweens.update(dt);
@@ -1376,7 +1397,7 @@ class App {
     }
 
     if (this.mode === 'pack') this.pack.update(dt, this.time);
-    else this.updateGallery(this.phone ? Math.max(dt, Math.min(.10, rawDt)) : dt);
+    else this.updateGallery(this.phone ? Math.max(dt, Math.min(.10, rawDt)) : dt, destination);
     // Resize before the silhouette pass, otherwise the first focused frame
     // combines a full-resolution card and a mask from the gallery.
     if (this.phone) {
@@ -1425,21 +1446,58 @@ class App {
       const inPack = this.phone && this.mode === 'pack';
       const dt = Math.min(inPack ? .18 : this.phone ? .125 : .05, Math.max(0, rawDt));
       this.last = now;
-      if (this.mode !== 'pack' && !this.binderOpen) {
-        const index = mod(Math.round(this.target), this.cards.length);
+      let destination;
+      if (this.mode !== 'pack') {
+        const gate = this.galleryWindow;
+        const n = this.cards.length;
+        const delta = this.target - this.pos;
+        const direction = Math.abs(delta) > .05 ? Math.sign(delta) : gate.direction;
+        const gallery = this.mode === 'gallery' && this.focus === 0;
         const focus3d = this.mode === 'focus' && this.mode3d;
-        if (!this.galleryWindow.allow(index, this.radius(), focus3d)) return;
-        // Large jumps, e.g. Home/End or a fast flick, must not step through
-        // unprepared models. Keep the damped animation for neighbouring cards.
-        const delta = Math.abs(this.target - this.pos);
-        if (delta > (this.mode === 'focus' ? 1.01 : 1.55)) {
-          this.pos = this.target;
-          this.posVel = 0;
+        // A burst of wheel input advances a rolling window, not a string
+        // of jumps. Only explicit long-distance navigation skips the path.
+        const stride = this.isMobile ? 2 : 3;
+        const bounded = gallery && !this.directJump && Math.abs(delta) > stride;
+        const goal = bounded ? this.pos + direction * stride : this.target;
+        const index = mod(Math.round(goal), n);
+        const ready = gate.allow(index, this.radius(), focus3d, direction);
+        gate.prefetch();
+        if (gallery && !this.directJump) {
+          const edge = this.isMobile ? 2.65 : 6;
+          const travel = reachable(this.pos, goal, edge, i => this.assets.art.has(this.cards[mod(i,n)].id));
+          if (bounded || travel !== goal) destination = travel;
+          gate.blocked(Math.abs(travel - this.pos) < .015 && Math.abs(delta) > .015);
+        } else {
+          gate.blocked(!ready);
+          const current = mod(Math.round(this.pos), n);
+          if (!ready) {
+            // Keep an already complete card live while the next model loads.
+            // During a mode change the last full image stays on screen.
+            if (this.focus !== 1 || this.mode !== 'focus' ||
+                (focus3d && !this.model3d.cached(this.cards[current].id))) return;
+            destination = this.pos;
+          } else {
+            const pathReady = i => {
+              const id = this.cards[mod(i, n)].id;
+              return this.assets.art.has(id) && (!focus3d || this.model3d.cached(id));
+            };
+            let jump = this.directJump || Math.abs(delta) > 6;
+            for (let i = Math.round(this.pos); !jump && i !== Math.round(this.target); i += Math.sign(delta)) {
+              if (!pathReady(i)) jump = true;
+            }
+            if (jump) { this.pos = this.target; this.posVel = 0; }
+            this.directJump = false;
+          }
         }
-        if (delta < .12) this.galleryWindow.prefetch();
       }
       if (this.quality.sample(rawDt)) this.resize();
-      this.draw(dt, rawDt);
+      this.draw(dt, rawDt, destination);
+      if (this.mode !== 'pack') {
+        this.galleryWindow.warmTexture();
+        if (this.mode3d && (this.mode === 'focus' || Math.abs(this.target - this.pos) < .01)) {
+          this.model3d.warmGPU();
+        }
+      }
     } catch (err) {
       console.error('[card-vault] 帧循环异常（已自动恢复）', err);
     } finally {

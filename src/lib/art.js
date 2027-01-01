@@ -5,7 +5,7 @@
 import * as THREE from '../../vendor/three/build/three.module.js';
 
 export const ART_SIZE = globalThis.__PK_MOBILE_LANDSCAPE ? (globalThis.__PK_NATIVE ? 640 : 544) : 640;
-const PAD = Math.round(ART_SIZE * 88 / 640); // 给描边留出的边距（像素）。视差位移较大，角色会滑到贴图边缘附近，需要足够的余量
+const inWorker = typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope;
 const SOLID = 200; // alpha ≥ 该值的像素才算「实心」，参与轮廓
 
 const imageCache = new Map();
@@ -134,21 +134,24 @@ const sstep = (a, b, x) => {
   return t * t * (3 - 2 * t);
 };
 
-/**
- * @param {HTMLImageElement} img 立绘原图
- * @param {{ sdfBlur?: number }} [opt] sdfBlur：距离场模糊遍数，只在诊断对比时改
- * @returns {{ colorData: Uint8Array, sdfData: Uint16Array, size: number, fit: {x:number,y:number,w:number,h:number} }}
- */
-function prepareImage(img, opt = {}) {
-  const S = ART_SIZE;
+function canvas2D(w, h) {
+  if (inWorker) return new OffscreenCanvas(w, h);
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  return canvas;
+}
+
+// Workers do not inherit the page's mobile flags. Pass the actual texture
+// size so both the resampling and the outline margin match the shader.
+function prepareImage(img, opt = {}, S = ART_SIZE) {
+  const PAD = Math.round(S * 88 / 640);
   const sdfBlur = opt.sdfBlur ?? 8; // 距离场模糊遍数（[1 2 1] 可分离，8 遍 ≈ σ 2 像素）
   const sw = img.naturalWidth || img.width;
   const sh = img.naturalHeight || img.height;
 
   // 1) 找出立绘的不透明包围盒
-  const src = document.createElement('canvas');
-  src.width = sw;
-  src.height = sh;
+  const src = canvas2D(sw, sh);
   const sctx = src.getContext('2d', { willReadFrequently: true });
   sctx.drawImage(img, 0, 0);
   const sd = sctx.getImageData(0, 0, sw, sh).data;
@@ -181,15 +184,14 @@ function prepareImage(img, opt = {}) {
   const dy = (S - dh) / 2;
 
   // 2) 等比缩放、居中
-  const scaled = document.createElement('canvas');
-  scaled.width = S;
-  scaled.height = S;
+  const scaled = canvas2D(S, S);
   const cctx = scaled.getContext('2d', { willReadFrequently: true });
+  if (inWorker && !('imageSmoothingQuality' in cctx)) throw new Error('No high-quality resampling');
   cctx.imageSmoothingEnabled = true;
   cctx.imageSmoothingQuality = 'high';
   cctx.drawImage(src, x0, y0, bw, bh, dx, dy, dw, dh);
   const data = cctx.getImageData(0, 0, S, S).data;
-  if (globalThis.__PK_MOBILE_LANDSCAPE) {
+  if (inWorker || globalThis.__PK_MOBILE_LANDSCAPE) {
     src.width = src.height = scaled.width = scaled.height = 1;
   }
   return { data, dx, dy, dw, dh, sdfBlur, size: S };
@@ -267,42 +269,117 @@ export function buildCharArt(img, opt) {
   return processImage(prepareImage(img, opt));
 }
 
-// Keep canvas image resampling identical. Only the per-pixel work runs off-thread.
-let worker, workerFailed = false, serial = 0;
-const jobs = new Map();
-if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
-  self.onmessage = ({ data: { id, pixels } }) => {
+// Transfer an unscaled copy, never the cached image itself. Browsers without
+// full OffscreenCanvas support can still do the distance transform off-thread.
+if (inWorker) {
+  self.onmessage = ({ data: { id, bitmap, size, pixels } }) => {
+    if (bitmap) {
+      try {
+        pixels = prepareImage(bitmap, {}, size);
+      } catch {
+        self.postMessage({ id, needPixels: true });
+        return;
+      } finally {
+        bitmap.close();
+      }
+    }
     const art = processImage(pixels);
     self.postMessage({ id, art }, [art.colorData.buffer, art.sdfData.buffer]);
   };
 }
-function stopWorker() {
-  workerFailed = true;
-  worker?.terminate();
-  worker = null;
-  for (const resolve of jobs.values()) resolve(null);
-  jobs.clear();
+
+const lanes = [];
+let serial = 0;
+function getLane(index) {
+  if (lanes[index] !== undefined) return lanes[index];
+  let worker;
+  try {
+    worker = new Worker(import.meta.url, { type: 'module', name: 'card-art-' + index });
+  } catch {
+    return lanes[index] = null;
+  }
+  const jobs = new Map();
+  const lane = { worker, jobs, bitmaps: typeof createImageBitmap === 'function' && typeof OffscreenCanvas === 'function' };
+  lane.stop = () => {
+    if (lanes[index] !== lane) return;
+    lanes[index] = null;
+    clearTimeout(lane.idle);
+    worker.terminate();
+    for (const job of jobs.values()) job.finish(null);
+  };
+  worker.onerror = worker.onmessageerror = lane.stop;
+  worker.onmessage = ({ data: { id, art, needPixels } }) => {
+    const job = jobs.get(id);
+    if (!job) return;
+    if (needPixels) {
+      lane.bitmaps = false;
+      job.sendPixels();
+    } else {
+      job.finish(art);
+    }
+  };
+  return lanes[index] = lane;
 }
-export async function buildCharArtAsync(img) {
-  if (!workerFailed && typeof Worker !== 'undefined') {
-    try {
-      if (!worker) {
-        worker = new Worker(import.meta.url, { type: 'module', name: 'card-art' });
-        worker.onmessage = ({ data: { id, art } }) => {
-          jobs.get(id)?.(art);
-          jobs.delete(id);
-        };
-        worker.onerror = worker.onmessageerror = stopWorker;
+
+function runWorker(lane, index, img) {
+  const { worker, jobs } = lane;
+  clearTimeout(lane.idle);
+  return new Promise(resolve => {
+    const id = ++serial;
+    const timeout = setTimeout(lane.stop, 5000);
+    function finish(art) {
+      clearTimeout(timeout);
+      jobs.delete(id);
+      resolve(art);
+      if (!jobs.size && lanes[index] === lane) {
+        lane.idle = setTimeout(() => {
+          worker.terminate();
+          lanes[index] = undefined;
+        }, 30000);
       }
-      const pixels = prepareImage(img);
-      const art = await new Promise(resolve => {
-        const id = ++serial;
-        const timer = setTimeout(stopWorker, 5000);
-        jobs.set(id, value => { clearTimeout(timer); resolve(value); });
+    }
+    function sendPixels() {
+      if (!jobs.has(id)) return;
+      try {
+        const pixels = prepareImage(img);
         worker.postMessage({ id, pixels }, [pixels.data.buffer]);
-      });
+      } catch {
+        finish(null);
+      }
+    }
+    jobs.set(id, { finish, sendPixels });
+    if (!lane.bitmaps) return sendPixels();
+    const sendBitmap = bitmap => {
+      // The worker may have timed out while the image was decoding.
+      if (!jobs.has(id)) return bitmap.close();
+      if (bitmap.width === (img.naturalWidth || img.width) &&
+          bitmap.height === (img.naturalHeight || img.height)) {
+        try {
+          worker.postMessage({ id, bitmap, size: ART_SIZE }, [bitmap]);
+          return;
+        } catch {
+          lane.bitmaps = false;
+        }
+      }
+      bitmap.close();
+      sendPixels();
+    };
+    try {
+      createImageBitmap(img).then(sendBitmap, sendPixels);
+    } catch {
+      sendPixels();
+    }
+  });
+}
+
+export async function buildCharArtAsync(img, lane = 0) {
+  if (typeof Worker !== 'undefined') {
+    const index = !globalThis.__PK_MOBILE_LANDSCAPE && (lane === 1 || lane === 2) ? lane : 0;
+    const channel = getLane(index);
+    if (channel) {
+      const art = await runWorker(channel, index, img);
       if (art) return art;
-    } catch { stopWorker(); }
+    }
   }
   return buildCharArt(img);
 }

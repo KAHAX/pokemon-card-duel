@@ -1,6 +1,6 @@
 // 收复 UR 卡展示台：粒子汇聚 → 能量凝聚轮廓 → 星爆铸造 UR / 闪光 UR 传说卡 + 完整视差 + 内嵌 3D 模型
 import * as THREE from 'three';
-import { CardAssets, CardView, CARD_W, CARD_H } from '../../vault/src/card.js?v=49';
+import { CardAssets, CardView, CARD_W, CARD_H } from '../../vault/src/card.js?v=54';
 import { loadRankIcons } from '../../vault/src/frames.js?v=44';
 import { ModelStage } from '../lib/model3d.js?v=47';
 import { BG_VERT, BG_FRAG } from '../lib/shaders.js';

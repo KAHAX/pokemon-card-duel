@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GameScene, TIER_CFG } from './scene.js?v=52';
 import { loadDeck, resolveFaceDefs } from './card-baker.js?v=49';
-import { CaptureStage } from './capture-stage.js?v=52';
+import { CaptureStage } from './capture-stage.js?v=54';
 import { buildCards, typeInfo, RARITY } from '../lib/data.js';
 import { drawHand } from '../../mobile/hand.js?v=48';
 import { entrance } from './round-state.js';
@@ -19,7 +19,7 @@ import { skillOf } from './skills.js?v=3';
 import { quoteFor } from './quotes.js?v=2';
 import { sfx, startWithSound, setCardViewing } from '../lib/sfx.js';
 import { bgm } from '../lib/bgm.js?v=43';
-import { Pages } from './pages.js?v=52';
+import { Pages } from './pages.js?v=54';
 import { syncAlbum, unlockAlbum } from '../lib/album.js?v=52';
 import { showCaptureLock } from '../lib/reward-lock.js?v=51';
 import {

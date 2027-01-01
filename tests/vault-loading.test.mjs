@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GalleryWindow, retryAsset, windowIndices } from '../vault/src/readiness.js';
+import { GalleryWindow, reachable, retryAsset, runway, windowIndices } from '../vault/src/readiness.js';
 import { createRenderQuality } from '../src/lib/render-quality.js';
 import { loadImage } from '../src/lib/art.js';
 
@@ -99,4 +99,40 @@ test('持续慢帧自动降档，稳定后恢复，手动画质跨场景锁定',
   assert.equal(quality.level, 3);
   assert.equal(createRenderQuality('table').mode, 'ultra');
   quality.select('auto');
+});
+
+test('双向预加载优先照顾滚动方向，首尾循环且不越过手机缓存上限', () => {
+  const next = runway(0, 51, 6, 1, false);
+  assert.deepEqual(next.slice(0, 13), windowIndices(0, 51, 6));
+  assert.deepEqual(next.slice(13), [7, 44, 8, 43, 9, 42, 10, 11, 12, 13]);
+  assert.deepEqual(runway(50, 51, 3, -1, true).slice(7), [46, 3, 45, 44]);
+  assert.equal(runway(0, 51, 3, 0, true).length, 11);
+  assert.deepEqual(runway(0, 3, 0, -1, false), [0, 2, 1]);
+  assert.deepEqual(runway(0, 0, 6, 0, false), []);
+});
+
+test('未到的卡只在进入可见范围时阻挡滑动，支持反向和跨界', () => {
+  assert.equal(reachable(0, 1, 6, i => i <= 6), 1);
+  assert.equal(reachable(0, 3, 6, i => i <= 7), 2);
+  assert.equal(reachable(0, -3, 6, i => i >= -7), -2);
+  assert.equal(reachable(50, 53, 6, i => i < 58), 52);
+  assert.ok(Math.abs(reachable(0, 3, 2.65, i => i < 3) - .35) < 1e-6);
+  assert.equal(reachable(1, 3, 6, () => true), 3);
+});
+
+test('连续滚轮无需等待停稳就准备下一屏，掉头不重复显示进度条', async () => {
+  const { gate, app } = mockGallery();
+  app.cards = Array.from({length: 51}, (_, id) => ({ id }));
+  await gate.prepare(gate.plan(50, 6, false), () => {});
+  gate.prefetch();
+  let index = 50;
+  for (const direction of [1, -1]) {
+    for (let i = 0; i < 20; i++) {
+      index = (index + direction + 51) % 51;
+      assert.ok(gate.allow(index, 6, false, direction));
+      gate.prefetch();
+      assert.ok(gate.bar.hidden);
+      assert.ok(app.assets.reserved.has((index + 13 * direction + 51) % 51));
+    }
+  }
 });
