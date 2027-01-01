@@ -131,7 +131,7 @@ const MATCH_LIMIT = 60;
 
 // ---------- 对局记录 + 难度模式 ----------
 // 只记「打完的牌局」：中途重新开局、关页面都不计入。
-// count = 打完的总局数（随缘模式按它算难度），list = 最近 MATCH_LIMIT 条，新的在前。
+// count = 打完的总局数（胜率和随缘匹配另按已知胜负统计），list = 最近 MATCH_LIMIT 条，新的在前。
 function tallyMatches(list, wins, losses) {
   for (const result of list) {
     if (result.win === true) wins++;

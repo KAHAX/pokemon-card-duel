@@ -109,11 +109,12 @@ export function strengthLabel(stars, max = 5) {
 
 // ================================================================== 难度模式
 // 模式只决定「按星级抽到对手的权重」（下标 0~4 = 1★~5★）；抽到谁，就由谁的星级决定它打牌的智力。
+export const FATE_RANDOM_GAMES = 3;
 export const MODES = [
   { key: 'casual', name: '休闲', hint: '对手多是 1~2 星的小家伙' },
   { key: 'serious', name: '认真', hint: '对手多在 3~4 星' },
   { key: 'god', name: '现神', hint: '对手基本都是 4~5 星的神兽' },
-  { key: 'fate', name: '随缘', hint: '开局简单，打得越多越难' },
+  { key: 'fate', name: '随缘', hint: `前 ${FATE_RANDOM_GAMES} 局随机，之后胜率越高，对手越强` },
 ];
 export const DEFAULT_MODE = 'fate';
 export const MODE_KEYS = MODES.map((m) => m.key);
@@ -121,29 +122,32 @@ export const MODE_KEYS = MODES.map((m) => m.key);
 const W_CASUAL = [0.62, 0.24, 0.12, 0.02, 0];
 const W_SERIOUS = [0.06, 0.18, 0.36, 0.32, 0.08];
 const W_GOD = [0, 0.02, 0.10, 0.33, 0.55];
-const W_EASY = [0.62, 0.24, 0.12, 0.02, 0];
-const W_HARD = [0.02, 0.05, 0.18, 0.35, 0.40];
-// 随缘模式：打完这么多局之后，难度爬到顶
-export const FATE_RAMP = 12;
-
 export function modeInfo(key) {
   return MODES.find((m) => m.key === key) || MODES[MODES.length - 1];
 }
 
-// 随缘模式当前爬到哪儿了（0~1）
-export function fateProgress(played = 0) {
-  return Math.min(1, Math.max(0, Number(played) || 0) / FATE_RAMP);
+// 和对局记录共用已知胜负。旧存档可能只保留了总局数，不能把缺失的记录算作失败。
+export function fateWinRate({ wins, total } = {}) {
+  if (!Number.isSafeInteger(total) || total < FATE_RANDOM_GAMES ||
+      !Number.isSafeInteger(wins) || wins < 0 || wins > total) return null;
+  return wins / total;
 }
 
-export function modeWeights(mode, played = 0) {
+export function modeWeights(mode, stats) {
   switch (mode) {
     case 'casual': return W_CASUAL.slice();
     case 'serious': return W_SERIOUS.slice();
     case 'god': return W_GOD.slice();
     case 'fate':
     default: {
-      const t = fateProgress(played);
-      return W_EASY.map((v, i) => v + (W_HARD[i] - v) * t);
+      const rate = fateWinRate(stats);
+      if (rate === null) return [0.2, 0.2, 0.2, 0.2, 0.2];
+
+      // 星级 = 1 + Binomial(4, p)，平均星级随胜率从 1.5 平滑升至 4.5。
+      // 胜率 50% 时以 3 星为主，全胜或全败时仍有随机性。
+      const p = 0.125 + 0.75 * rate;
+      const q = 1 - p;
+      return [q ** 4, 4 * p * q ** 3, 6 * p ** 2 * q ** 2, 4 * p ** 3 * q, p ** 4];
     }
   }
 }

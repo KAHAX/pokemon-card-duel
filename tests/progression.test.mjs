@@ -5,6 +5,7 @@ import { PACK_KEY, CAPTURE_KEY, appendPackCard, loadPack, loadCaptures, savePack
   countLocked, setCardLock, lootPool } from '../src/lib/collection.js';
 import { lockLimit, levelInfo, loadTrainer, saveTrainer, MAX_TOTAL_XP } from '../src/lib/trainer.js';
 import { loadCrystal, saveCrystal, addCrystalPoints, spendCrystalOrb } from '../src/lib/crystal.js';
+import { fateWinRate } from '../src/lib/strength.js';
 import { entrance, shouldRedeal } from '../src/game/round-state.js';
 import { loadPack as vaultPack, matchStats as vaultStats } from '../vault/src/util.js';
 import { loadPack as gamePack, MATCH_KEY, loadMatches, saveMatches, addMatch, patchMatch, matchStats } from '../src/lib/util.js';
@@ -110,13 +111,14 @@ test('返回牌桌只重开已结束的对局，保留叫牌、进行中的手�
   }
 });
 
-test('胜率只统计旧存档里明确的胜负，既不推算缺失历史也不重置难度进度', () => {
+test('胜率只统计旧存档里明确的胜负，随缘模式与战绩共用统计口径', () => {
   assert.deepEqual(matchStats(), { wins: 0, losses: 0, total: 0 });
   const old = { v: 1, count: 105, list: [
     { win: true }, { win: false }, { win: false }, {}, { win: 0 }, { win: 'false' }, { win: null },
   ] };
   localStorage.setItem(MATCH_KEY, JSON.stringify(old));
   assert.deepEqual(matchStats(), { wins: 1, losses: 2, total: 3 });
+  assert.equal(fateWinRate(matchStats()), 1/3);
   assert.equal(localStorage.getItem(MATCH_KEY), JSON.stringify(old));
   const updated = addMatch({ uid: 'now', win: true });
   assert.equal(updated.count, 106);
@@ -133,6 +135,7 @@ test('跨过 60 局后胜负继续累积，列表补写、反复存取及更正�
   assert.equal(data.list.length, 60);
   assert.equal(data.list[0].uid, 'new69');
   assert.deepEqual(matchStats(data), {wins:55, losses:75, total:130});
+  assert.equal(fateWinRate(matchStats(data)), 55/130);
   assert.equal(patchMatch('new69', {captured:[{id:1}]}), true);
   assert.equal(patchMatch(1, {win:false}), false);
   saveMatches(loadMatches());

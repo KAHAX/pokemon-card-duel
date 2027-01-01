@@ -8,8 +8,8 @@ import { drawHand } from '../../mobile/hand.js?v=48';
 import { entrance } from './round-state.js';
 import { TURN_SECONDS, loadTurnSeconds, saveTurnSeconds, createTurnTimer } from './timing.js?v=51';
 import { loadCaptures, saveCaptures, lootPool } from '../lib/collection.js';
-import { loadMatches, matchStats, addMatch, patchMatch, loadMode, saveMode, loadPack, savePack, loadStore, saveStore } from '../lib/util.js?v=53';
-import { strengthOf, strengthLabel, starsText, modeInfo, modeWeights, pickByStars, isDivine, MODES, DEFAULT_MODE, MODE_KEYS, fateProgress, FATE_RAMP } from '../lib/strength.js';
+import { MATCH_KEY, loadMatches, matchStats, addMatch, patchMatch, loadMode, saveMode, loadPack, savePack, loadStore, saveStore } from '../lib/util.js?v=53';
+import { strengthOf, strengthLabel, starsText, modeInfo, modeWeights, pickByStars, isDivine, MODES, DEFAULT_MODE, MODE_KEYS, fateWinRate, FATE_RANDOM_GAMES } from '../lib/strength.js?v=55';
 import { loadTrainer, applyRoundXp } from '../lib/trainer.js';
 import { loadCrystal, addCapturePoints, deductLossPoints, hasCrystalOrb, ORB_THRESHOLD } from '../lib/crystal.js';
 import { mountCrystalOrb } from '../lib/crystal-orb.js?v=43';
@@ -28,6 +28,7 @@ import {
 } from './rules.js';
 
 const $ = (id) => document.getElementById(id);
+const formatRate = rate => Number((rate * 100).toFixed(1)) + '%';
 const pad3 = (n) => String(n).padStart(3, '0');
 const fmtTime = (t) => {
   const d = new Date(Number(t) || 0);
@@ -95,7 +96,7 @@ class Game {
     this.handEl = $('hand');
     // 难度模式（休闲 / 认真 / 现神 / 随缘）与对局记录
     this.mode = DEFAULT_MODE;
-    this.matchCount = 0;
+    this.results = { wins: 0, losses: 0, total: 0 };
     this.starById = new Map();
     this.lastMatchUid = null;
 
@@ -135,7 +136,7 @@ class Game {
       const saved = loadMode();
       this.mode = MODE_KEYS.includes(saved) ? saved : DEFAULT_MODE;
       bgm.setScene('duel');
-      this.matchCount = loadMatches().count;
+      this.results = matchStats();
       this.trainer = loadTrainer();
       this.renderTrainerBadge();
       this.crystalOrb = mountCrystalOrb($('crystalCanvas'), { size: 96 });
@@ -143,6 +144,10 @@ class Game {
       window.addEventListener('poke:crystal', () => this.renderCrystalBadge());
       window.addEventListener('storage', (ev) => {
         if (ev.key === 'poke_duel_crystal_v1') this.renderCrystalBadge();
+        if (ev.key === MATCH_KEY || ev.key === null) {
+          this.results = matchStats();
+          if (this.settingsOpen) this.showDifficulty();
+        }
       });
       this.setBoot(0.04, '读取宝可梦图鉴数据…');
       const res = await fetch('./assets/data/pokedex.json');
@@ -478,9 +483,9 @@ class Game {
 
   showDifficulty() {
     this.markOption('difficulty', 'mode', this.mode);
-    const info = modeInfo(this.mode);
-    const progress = this.matchCount >= FATE_RAMP ? '已达最高强度' : '强度 ' + Math.round(fateProgress(this.matchCount) * 100) + '%';
-    $('modeHint').textContent = info.hint + (this.mode === 'fate' ? ' · ' + this.matchCount + ' 局 · ' + progress : '');
+    const rate = this.mode === 'fate' ? fateWinRate(this.results) : null;
+    $('modeHint').textContent = rate === null ? modeInfo(this.mode).hint
+      : '累计胜率 ' + formatRate(rate) + ' · 胜率越高，对手越强';
   }
 
   showQuality(value) {
@@ -787,16 +792,16 @@ class Game {
 
   // 按当前难度模式抽两位互不相同的对手（先按星级权重抽档，再在档内抽一只）
   pickOpponents() {
-    const weights = modeWeights(this.mode, this.matchCount);
+    const weights = modeWeights(this.mode, this.results);
     const items = this.cards.map((c) => ({ id: c.id, stars: this.starById.get(c.id) || 1 }));
     const picked = pickByStars(items, weights, Math.random, 2);
     return picked.map((p) => this.byId.get(p.id)).filter(Boolean);
   }
 
   // 先把下一局的模型、纹理、动画和站位全部准备好，再同时替换两侧座位。
-  // 电脑额外保留一组应对连续重开，手机只预备一组。切换难度后丢弃旧抽签。
+  // 电脑额外保留一组应对连续重开，手机只预备一组。切换难度或胜率改变时，按新权重重新匹配。
   warmOpponents() {
-    const key = this.mode + ':' + modeWeights(this.mode, this.matchCount).join(',');
+    const key = this.mode + ':' + modeWeights(this.mode, this.results).join(',');
     if (this.pairKey !== key) {
       for (const old of this.upcoming || []) this.dropPair(old);
       this.pairKey = key;
@@ -1789,7 +1794,7 @@ class Game {
       captured: [],
     });
     this.lastMatchUid = uid;
-    this.matchCount = data.count;
+    this.results = matchStats(data);
     this.warmOpponents();
   }
 
@@ -2060,7 +2065,7 @@ class Game {
     s.xpResult = xpRes;
     this.trainer = xpRes.after;
     this.renderTrainerBadge(xpRes.leveledUp);
-    // 牌局已经分出胜负 → 计入对局记录（随缘模式据此提高下一把碰到高星宝可梦的几率）
+    // 牌局已经分出胜负 → 计入对局记录（随缘模式据此调整下一局对手的星级分布）
     this.recordMatch();
     // 输牌：按对手星级扣除水晶球积分（农民只扣地主那一只；地主扣对面两只之和），同时按规矩抢卡。
     // 先落盘再亮牌：看完底牌却中途关页面 / 重新开局也赖不掉。
@@ -2734,15 +2739,17 @@ class Game {
   renderMatches() {
     const data = loadMatches();
     const { count, list } = data;
-    const { wins, losses, total } = matchStats(data);
+    const stats = matchStats(data);
+    const { wins, losses, total } = stats;
     const box = $('matchesList');
     const ratio = total ? wins / total : 0;
-    $('matchRate').textContent = total ? Number((ratio * 100).toFixed(1)) + '%' : '—';
+    $('matchRate').textContent = total ? formatRate(ratio) : '—';
     $('matchWins').textContent = wins;
     $('matchLosses').textContent = losses;
     $('matchCount').textContent = count + ' 局';
     $('matchMode').textContent = modeInfo(this.mode).name;
-    $('matchIntensity').textContent = this.mode === 'fate' ? '强度 ' + Math.round(fateProgress(count) * 100) + '%' : '';
+    $('matchIntensity').textContent = this.mode !== 'fate' ? ''
+      : fateWinRate(stats) === null ? '随机 ' + total + '/' + FATE_RANDOM_GAMES : '按胜率匹配';
     const meter = $('matchesSum').querySelector('.match-meter');
     meter.classList.toggle('no-results', !total);
     meter.firstElementChild.style.width = ratio * 100 + '%';

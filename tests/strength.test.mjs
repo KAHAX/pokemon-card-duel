@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { buildCards } from '../src/lib/data.js';
 import {
   strengthOf, starsText, strengthLabel, skillOfStars, stageOf, isLegendary, isMythical,
-  MODES, DEFAULT_MODE, MODE_KEYS, modeWeights, pickByStars, fateProgress, FATE_RAMP,
+  MODES, DEFAULT_MODE, MODE_KEYS, modeWeights, pickByStars, fateWinRate, FATE_RANDOM_GAMES,
 } from '../src/lib/strength.js';
 import { createDeck, shuffle, sortHand, parseCombo, canBeat, chooseAIMove, aiBid } from '../src/game/rules.js';
 
@@ -62,39 +62,79 @@ test('难度模式：四个模式，默认随缘', () => {
   assert.equal(DEFAULT_MODE, 'fate');
   assert.deepEqual(MODE_KEYS, ['casual', 'serious', 'god', 'fate']);
   for (const m of MODES) {
-    const w = modeWeights(m.key, 0);
+    const w = modeWeights(m.key);
     assert.equal(w.length, 5);
     const sum = w.reduce((a, b) => a + b, 0);
     assert.ok(Math.abs(sum - 1) < 1e-9, `${m.name} 权重和应为 1，实际 ${sum}`);
   }
   // 休闲只出低星，现神只出高星
-  assert.equal(modeWeights('casual', 0)[4], 0);
-  assert.equal(modeWeights('god', 0)[0], 0);
-  assert.ok(modeWeights('god', 0)[4] > 0.5);
+  assert.equal(modeWeights('casual')[4], 0);
+  assert.equal(modeWeights('god')[0], 0);
+  assert.ok(modeWeights('god')[4] > 0.5);
 });
 
-test('随缘模式：每打完一局，下一把碰到高星宝可梦的概率都更高', () => {
-  let prev = null;
-  for (let n = 0; n <= FATE_RAMP; n++) {
-    const w = modeWeights('fate', n);
-    const high = w[3] + w[4];
-    if (prev !== null) assert.ok(high > prev, `打完 ${n} 局时高星概率应该继续升高`);
-    prev = high;
+test('随缘前 3 局等概率抽星级，第三局结算后才根据胜率匹配', () => {
+  const random = Array(5).fill(.2);
+  assert.equal(FATE_RANDOM_GAMES, 3);
+  for (let total = 0; total < 3; total++) {
+    for (let wins = 0; wins <= total; wins++) {
+      assert.equal(fateWinRate({wins, total}), null);
+      assert.deepEqual(modeWeights('fate', {wins, total}), random);
+    }
   }
-  // 爬到顶之后不再变
-  assert.deepEqual(modeWeights('fate', FATE_RAMP), modeWeights('fate', FATE_RAMP + 50));
-  assert.equal(fateProgress(0), 0);
-  assert.equal(fateProgress(FATE_RAMP), 1);
-  assert.equal(fateProgress(9999), 1);
-  // 第 0 局 = 休闲难度
-  assert.deepEqual(modeWeights('fate', 0), modeWeights('casual', 0));
+  for (let wins = 0; wins <= 3; wins++) {
+    const stats = { wins, total: 3 };
+    assert.equal(fateWinRate(stats), wins / 3);
+    assert.notDeepEqual(modeWeights('fate', stats), random);
+    assert.deepEqual(modeWeights('fate', stats), modeWeights('fate', {wins: wins * 50, total: 150}));
+  }
+  assert.deepEqual(modeWeights('fate', {total: 120}), random);
+});
+
+test('随缘按胜率连续调整，胜率相同不随场次数增加难度', () => {
+  let previous;
+  for (let wins = 0; wins <= 100; wins++) {
+    const w = modeWeights('fate', {wins, total: 100});
+    assert.ok(w.every(n => n > 0));
+    assert.ok(Math.abs(w.reduce((a,b) => a + b, 0) - 1) < 1e-12);
+    const expected = w.reduce((sum, n, i) => sum + n * (i + 1), 0);
+    assert.ok(Math.abs(expected - (1.5 + .03 * wins)) < 1e-12);
+    if (previous) {
+      for (let i = 1; i < 5; i++) {
+        const tail = weights => weights.slice(i).reduce((a,b) => a + b, 0);
+        assert.ok(tail(w) > tail(previous));
+      }
+    }
+    previous = w;
+  }
+  for (const key of ['casual', 'serious', 'god']) {
+    assert.deepEqual(modeWeights(key, {wins:0, total:3}), modeWeights(key, {wins:30, total:30}));
+  }
+});
+
+test('真实图鉴两席抽取的平均星级与高星出现率均随胜率提升', () => {
+  const pool = cards.map(c => ({id:c.id, stars:strengthOf(c).stars}));
+  let avg = 0, high = 0;
+  for (const wins of [0, 1, 2, 3, 4]) {
+    const rng = mulberry(101);
+    const weights = modeWeights('fate', { wins, total:4 });
+    let sum = 0, hits = 0;
+    for (let i = 0; i < 2000; i++) {
+      const pair = pickByStars(pool, weights, rng, 2);
+      assert.notEqual(pair[0].id, pair[1].id);
+      for (const c of pair) { sum += c.stars; if (c.stars >= 4) hits++; }
+    }
+    assert.ok(sum / 4000 > avg && hits / 4000 > high);
+    avg = sum / 4000;
+    high = hits / 4000;
+  }
 });
 
 test('按星级抽对手：权重为 0 的档抽不到，两位对手不会重复', () => {
   const items = cards.map((c) => ({ id: c.id, stars: strengthOf(c).stars }));
   const rand = mulberry(20261218);
   for (const m of MODES) {
-    const w = modeWeights(m.key, 0);
+    const w = modeWeights(m.key);
     for (let i = 0; i < 4000; i++) {
       const got = pickByStars(items, w, rand, 2);
       assert.equal(got.length, 2);
