@@ -1,10 +1,11 @@
 // 收复 UR 卡展示台：粒子汇聚 → 能量凝聚轮廓 → 星爆铸造 UR / 闪光 UR 传说卡 + 完整视差 + 内嵌 3D 模型
 import * as THREE from 'three';
-import { CardAssets, CardView, CARD_W, CARD_H } from '../../vault/src/card.js?v=46';
+import { CardAssets, CardView, CARD_W, CARD_H } from '../../vault/src/card.js?v=49';
 import { loadRankIcons } from '../../vault/src/frames.js?v=44';
 import { ModelStage } from '../lib/model3d.js?v=47';
 import { BG_VERT, BG_FRAG } from '../lib/shaders.js';
-import { PostFX } from '../lib/post.js?v=44';
+import { PostFX } from '../lib/post.js?v=49';
+import { createRenderQuality } from '../lib/render-quality.js?v=49';
 import { clamp, damp, ease } from '../lib/util.js?v=43';
 import { sfx } from '../lib/sfx.js';
 import { FULL_VALUES } from './card-baker.js?v=46';
@@ -230,6 +231,7 @@ export class CaptureStage {
     this.w = 1;
     this.h = 1;
     this.pixelRatio = 1;
+    this.quality = createRenderQuality('capture');
     this.ptr = { x: 0, y: 0, tx: 0, ty: 0 };
     this.drag = { on: false, yaw: 0, pitch: 0, tyaw: 0, tpitch: 0, px: 0, py: 0 };
     this.bgA = new THREE.Color(0.1, 0.1, 0.14);
@@ -462,17 +464,10 @@ export class CaptureStage {
     const aspect = w / h;
     this.w = w;
     this.h = h;
-    const isMobile = typeof window !== 'undefined' && (
-      window.matchMedia?.('(pointer: coarse)').matches ||
-      Math.min(window.innerWidth, window.innerHeight) <= 768
-    );
-    const pr = Math.min(window.devicePixelRatio || 1, globalThis.__PK_MOBILE_LANDSCAPE ? globalThis.__PK_PHONE_RATIO(2, 2430000) : isMobile ? 1.25 : 1.6);
+    const pr = this.quality.ratio(w, h, globalThis.__PK_PHONE_RATIO?.(2, 2430000));
     this.pixelRatio = pr;
-    if (globalThis.__PK_MOBILE_LANDSCAPE) this.renderer.setDrawingBufferSize(w, h, pr);
-    else {
-      this.renderer.setPixelRatio(pr);
-      this.renderer.setSize(w, h, false);
-    }
+    this.renderer.setDrawingBufferSize(w, h, pr);
+    this.post.setQuality(this.quality.level);
     this.camera.aspect = aspect;
     const camZ = Math.max(9.3, 3.3 / aspect / (2 * TAN) + 0.5);
     this.camera.position.set(0, 0, camZ);
@@ -554,7 +549,7 @@ export class CaptureStage {
 
   async show(card, rank, shiny = false) {
     await this.init();
-    if (this.w !== innerWidth || this.h !== innerHeight) this.resize();
+    if (this.quality.sample(0) || this.w !== innerWidth || this.h !== innerHeight) this.resize();
     this.card = card;
     this.rank = rank;
     this.shiny = !!shiny;
@@ -624,7 +619,7 @@ export class CaptureStage {
     const dt = Math.min(0.05, Math.max(0, rawDt));
     this.last = now;
     this.time += dt;
-    if (window.innerWidth !== this.w || window.innerHeight !== this.h) this.resize();
+    if (this.quality.sample(rawDt) || window.innerWidth !== this.w || window.innerHeight !== this.h) this.resize();
 
     const t = this.time;
     const p = this.ptr;

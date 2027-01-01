@@ -1,8 +1,8 @@
 // POKÉ CARD DUEL —— 第一人称 3D 三人斗地主主流程
 import * as THREE from 'three';
-import { GameScene, TIER_CFG } from './scene.js?v=48';
-import { loadDeck, resolveFaceDefs } from './card-baker.js?v=46';
-import { CaptureStage } from './capture-stage.js?v=47';
+import { GameScene, TIER_CFG } from './scene.js?v=49';
+import { loadDeck, resolveFaceDefs } from './card-baker.js?v=49';
+import { CaptureStage } from './capture-stage.js?v=49';
 import { buildCards, typeInfo, RARITY } from '../lib/data.js';
 import { drawHand } from '../../mobile/hand.js?v=48';
 import { entrance } from './round-state.js';
@@ -18,7 +18,7 @@ import { skillOf } from './skills.js?v=3';
 import { quoteFor } from './quotes.js?v=2';
 import { sfx, startWithSound, setCardViewing } from '../lib/sfx.js';
 import { bgm } from '../lib/bgm.js?v=43';
-import { Pages } from './pages.js?v=48';
+import { Pages } from './pages.js?v=49';
 import {
   createDeck, shuffle, dealDeck, sortHand, sortAsc, parseCombo, canBeat, chooseAIMove, aiBid, hintMove,
   springMultiplier, COMBO_NAMES, RANK_LABELS,
@@ -156,6 +156,7 @@ class Game {
       // 这样加载进度条和 3D 渲染初始化期间音乐就会持续响起，不会出现开局 2~3 秒无声。
       if (!globalThis.__PK_MOBILE_LANDSCAPE) await bgm.readyOnce?.(280);
       this.scene = new GameScene($('stage'));
+      this.scene.quality.mount(document.querySelector('.top-actions'), $('btnRules'));
       this.warmOpponents();
       this.captureStage = new CaptureStage($('captureCanvas'));
       this.bindUI();
@@ -538,11 +539,11 @@ class Game {
           requestAnimationFrame(frame);
           return;
         }
-        if (phone) this.scene.tunePhone(rawDt);
+        this.scene.tuneQuality(rawDt);
         this.scene.update(dt, this.time);
-        if (!phone || !this.nextLabel || now >= this.nextLabel || !this.scene.restCamera) {
+        if (!this.nextLabel || now >= this.nextLabel || (phone && !this.scene.restCamera)) {
           this.updateFanBadges();
-          this.nextLabel = now + 66;
+          this.nextLabel = now + (phone ? 66 : 30);
         }
         if (!phone || this.labelW !== innerWidth || this.labelH !== innerHeight) {
           this.labelW = innerWidth; this.labelH = innerHeight;

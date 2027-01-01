@@ -236,6 +236,7 @@ function fsMaterial(frag, uniforms) {
 }
 
 import { phonePost } from '../../mobile/post.js';
+import { touchRenderer } from './render-quality.js?v=49';
 class BasePostFX {
   // config.stencil = true：场景缓冲带模板附件（卡内 3D 视差用「窗口模板」把模型限制在立绘窗口里）。
   // 场景缓冲挂的是深度纹理，three.js 只有在深度纹理本身是 DepthStencilFormat 时才会把模板一起挂上，
@@ -250,12 +251,9 @@ class BasePostFX {
       && (!!gl.getExtension('EXT_color_buffer_half_float') || !!gl.getExtension('EXT_color_buffer_float'));
     this.hdr = half;
     this.type = half ? THREE.HalfFloatType : THREE.UnsignedByteType;
-    const isMobile = typeof window !== 'undefined' && (
-      !!window.__PK_MOBILE_LANDSCAPE ||
-      window.matchMedia?.('(pointer: coarse)').matches ||
-      Math.min(window.innerWidth, window.innerHeight) <= 768
-    );
+    const isMobile = touchRenderer;
     this.isMobile = isMobile;
+    this.level = isMobile ? 1 : 2;
     this.samples = (half && !isMobile) ? 4 : 0;
 
     const opts = (w, h) => ({
@@ -353,6 +351,19 @@ class BasePostFX {
     this.renderer.renderLists.dispose();
   }
 
+  setQuality(level) {
+    if (this.isMobile || this.level === level) return;
+    this.level = level;
+    const samples = this.hdr && level >= 2 ? 4 : 0;
+    if (this.scene.samples !== samples) {
+      // Three creates the multisample attachments lazily when binding the RT.
+      this.scene.dispose();
+      this.samples = this.scene.samples = samples;
+    }
+    this.uniforms.uMaxBlur.value = level >= 2 && !this.stencil ? 12 : 0;
+    this._W = 0;
+  }
+
   setSize(w, h, pixelRatio = 1) {
     const round = globalThis.__PK_MOBILE_LANDSCAPE ? Math.floor : Math.round;
     const W = Math.max(2, round(w * pixelRatio));
@@ -364,8 +375,9 @@ class BasePostFX {
     // 深度纹理跟着场景缓冲一起改尺寸，避免尺寸不匹配的帧缓冲错误
     this.depthTex.image.width = W;
     this.depthTex.image.height = H;
-    const hw = Math.max(2, this.isMobile ? (W >> 2) : (W >> 1));
-    const hh = Math.max(2, this.isMobile ? (H >> 2) : (H >> 1));
+    const shift = this.isMobile || this.level < 2 ? 2 : 1;
+    const hw = Math.max(2, W >> shift);
+    const hh = Math.max(2, H >> shift);
     this.bright.setSize(hw, hh);
     this.bloomA.setSize(hw, hh);
     this.bloomB.setSize(hw, hh);
@@ -373,9 +385,12 @@ class BasePostFX {
     const qh = Math.max(2, H >> 2);
     this.haloA.setSize(qw, qh);
     this.haloB.setSize(qw, qh);
-    if (!this.isMobile) {
+    if (!this.isMobile && this.level >= 2) {
       this.dofA.setSize(hw, hh);
       this.dofB.setSize(hw, hh);
+    } else {
+      this.dofA.setSize(2, 2);
+      this.dofB.setSize(2, 2);
     }
     this.mCompose.uniforms.uRes.value.set(W, H);
   }
@@ -419,7 +434,7 @@ class BasePostFX {
     b.tSrc.value = this.haloA.texture;
     b.uDir.value.set(0, 2.0 / this.haloA.height);
     this._pass(this.mBlur, this.haloB);
-    if (!this.isMobile) {
+    if (!this.isMobile && this.level >= 2) {
       b.tSrc.value = this.haloB.texture;
       b.uDir.value.set(1.9 / this.haloA.width, 0);
       this._pass(this.mBlur, this.haloA);

@@ -245,7 +245,7 @@ export class UI {
 
   // 圆形阵列：绕圆心滚动，最上面那格 = 当前宝可梦；首尾相接（#50 旁边就是 #1）
   updateDial(pos, dt = 0.016) {
-    if (globalThis.__PK_MOBILE_LANDSCAPE && this.lastGeometry === this.geom &&
+    if (this.lastGeometry === this.geom &&
         this.dialPos != null && Math.abs(wrapDiff(this.dialPos - pos, this.items.length)) < 0.0001) return;
     this.lastGeometry = this.geom;
     const { R, step, centerY, span } = this.geom;
@@ -261,7 +261,7 @@ export class UI {
       const th = wrapDiff(i - p, N) * step;
       const ad = Math.abs(th);
       if (ad > span) {
-        if (globalThis.__PK_MOBILE_LANDSCAPE && b.style.opacity === '0') continue;
+        if (b.style.opacity === '0') continue;
         if (b.style.opacity !== '0') b.style.opacity = '0';
         b.style.pointerEvents = 'none';
         b.classList.add('is-off');
@@ -300,13 +300,13 @@ export class UI {
   updateDeck(pos) {
     const N = this.panels.length;
     const H = this.geom.H;
+    if (this.panelPos === pos && this.panelHeight === H && this.panelId === this.active) return;
+    this.panelPos = pos;
+    this.panelHeight = H;
+    this.panelId = this.active;
     if (this.phone) {
       // Only the active panel has content on screen. Avoid retaining 51 full
       // viewports of text, grids and transforms behind the foreground.
-      if (this.panelPos === pos && this.panelHeight === H && this.panelId === this.active) return;
-      this.panelPos = pos;
-      this.panelHeight = H;
-      this.panelId = this.active;
       const p = this.panels[this.active];
       if (p) p.root.style.transform = 'translateY(' + (wrapDiff(this.active - pos, N) * H).toFixed(2) + 'px)';
       return;

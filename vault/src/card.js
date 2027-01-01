@@ -1,9 +1,9 @@
 // 卡牌视图：网格、材质、纹理调度
 import * as THREE from 'three';
-import { buildCharArtAsync, makeCharTextures, loadImage, ART_SIZE } from '../../src/lib/art.js?v=44';
+import { buildCharArtAsync, makeCharTextures, loadImage, ART_SIZE } from '../../src/lib/art.js?v=49';
 import { buildFrameBase, makeFrameTextures, buildCardBack, drawCardTextLayers, makeTextTexture, JOKER_BOX, FRAME_W, FRAME_H } from './frames.js?v=44';
 import { defaultRank } from './data.js?v=2';
-import { CARD_VERT, CARD_FRAG } from './cardgl.js?v=44';
+import { CARD_VERT, CARD_FRAG } from './cardgl.js?v=49';
 import { lerp, clamp } from './util.js?v=43';
 
 export const CARD_W = 2.5;
@@ -179,6 +179,7 @@ export class CardAssets {
     this.queue = [];
     this.running = false;
     this.tick = 0;
+    this.reserved = new Set(); // 当前目标窗口可能还在加载，不能被后台缩略图挤掉
     this.protect = new Set(); // 本帧正在显示的纹理键，回收时跳过
   }
 
@@ -225,9 +226,9 @@ export class CardAssets {
     return promise;
   }
 
-  prioritize(cards, index) {
+  prioritize(cards, index, radius = 3) {
     const near = new Map();
-    for (let k = -3; k <= 3; k++) {
+    for (let k = -radius; k <= radius; k++) {
       const card = cards[(index + k + cards.length) % cards.length];
       if (card) near.set('art:' + card.id, Math.abs(k));
     }
@@ -277,7 +278,7 @@ export class CardAssets {
       return Promise.resolve(have);
     }
     // Begin network I/O in parallel; only the expensive canvas/SDF jobs are serialized.
-    const preview = globalThis.__PK_MOBILE_LANDSCAPE && !this.pending.has('art:' + card.id)
+    const preview = !this.pending.has('art:' + card.id)
       ? loadImage(card.image) : null;
     preview?.catch(() => {});
     return this._enqueue(`art:${card.id}`, priority, async () => {
@@ -345,7 +346,7 @@ export class CardAssets {
       const list = [...this.art.entries()].sort((a, b) => a[1].used - b[1].used);
       for (const [id, e] of list) {
         if (this.art.size <= this.limit) break;
-        if (this.protect.has(`art:${id}`)) continue;
+        if (this.reserved.has(id) || this.protect.has(`art:${id}`)) continue;
         e.color.dispose();
         e.sdf.dispose();
         this.art.delete(id);
@@ -438,7 +439,7 @@ export class CardView {
   setVisible(v) {
     this.holder.visible = v;
     this.mirrorHolder.visible = v && this.mirrorOn;
-    if (globalThis.__PK_MOBILE_LANDSCAPE && !v) {
+    if (!v) {
       // Disposed texels must not stay alive through the other 50 hidden cards.
       for (const mat of this.layers) {
         const u = mat.uniforms;
@@ -525,11 +526,11 @@ export class CardView {
     const card = this.card;
     this.assets.ensureArt(card, priority).then(art => {
       this._pending = false;
-      if (this.card !== card || (globalThis.__PK_MOBILE_LANDSCAPE && (!art || !this.holder.visible))) return;
+      if (!art || this.card !== card || (globalThis.__PK_MOBILE_LANDSCAPE && !this.holder.visible)) return;
       this.ready = true;
       this._applyTextures();
     }).catch(() => {
-      if (globalThis.__PK_MOBILE_LANDSCAPE) this._retryAfter = performance.now() + 1600;
+      this._retryAfter = performance.now() + 1600;
       this._pending = false;
     });
   }

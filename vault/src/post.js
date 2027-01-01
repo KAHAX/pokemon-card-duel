@@ -2,6 +2,7 @@
 // 场景先画进一张半浮点的线性 HDR 缓冲（保留高光余量），再由合成通道统一处理并转成 sRGB。
 // 辉光分两级：紧贴高光的柔光（Bloom）和更宽、偏暖红的一圈（Halation，胶片高光溢出）。
 import * as THREE from 'three';
+import { touchRenderer } from '../../src/lib/render-quality.js?v=49';
 import { COMMON } from './shaders.js';
 
 const VERT = /* glsl */ `
@@ -160,13 +161,8 @@ class BasePostFX {
       && (!!gl.getExtension('EXT_color_buffer_half_float') || !!gl.getExtension('EXT_color_buffer_float'));
     this.hdr = half;
     this.type = half ? THREE.HalfFloatType : THREE.UnsignedByteType;
-    const isMobile = typeof window !== 'undefined' && (
-      !!window.__PK_MOBILE_LANDSCAPE ||
-      window.matchMedia?.('(pointer: coarse)').matches ||
-      Math.min(window.innerWidth, window.innerHeight) <= 768
-    );
-    this.isMobile = isMobile;
-    this.samples = (half && !isMobile) ? 4 : 0;
+    this.isMobile = touchRenderer;
+    this.samples = (half && !this.isMobile) ? 4 : 0;
 
     const opts = (w, h) => ({
       type: this.type,
@@ -216,6 +212,17 @@ class BasePostFX {
     return this.mCompose.uniforms;
   }
 
+  setQuality(level) {
+    const compact = this.isMobile || level <= 1;
+    const samples = this.hdr && !this.isMobile ? [0, 0, 2, 4][level] : 0;
+    if (samples !== this.scene.samples) {
+      this.scene.dispose();
+      this.scene.samples = this.samples = samples;
+    }
+    if (compact !== this.compact) this._W = 0;
+    this.compact = compact;
+  }
+
   setSize(w, h, pixelRatio = 1) {
     // Use the canvas's rounding convention to avoid resampling focused text.
     const round = globalThis.__PK_MOBILE_LANDSCAPE ? Math.floor : Math.round;
@@ -225,8 +232,8 @@ class BasePostFX {
     this._W = W;
     this._H = H;
     this.scene.setSize(W, H);
-    const hw = Math.max(2, this.isMobile ? (W >> 2) : (W >> 1));
-    const hh = Math.max(2, this.isMobile ? (H >> 2) : (H >> 1));
+    const hw = Math.max(2, (this.compact || this.isMobile) ? (W >> 2) : (W >> 1));
+    const hh = Math.max(2, (this.compact || this.isMobile) ? (H >> 2) : (H >> 1));
     this.bright.setSize(hw, hh);
     this.bloomA.setSize(hw, hh);
     this.bloomB.setSize(hw, hh);
@@ -304,7 +311,7 @@ class BasePostFX {
     this._pass(this.mBlur, this.bloomB);
 
     // 4) Halation：桌面端横竖各两次；手机端直接复用 1/4 Bloom 结果，再省 2 道全屏通道
-    if (!this.isMobile) {
+    if (!this.isMobile && !this.compact) {
       b.tSrc.value = this.bloomB.texture;
       b.uDir.value.set(2.0 / this.haloA.width, 0);
       this._pass(this.mBlur, this.haloA);
@@ -323,7 +330,7 @@ class BasePostFX {
     const c = this.mCompose.uniforms;
     c.tScene.value = this.scene.texture;
     c.tBloom.value = this.bloomB.texture;
-    c.tHalo.value = this.isMobile ? this.bloomB.texture : this.haloB.texture;
+    c.tHalo.value = this.isMobile || this.compact ? this.bloomB.texture : this.haloB.texture;
     c.uTime.value = time;
     this._pass(this.mCompose, null);
   }

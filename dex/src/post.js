@@ -5,6 +5,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { touchRenderer } from '../../src/lib/render-quality.js?v=49';
 
 const CRTShader = {
   uniforms: {
@@ -97,11 +98,7 @@ export class PostFX {
     this.renderer = renderer;
     this.scene = scene;
     this.camera = camera;
-    this.isMobile = typeof window !== 'undefined' && (
-      !!window.__PK_MOBILE_LANDSCAPE ||
-      window.matchMedia?.('(pointer: coarse)').matches ||
-      Math.min(window.innerWidth, window.innerHeight) <= 768
-    );
+    this.isMobile = touchRenderer;
     this.glitch = 0;
     // 手机端跳过 13 道全屏 UnrealBloom + EffectComposer + CRT 后期，直接渲染主场景以保障切换与旋转 60fps 流畅（PC 端完整保留）
     if (this.isMobile) return;
@@ -109,7 +106,7 @@ export class PostFX {
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
 
     this.composer = new EffectComposer(renderer);
-    this.composer.setPixelRatio(renderer.getPixelRatio());
+    this.composer.setPixelRatio(1);
 
     this.renderPass = new RenderPass(scene, camera);
     this.composer.addPass(this.renderPass);
@@ -126,11 +123,13 @@ export class PostFX {
     this.composer.addPass(this.crt);
   }
 
-  setSize(w, h, pixelRatio) {
+  setSize(level) {
     if (this.isMobile || !this.composer) return;
-    this.composer.setPixelRatio(pixelRatio);
-    this.composer.setSize(w, h);
+    this.bloom.enabled = level !== 0;
+    // Work in framebuffer pixels for a single resize per quality change.
+    // EffectComposer otherwise re-sizes all bloom levels twice.
     const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+    this.composer.setSize(size.x, size.y);
     this.crt.uniforms.uResolution.value.set(size.x, size.y);
   }
 

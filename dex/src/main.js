@@ -8,9 +8,9 @@ import { sfx } from '../../src/lib/sfx.js';
 import { bgm } from '../../src/lib/bgm.js?v=43';
 import { initDevMode } from '../../src/lib/devmode.js?v=2';
 import { PhoneFrames } from '../../mobile/frame-budget.js';
-import { Stage } from './stage.js?v=48';
-import { PostFX } from './post.js?v=2';
-import { UI } from './ui.js?v=48';
+import { Stage } from './stage.js?v=49';
+import { PostFX } from './post.js?v=49';
+import { UI } from './ui.js?v=49';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const mod = (v, n) => ((v % n) + n) % n;
@@ -191,7 +191,7 @@ export function createDexApp(opts = {}) {
     const w = window.innerWidth;
     const h = window.innerHeight;
     stage.resize(w, h);
-    post.setSize(w, h, stage.renderer.getPixelRatio());
+    post.setSize(stage.quality.level);
     ui.layout();
   }
   window.addEventListener('resize', resize);
@@ -204,9 +204,11 @@ export function createDexApp(opts = {}) {
       return;
     }
     const elapsed = Math.max(0, (now - last) / 1000);
-    if (phone && budget.sample(elapsed)) {
-      stage.phoneLevel = budget.level;
+    const qualityChanged = stage.quality.sample(elapsed);
+    if (qualityChanged || (phone && stage.quality.mode === 'auto' && budget.sample(elapsed))) {
+      if (phone) stage.phoneLevel = budget.level;
       stage.resize(innerWidth, innerHeight);
+      post.setSize(stage.quality.level);
     }
     const dt = Math.min(0.05, elapsed);
     last = now;
@@ -253,6 +255,7 @@ export function createDexApp(opts = {}) {
     active = true;
     bgm.setScene('dex');
     bgm.setTrack('dex');
+    stage.quality.sample(0);
     resize();
     last = performance.now();
     frame(last);
@@ -293,6 +296,7 @@ export function createDexApp(opts = {}) {
         }
 
         stage = new Stage(canvas, data);
+        stage.quality.mount($('shinySwitch'), btnNormal);
         stage.probe = params.has('probe');
         N = data.length;
         const start = clamp(parseInt(params.get('i') || '0', 10) || 0, 0, N - 1);
@@ -314,8 +318,7 @@ export function createDexApp(opts = {}) {
             }
           } else {
             await stage.ensure(start);
-            await stage.ensure(mod(start + 1, N));
-            await stage.ensure(mod(start - 1, N));
+            await Promise.all([stage.ensure(mod(start + 1, N)), stage.ensure(mod(start - 1, N))]);
           }
         } catch (err) {
           console.warn('preload failed', err);

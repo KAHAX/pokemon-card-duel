@@ -8,35 +8,43 @@
     if (first?.parentElement === platforms) platforms.prepend(first);
   }
 
-  // The large-screen hand follows the pointer only inside the hero.
-  // Never start a render loop, request a model or capture a swipe.
+  // Live depth without a render loop. The frame and figure share one WebP.
+  // Touch devices keep native scrolling and just get the opening reflection.
   const hero = document.querySelector('.hero');
   const fan = hero.querySelector('.fan');
+  for (const card of fan.children) {
+    const print = card.querySelector('img');
+    function useFlatCard() {
+      card.classList.add('flat');
+      card.querySelector('.figure').remove();
+      print.src = '/mobile/deck/' + card.dataset.flat + '.webp';
+    }
+    if (print.complete && !print.naturalWidth) useFlatCard();
+    else print.addEventListener('error', useFlatCard, {once: true});
+  }
   const motion = matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
-  const cards = Array.from(fan.children);
   let pending;
   function reset() {
     cancelAnimationFrame(pending);
     fan.removeAttribute('style');
-    for (const card of cards) card.style.removeProperty('--shine');
   }
   hero.addEventListener('pointermove', event => {
     if (!motion.matches || event.pointerType === 'touch') return;
     cancelAnimationFrame(pending);
     pending = requestAnimationFrame(() => {
-      const rect = hero.getBoundingClientRect();
-      const x = event.clientX - rect.left;
-      const u = Math.max(-1, Math.min(1, (x / rect.width - .72) * 3));
-      const v = (event.clientY - rect.top) / rect.height - .5;
-      fan.style.setProperty('--yaw', (u * 8).toFixed(1) + 'deg');
-      fan.style.setProperty('--pitch', (-v * 15).toFixed(1) + 'deg');
-      cards.forEach((card, index) => {
-        const shine = [68, 28, 52][index] + 33 * u + 15 * v;
-        card.style.setProperty('--shine', Math.round(shine) + '%');
-      });
+      const rect = fan.getBoundingClientRect();
+      const axis = x => Math.max(-1, Math.min(1, 2 * x - 1));
+      const u = axis((event.clientX - rect.left) / rect.width);
+      const v = axis((event.clientY - rect.top) / rect.height);
+      fan.style.setProperty('--yaw', (u * 13).toFixed(1) + 'deg');
+      fan.style.setProperty('--pitch', (-v * 10).toFixed(1) + 'deg');
+      fan.style.setProperty('--char-x', (u * 3.5).toFixed(2) + '%');
+      fan.style.setProperty('--char-y', (v * 1.8).toFixed(2) + '%');
+      fan.style.setProperty('--travel', (37 * u + 14 * v).toFixed(1) + '%');
     });
   }, {passive: true});
   hero.addEventListener('pointerleave', reset);
+  hero.addEventListener('pointercancel', reset);
   motion.addEventListener?.('change', reset);
 
   const modal = document.getElementById('qr-panel');

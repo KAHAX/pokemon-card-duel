@@ -1738,3 +1738,42 @@ html.ml-ios .info h1 { font-size: clamp(20px,2.25vw,26px); }
 html.ml-ios .info-caption { max-width: 100%; }
 html.ml-ios .panel-body { overscroll-behavior: contain; }
 html.ml-ios button { touch-action: manipulation; }
+
+
+/* During a switch the last complete frame stays visible. */
+.card-wait, .vault-recovery {
+  position:fixed; left:50%; transform:translateX(-50%); z-index:45;
+  display:flex; align-items:center; gap:14px; white-space:nowrap;
+}
+.card-wait[hidden], .vault-recovery[hidden], .card-wait button[hidden] { display:none; }
+.card-wait {
+  bottom:18%; background:#080b18ee; padding:11px 17px; border:1px solid #d5b78255;
+  border-radius:5px; color:#fcf5df; font-size:12px; box-shadow:0 6px 35px #0006;
+}
+.card-wait progress { width:clamp(75px,12vw,165px); height:5px; border:0; background:#373748; }
+.card-wait progress::-webkit-progress-bar { background:#373748; }
+.card-wait progress::-moz-progress-bar {
+  background:linear-gradient(90deg,#ffbf62,#f383c8,#85dfff);
+}
+.card-wait progress::-webkit-progress-value { background:linear-gradient(90deg,#ffbf62,#f383c8,#85dfff); }
+.card-wait button { color:#141318; background:#ffdc96; padding:6px 11px; cursor:pointer; }
+.vault-recovery { bottom:10%; pointer-events:auto; }
+@media(max-width:630px) {
+  .top-actions { gap:5px; }
+  .top-actions .brand-logo, .brand-text { display:none; }
+}
+@media(max-width:390px) {
+  .top-actions .btn svg, .brand {display:none}
+  .top-actions { margin-left:auto; }
+}
+
+@media (max-width: 1430px) and (max-aspect-ratio: 19/10) {
+  body.is-focus.is-panel .pack-orb-hud { padding:3px; }
+  body.is-focus.is-panel .po-meta { display:none; }
+  body.is-focus.is-panel .info-caption { max-width:min(100%, 16vw); }
+  body.is-focus.is-panel .hint { display:none; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .card-wait progress, .boot[data-boot="vault"] .boot-segs { animation:vault-breathe .85s ease-in-out infinite alternate; }
+  @keyframes vault-breathe { to { filter:brightness(1.4); } }
+}

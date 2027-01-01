@@ -7,7 +7,8 @@
 // 描边断断续续；遮罩只认剪影，和网格拓扑无关，所以每一只都能连成一圈。
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { PORTAL_LAYOUT, CARD_W, CARD_H } from './card.js?v=46';
+import { desktopGLTF, phoneGLTF, releaseModel } from '../../mobile/runtime.js?v=44';
+import { PORTAL_LAYOUT, CARD_W, CARD_H } from './card.js?v=49';
 import { lerp, clamp, ease, smoothstep } from './util.js?v=43';
 
 // 遮罩通道专用图层：只有模型网格和窗口模板在这一层，主通道照常画全部图层
@@ -626,14 +627,14 @@ export class ModelStage {
     }
     let p = this.pending.get(card.id);
     if (!p) {
-      const controller = globalThis.__PK_MOBILE_LANDSCAPE ? new AbortController() : null;
+      const controller = new AbortController();
       p = this._build(card, controller?.signal).then((entry) => {
         this.cache.set(card.id, entry);
         this._evict();
         return entry;
       });
       p.catch(() => {}); // 没人接的 rejection 不该冒到控制台
-      if (controller) p.cancel = () => controller.abort();
+      p.cancel = () => controller.abort();
       this.pending.set(card.id, p);
       p.then(
         () => this.pending.delete(card.id),
@@ -641,6 +642,13 @@ export class ModelStage {
       );
     }
     return p;
+  }
+
+  // A requested focus has priority over speculative neighbours. Keep both
+  // mounted slots alive until the new model can be attached synchronously.
+  prepare(card) {
+    this.requestedId = card.id;
+    return this._ensure(card);
   }
 
   // 预加载：把当前卡牌前后几张的模型先备好，切换时直接命中缓存
@@ -656,21 +664,15 @@ export class ModelStage {
 
   _evict(limit = CACHE_MAX) {
     if (this.cache.size <= limit) return;
-    const keep = new Set();
+    const keep = new Set([this.requestedId]);
     for (const s of this.slots) if (s.entry) keep.add(s.cardId);
     const old = [...this.cache.entries()].sort((a, b) => a[1].used - b[1].used);
     for (const [id, entry] of old) {
       if (this.cache.size <= limit) break;
       if (keep.has(id)) continue;
       this.cache.delete(id);
-      if (globalThis.__PK_MOBILE_LANDSCAPE) {
-        entry.mixer?.stopAllAction();
-        import('../../mobile/runtime.js?v=44').then(m => m.releaseModel(entry.holder));
-        continue;
-      }
-      entry.holder.traverse((o) => {
-        if (o.isMesh && o.geometry) o.geometry.dispose();
-      });
+      entry.mixer?.stopAllAction();
+      releaseModel(entry.holder);
     }
   }
 
@@ -683,12 +685,10 @@ export class ModelStage {
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null)
       : Promise.resolve(null);
-    const model = globalThis.__PK_MOBILE_LANDSCAPE
-      ? import('../../mobile/runtime.js?v=44').then(m => m.phoneGLTF(this.loader, card.model, signal))
-      : this.loader.loadAsync(card.model);
+    const model = (globalThis.__PK_MOBILE_LANDSCAPE ? phoneGLTF : desktopGLTF)(this.loader, card.model, signal);
     const [gltf, fly] = await Promise.all([model, flyP]);
     if (signal?.aborted) {
-      (await import('../../mobile/runtime.js?v=44')).releaseModel(gltf.scene);
+      releaseModel(gltf.scene);
       throw new DOMException('Cancelled', 'AbortError');
     }
     const root = gltf.scene;
@@ -874,7 +874,12 @@ export class ModelStage {
   attach(view, card) {
     const cur = this.slots[this.cur];
     if (cur.cardId === card.id) {
-      if (cur.retryAt && performance.now() >= cur.retryAt) {
+      if (!cur.ready && this.cache.has(card.id)) {
+        this._mount(cur, this.cache.get(card.id));
+        cur.ready = true;
+        cur.pop = cur.swapK = 1;
+        cur.retryAt = 0;
+      } else if (cur.retryAt && performance.now() >= cur.retryAt) {
         cur.retryAt = 0;
         this._load(cur, card);
       }
@@ -939,11 +944,9 @@ export class ModelStage {
       this._layout(slot);
       this._applyScale(slot);
     } catch (err) {
-      if (globalThis.__PK_MOBILE_LANDSCAPE) {
-        if (slot.cardId !== card.id) return;
-        slot.retryAt = performance.now() + (err?.name === 'AbortError' ? 160 : 1800);
-        if (err?.name === 'AbortError') return;
-      }
+      if (slot.cardId !== card.id || slot.ready) return;
+      slot.retryAt = performance.now() + (err?.name === 'AbortError' ? 160 : 1800);
+      if (err?.name === 'AbortError') return;
       console.warn('[card-vault] 3D 模型加载失败', card.id, err);
       slot.ready = false;
     }
@@ -1104,7 +1107,7 @@ export class ModelStage {
       (!globalThis.__PK_MOBILE_LANDSCAPE || cur.view.material.uniforms.uCamLocal.value.z > 0);
     // 当前卡
     cur.group.visible = on && cur.ready;
-    cur.portal.visible = on && (!globalThis.__PK_MOBILE_LANDSCAPE || cur.ready);
+    cur.portal.visible = on && cur.ready;
     cur.quad.visible = on && cur.ready && !!cur.entry;
     if (on) {
       cur.pop = Math.min(1, cur.pop + dt * 2.4);

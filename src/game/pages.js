@@ -22,8 +22,8 @@ const painted = () => Promise.race([
 const PAGE_DEFS = {
   dex: {
     hostId: 'dexApp',
-    html: '../../dex/index.html?v=48',
-    module: '../../dex/src/main.js?v=48',
+    html: '../../dex/index.html?v=49',
+    module: '../../dex/src/main.js?v=49',
     factory: 'createDexApp',
     // 图鉴页的资源地址按「页面所在目录」写的（../）；嵌在牌局页里时改成站点根
     opts: () => ({
@@ -33,8 +33,8 @@ const PAGE_DEFS = {
   },
   vault: {
     hostId: 'vaultApp',
-    html: '../../vault/index.html?v=48',
-    module: '../../vault/src/main.js?v=48',
+    html: '../../vault/index.html?v=49',
+    module: '../../vault/src/main.js?v=49',
     factory: 'createVaultApp',
     opts: () => ({}),
   },
@@ -103,9 +103,7 @@ class Page {
       if (!result.ok) throw new Error('HTTP ' + result.status + ': ' + url);
       return [url, await result.text()];
     };
-    const mobile = globalThis.__PK_MOBILE_LANDSCAPE;
-    const sheets = mobile ? await Promise.all(links.map(readStyle)) : [];
-    if (!mobile) for (const link of links) sheets.push(await readStyle(link));
+    const sheets = await Promise.all(links.map(readStyle));
     for (const style of doc.querySelectorAll('style')) sheets.push([pageUrl, style.textContent]);
     for (const [url, css] of sheets) {
       const el = document.createElement('style');
@@ -129,9 +127,7 @@ class Page {
       this.appPromise = (async () => {
         const moduleURL = new URL(this.def.module, import.meta.url).href;
         const loadPage = this.mount();
-        const mod = globalThis.__PK_MOBILE_LANDSCAPE
-          ? (await Promise.all([loadPage, import(moduleURL)]))[1]
-          : await loadPage.then(() => import(moduleURL));
+        const [, mod] = await Promise.all([loadPage, import(moduleURL)]);
         const app = mod[this.def.factory]({
           root: this.shadow,
           host: this.el,
@@ -150,10 +146,9 @@ class Page {
   }
 
   // 这次打开需要的资源是不是已经在内存里（是的话走「快速重播加载界面」）
-  isReady(opts) {
+  isReady() {
     const app = this.app;
     if (!app) return false;
-    if (this.name === 'vault') return opts.binder ? app.lightReady : app.galleryReady;
     return app.loaded;
   }
 }
@@ -201,11 +196,9 @@ export class Pages {
     this.layer.setAttribute('aria-hidden', 'false');
     this.loadingText.textContent = name === 'dex' ? '正在打开宝可梦图鉴…' : (opts.binder ? '正在打开卡包…' : '正在打开卡牌藏馆…');
     this.loading.classList.remove('ready');
+    this.loading.querySelector('.load-actions')?.remove();
+    this.loading.classList.toggle('vault-wait', name === 'vault');
     try {
-      if (!globalThis.__PK_MOBILE_LANDSCAPE) {
-        await page.mount();
-        if (token !== this.token) return;
-      }
       const app = await page.ensureApp();
       if (token !== this.token) return;
       // 只显示这一个子页，其余的收起来（帧循环也停掉）
@@ -216,7 +209,12 @@ export class Pages {
       }
       page.el.hidden = false;
       this.loading.classList.add('ready'); // 接下来由子页自己的加载界面接手
-      if (page.isReady(opts)) {
+      if (name === 'vault') {
+        // Even a hot renderer may still need a different card, model or binder.
+        // Only the vault's completed first frame can release its loading screen.
+        if (!await app.open(opts) || token !== this.token) return;
+        page.el.focus({ preventScroll: true });
+      } else if (page.isReady()) {
         // 资源已经在内存里：加载界面立刻亮出来（进度条从 0 开始），画面在它后面摆好，再快速走满
         // 先让浏览器把加载界面画出来，再去渲染第一帧：show() 是同步渲染，慢了的话加载界面正好盖住这一帧，
         // 不会先露出界面再闪一下加载条
@@ -238,13 +236,21 @@ export class Pages {
       }
       if (token === this.token && name === 'dex') sfx('materialize',1.04);
     } catch (err) {
-      if (token === this.token) sfx('invalid');
+      if (token !== this.token) return;
+      sfx('invalid');
       console.error('[pages] 打开失败', name, err);
-      if (page.boot) {
-        page.boot.show();
-      } else {
-        this.loadingText.textContent = `加载失败：${err && err.message ? err.message : err}`;
+      this.loading.classList.remove('ready', 'vault-wait');
+      this.loadingText.textContent = '加载未完成，请检查网络';
+      const actions = document.createElement('div');
+      actions.className = 'load-actions';
+      for (const [label, fn] of [['重试', () => this.open(name, opts)], ['返回牌局', () => this.close()]]) {
+        const button = document.createElement('button');
+        button.className = 'btn';
+        button.textContent = label;
+        button.onclick = fn;
+        actions.append(button);
       }
+      this.loading.append(actions);
     }
   }
 

@@ -13,7 +13,7 @@
   <meta property="og:url" content="https://pokemon-card-duel.pages.dev/download/">
   <link rel="icon" href="/install/icon-192.png">
   <link rel="apple-touch-icon" href="/install/icon-180.png">
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./style.css?v=2">
   <script>
     // Show the relevant platform first, before the layout is painted.
     const ua = navigator.userAgent;
@@ -24,7 +24,7 @@
       document.documentElement.dataset.device = 'android';
     }
   </script>
-  <script defer src="./page.js"></script>
+  <script defer src="./page.js?v=2"></script>
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
@@ -81,12 +81,25 @@
           <p>3D 牌桌对战<i></i>宝可梦图鉴<i></i>卡牌藏馆</p>
         </div>
         <div class="showcase" aria-hidden="true">
-          <div class="emblem"><svg class="ico fill" aria-hidden="true"><use href="#ball"/></svg></div>
-          <div class="orbit"></div>
+          <svg class="halo" viewBox="0 0 640 360" fill="none">
+            <defs>
+              <linearGradient id="foil" x1="0" x2="1" y1="0" y2="0.2">
+                <stop stop-color="#ffacdd"/><stop offset=".46" stop-color="#ffe595"/>
+                <stop offset="1" stop-color="#7de0ff"/>
+              </linearGradient>
+            </defs>
+            <g transform="translate(320 180)" stroke="url(#foil)">
+              <circle r="163" stroke-opacity=".24"/>
+              <circle r="171" stroke-opacity=".32" stroke-width="5" stroke-dasharray="1 8"/>
+              <ellipse rx="311" ry="102" transform="rotate(-14)" stroke-opacity=".38"/>
+              <ellipse rx="297" ry="97" transform="rotate(13)" stroke-opacity=".2"/>
+              <ellipse rx="326" ry="112" transform="rotate(-14)" stroke-opacity=".25" stroke-dasharray="2 7"/>
+            </g>
+          </svg>
           <div class="fan">
-            <div class="card mew"><img src="/mobile/deck/moon.webp" alt="" width="320" height="448"></div>
-            <div class="card greninja"><img src="/mobile/deck/A.webp" alt="" width="320" height="448"></div>
-            <div class="card charizard"><img src="/mobile/deck/K.webp" alt="" width="320" height="448" fetchpriority="high"></div>
+            <div class="card mew" data-flat="moon"><img src="./moon.webp" alt="" width="540" height="1512"><img class="figure" src="./moon.webp" alt="" width="540" height="1512"></div>
+            <div class="card greninja" data-flat="A"><img src="./ace.webp" alt="" width="540" height="1512"><img class="figure" src="./ace.webp" alt="" width="540" height="1512"></div>
+            <div class="card charizard" data-flat="K"><img src="./king.webp" alt="" width="540" height="1512" fetchpriority="high"><img class="figure" src="./king.webp" alt="" width="540" height="1512"></div>
           </div>
           <div class="sparks"><svg class="ico fill" aria-hidden="true"><use href="#star"/></svg><svg class="ico fill" aria-hidden="true"><use href="#star"/></svg><svg class="ico fill" aria-hidden="true"><use href="#star"/></svg><svg class="ico fill" aria-hidden="true"><use href="#star"/></svg><svg class="ico fill" aria-hidden="true"><use href="#star"/></svg><svg class="ico fill" aria-hidden="true"><use href="#star"/></svg><svg class="ico fill" aria-hidden="true"><use href="#star"/></svg></div>
         </div>
@@ -138,7 +151,7 @@
               <div class="metadata"><b>PWA</b><span>首次下载约 42 MB</span></div>
             </div>
           </header>
-          <p>用 Safari 添加到主屏幕，再下载资源。</p>
+          <p>用 Safari 添加到主屏幕后下载资源。</p>
           <div class="actions">
             <a class="primary" href="/install/"><svg class="ico" aria-hidden="true"><use href="#expand"/></svg>打开安装页</a>
             <button type="button" class="scan" data-qr="iphone" title="扫码在 iPhone 上安装" aria-label="扫码在 iPhone 上安装" aria-haspopup="dialog" hidden><svg class="ico" aria-hidden="true"><use href="#qr"/></svg></button>

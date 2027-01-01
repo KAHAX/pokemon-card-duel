@@ -1,7 +1,8 @@
 // 「卡包」收藏页：从卡包开出来的卡牌阵列（排序 / 数量角标 / 放大展示）
 // 卡面统一用主界面的 CardView 着色器离屏渲染：阵列是正视静态图，放大层是实时可交互卡牌（视差 + 动效）
+import { retryAsset } from './readiness.js';
 import * as THREE from 'three';
-import { CardAssets, CardView } from './card.js?v=46';
+import { CardAssets, CardView } from './card.js?v=49';
 import { RARITY, defaultRank } from './data.js?v=2';
 import { strengthOf, isDivine } from '../../src/lib/strength.js';
 import { loadTrainer, lockLimit } from '../../src/lib/trainer.js';
@@ -195,6 +196,10 @@ export class Binder {
       const key = tile.dataset.key;
       const data = this.tileData.get(key);
       if (!data) return;
+      if (!data.img.getAttribute('src')) {
+        this._fillThumbs([data], this.genToken).catch(() => {});
+        return;
+      }
       const now = performance.now();
       if (this._lastClickKey === key && now - this._lastClickAt <= 260) {
         clearTimeout(this._clickTimer);
@@ -328,11 +333,11 @@ export class Binder {
     this.render();
   }
 
-  open() {
+  open(progress) {
     this.closeView();
     this.root.classList.add('show');
     this.root.setAttribute('aria-hidden', 'false');
-    this.render();
+    return this.render(progress);
   }
 
   close() {
@@ -462,7 +467,7 @@ export class Binder {
     return arr;
   }
 
-  render() {
+  render(progress) {
     this.phoneObserver?.disconnect();
     const tiles = this.buildTiles();
     this.tileData = new Map();
@@ -530,9 +535,36 @@ export class Binder {
       this.grid.appendChild(slot);
       t.img = img;
     }
-    if (globalThis.__PK_MOBILE_LANDSCAPE && typeof IntersectionObserver !== 'undefined') {
-      this._observeThumbs(tiles, token);
-    } else this._fillThumbs(tiles, token);
+    if (progress) return this._firstScreen(tiles, token, progress);
+    this._continueThumbs(tiles, token);
+  }
+
+  async _firstScreen(tiles, token, progress) {
+    // Compare client rectangles, including the rotated iOS viewport. Do not
+    // block entry on hundreds of rows below the fold.
+    const bounds = this.app.$('binderMain').getBoundingClientRect();
+    const first = tiles.filter(t => {
+      const r = t.img.parentElement.parentElement.getBoundingClientRect();
+      return r.bottom > bounds.top && r.top < bounds.bottom &&
+        r.right > bounds.left && r.left < bounds.right;
+    });
+    const current = () => token === this.genToken;
+    for (const [i, t] of first.entries()) {
+      await retryAsset(async () => {
+        await this._fillThumbs([t], token);
+        if (!current() || !t.img.getAttribute('src')) return false;
+        if (t.img.decode) await t.img.decode();
+        return t.img.naturalWidth > 0;
+      }, current);
+      if (!current()) return;
+      progress((i + 1) / first.length);
+    }
+    this._continueThumbs(tiles, token);
+  }
+
+  _continueThumbs(tiles, token) {
+    if (typeof IntersectionObserver !== 'undefined') this._observeThumbs(tiles, token);
+    else this._fillThumbs(tiles, token);
   }
 
   // Generate only the screens worth of cards the user can actually see.
@@ -551,7 +583,7 @@ export class Binder {
           try { await this._fillThumbs([tile], token); } catch { /* use portrait below */ }
           if (token !== this.genToken) return;
           if (!tile.img.getAttribute('src')) {
-            tile.img.src = '/mobile/art/' + String(tile.card.id).padStart(4, '0') + '.webp';
+            tile.img.alt = '加载失败 · 点击重试';
             tile.img.classList.add('on');
           }
           if (this.thumbs.size > 56) this.thumbs.delete(this.thumbs.keys().next().value);
@@ -563,7 +595,7 @@ export class Binder {
       for (const change of changes) {
         const tile = entries.get(change.target);
         if (change.isIntersecting) {
-          pending.add(tile);
+          if (!tile.img.getAttribute('src')) pending.add(tile);
         } else {
           pending.delete(tile);
           tile.img.removeAttribute('src');
@@ -578,7 +610,7 @@ export class Binder {
   // 预热：不打开收藏页，只把缩略图先渲染进缓存（卡包按钮点开时直接出图）
   async prewarm() {
     const token = ++this.genToken;
-    await this._fillThumbs(this.buildTiles(), token);
+    await this._fillThumbs(this.buildTiles().slice(0, 5), token);
   }
 
   // 宿主隐藏时暂停放大层的实时渲染（画布留在 DOM 里，显示时接着画）
@@ -600,7 +632,7 @@ export class Binder {
   // 逐张生成缩略图并填入，生成完一张就让出一帧，避免卡顿
   async _fillThumbs(tiles, token) {
     for (const t of tiles) {
-      if (token !== this.genToken) return;
+      if (token !== this.genToken || (!t.img && (this.app.active || this.app.opening))) return;
       const key = this._thumbKey(t);
       let url = this.thumbs.get(key);
       if (!url) {
@@ -609,12 +641,13 @@ export class Binder {
         this.thumbs.set(key, url);
         if (token !== this.genToken) return;
         // 展厅的帧循环没在跑（只加载了轻量段）时，这里自己回收用完的卡面纹理
-        if (!this.app.galleryReady) {
+        if (!this.app.active || this.app.binderOpen || !this.app.galleryReady) {
           this.app.assets.beginFrame();
           this.app.assets.prune();
         }
       }
       if (t.img && t.img.isConnected) {
+        t.img.alt = t.card.name;
         t.img.src = url;
         t.img.classList.add('on');
       }
@@ -747,7 +780,8 @@ export class Binder {
       } finally { gl.setRenderTarget(target); }
     }
     try {
-      await Promise.all([this.programsReady, assets.ensureArt(card, 0)]);
+      const [, art] = await Promise.all([this.programsReady, assets.ensureArt(card, 0)]);
+      if (!art || !assets.getArt(card.id)) return null;
     } catch {
       return null;
     }
@@ -810,7 +844,8 @@ export class Binder {
     this._updateViewLock();
     this._stopLive();
     this.viewCardEl.classList.remove('live');
-    this.viewImg.src = this.thumbs.get(this._thumbKey(item)) || '';
+    const cached = this.thumbs.get(this._thumbKey(item)) || item.img?.getAttribute('src');
+    if (cached) this.viewImg.src = cached;
     this.viewImg.alt = item.card.name;
     const r = RARITY[item.rarity];
     const isShiny = item.rarity === 3 && !!item.shiny;

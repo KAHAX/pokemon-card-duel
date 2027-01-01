@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="宝可梦斗地主" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<link rel="stylesheet" href="./src/styles.css?v=48" />
+<link rel="stylesheet" href="./src/styles.css?v=49" />
 <link rel="stylesheet" href="../assets/boot/boot.css" />
 <script src="../src/lib/mobile-landscape.js?v=48"></script>
 <script type="importmap">
@@ -279,6 +279,10 @@
   </div>
 </div>
 
+<div class="card-wait" id="cardWait" role="status" hidden>
+  <span></span><progress max="100" aria-label="切换卡牌"></progress>
+  <button type="button" hidden>重试</button>
+</div>
 <div id="boot" class="boot" data-boot="vault">
   <canvas class="boot-bg" aria-hidden="true"></canvas>
   <div class="boot-stage">
@@ -296,6 +300,10 @@
         <div class="boot-pct" id="bootPct">0%</div>
       </div>
     </div>
+  </div>
+  <div class="vault-recovery" hidden>
+    <button type="button" class="btn btn-gold">重新加载</button>
+    <button type="button" class="btn btn-ghost">返回牌局</button>
   </div>
   <canvas class="boot-logo" aria-hidden="true"></canvas>
   <div class="boot-tr">
@@ -321,6 +329,6 @@
     document.getElementById('bootFill').style.width = '0%';
   }
 </script>
-<script type="module" src="./src/main.js?v=48"></script>
+<script type="module" src="./src/main.js?v=49"></script>
 </body>
 </html>

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { sfx } from '../../src/lib/sfx.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { createRenderQuality, touchRenderer } from '../../src/lib/render-quality.js?v=49';
 
 const TIER_SCALE = { S: 1, M: 2, L: 3 };
 // 模型在画面高度里的占比：相机按模型包围球自动拉近/拉远，
@@ -388,16 +389,13 @@ export class Stage {
     this.orbit = { yaw: 0, pitch: 0, tYaw: 0, tPitch: 0, dragging: false };
     this.pendingAction = -1;       // 刚切到的那只：到位后做一次动作
 
-    const isMobile = typeof window !== 'undefined' && (
-      !!window.__PK_MOBILE_LANDSCAPE ||
-      window.matchMedia?.('(pointer: coarse)').matches ||
-      Math.min(window.innerWidth, window.innerHeight) <= 768
-    );
+    const isMobile = touchRenderer;
     this.isMobile = isMobile;
+    this.quality = createRenderQuality('dex');
     const renderer = new THREE.WebGLRenderer({
       canvas, antialias: !isMobile, powerPreference: 'high-performance',
     });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, globalThis.__PK_MOBILE_LANDSCAPE ? this._phoneRatio() : isMobile ? 1.1 : 2));
+    renderer.setPixelRatio(this.quality.ratio(innerWidth, innerHeight, globalThis.__PK_MOBILE_LANDSCAPE ? this._phoneRatio() : undefined));
     renderer.shadowMap.enabled = !isMobile;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -1146,17 +1144,28 @@ export class Stage {
     const v = new THREE.Vector3();
     const cyaw = Math.cos(YAW), syaw = Math.sin(YAW);
 
+    // Cache numeric results only. On a return visit, bind foot probes to the
+    // new skeleton without repeating every vertex of every animation pose.
+    const cache = model && (this.measurements ??= new Map());
+    const prev = cache && cache.get(model);
+    if (prev && prev.probes.every(({slot,i}) => meshes[slot]?.geometry.attributes.position.count > i)) {
+      ud.mixer?.setTime(0);
+      holder.updateMatrixWorld(true);
+      return {...prev, box:prev.box.clone(), probes:prev.probes.map(({slot,i})=>({m:meshes[slot],i}))};
+    }
+    const remember = (box, centroid, halfW, ceilSamples, probes) => {
+      if (cache) {
+        if (cache.size >= 64) cache.delete(cache.keys().next().value);
+        cache.set(model, {box:box.clone(), centroid, halfW, ceilSamples,
+          probes:probes.map(({m,i})=>({slot:meshes.indexOf(m),i}))});
+      }
+      return {box, centroid, halfW, ceilSamples, probes};
+    };
     // 手机端轻量快速测量：仅采样默认首帧 + 稀疏蒙皮顶点（每网格约 240 点，耗时 <2ms），
     // 必须对 SkinnedMesh 调用 getVertexPosition 还原骨骼动画姿态，避免未蒙皮绑定坐标导致模型偏移出画
     if (this.isMobile) {
       if (ud.mixer) ud.mixer.setTime(0);
       holder.updateMatrixWorld(true);
-      // Cache numeric results only. Released models must never be retained by probes.
-      const cache = globalThis.__PK_IOS && model && (this.measurements ??= new Map());
-      const prev = cache && cache.get(model);
-      if (prev && prev.probes.every(({slot,i}) => meshes[slot]?.geometry.attributes.position.count > i)) {
-        return {...prev, box:prev.box.clone(), probes:prev.probes.map(({slot,i})=>({m:meshes[slot],i}))};
-      }
       const box = new THREE.Box3();
       let sx = 0, sy = 0, sz = 0, sw = 0;
       let maxLat = -1e9, minLat = 1e9;
@@ -1197,9 +1206,7 @@ export class Stage {
         : box.getCenter(new THREE.Vector3());
       const latC = centroid.x * cyaw + centroid.z * syaw;
       const halfW = sw > 0 ? Math.max(maxLat - latC, latC - minLat) : 0.5;
-      if (cache) cache.set(model, {box:box.clone(), centroid, halfW, ceilSamples:ceilS,
-        probes:probes.map(({m,i})=>({slot:meshes.indexOf(m),i}))});
-      return { box, centroid, halfW, ceilSamples: ceilS, probes };
+      return remember(box, centroid, halfW, ceilS, probes);
     }
 
     const clip = ud.base ? ud.base.getClip() : null;
@@ -1356,7 +1363,7 @@ export class Stage {
     }
     if (ud.mixer) ud.mixer.setTime(0);
     holder.updateMatrixWorld(true);
-    return { box, centroid, halfW, ceilSamples, probes };
+    return remember(box, centroid, halfW, ceilSamples, probes);
   }
 
   async _loadModel(item, signal) {
@@ -1560,18 +1567,18 @@ export class Stage {
   }
 
   resize(w, h) {
-    if (globalThis.__PK_MOBILE_LANDSCAPE) {
-      const ratio = this._phoneRatio();
-      const canvas = this.renderer.domElement;
-      if (canvas.width !== Math.floor(w * ratio) || canvas.height !== Math.floor(h * ratio)) {
-        this.renderer.setDrawingBufferSize(w, h, ratio);
-      }
-    } else this.renderer.setSize(w, h, false);
+    const ratio = this.quality.ratio(w, h, globalThis.__PK_MOBILE_LANDSCAPE ? this._phoneRatio() : undefined);
+    this.shinyStarMat.uniforms.uPixelRatio.value = ratio;
+    const canvas = this.renderer.domElement;
+    if (canvas.width !== Math.floor(w * ratio) || canvas.height !== Math.floor(h * ratio) || this.renderer.getPixelRatio() !== ratio) {
+      this.renderer.setDrawingBufferSize(w, h, ratio);
+    }
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     if (this.reflRT && !globalThis.__PK_MOBILE_LANDSCAPE) {
       const buf = this.renderer.getDrawingBufferSize(new THREE.Vector2());
-      this.reflRT.setSize(Math.max(2, Math.round(buf.x * 0.5)), Math.max(2, Math.round(buf.y * 0.5)));
+      const scale = [0, .3, .5, .6][this.quality.level];
+      this.reflRT.setSize(Math.max(2, Math.round(buf.x * scale)), Math.max(2, Math.round(buf.y * scale)));
     }
   }
 
@@ -1820,7 +1827,7 @@ export class Stage {
     // 地面反光：挂在当前舞台的地面上，滚动过渡时淡出（手机端关闭双遍镜像渲染以大幅提速）
     const cs = this.stages.get(center);
     if (this.reflDisc) {
-      if (this.isMobile) {
+      if (this.isMobile || this.quality.level === 0) {
         this.reflDisc.visible = false;
       } else {
         const dc = Math.abs(wrapDiff(center - pos, N));

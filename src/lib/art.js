@@ -19,11 +19,19 @@ export function loadImage(url) {
     p = new Promise((resolve, reject) => {
       const img = new Image();
       img.decoding = 'async';
-      img.onload = () => resolve(img);
-      img.onerror = () => reject(new Error(`图片加载失败: ${url}`));
+      const timeout = setTimeout(() => { img.removeAttribute('src'); finish(false); }, 12000);
+      img.onload = () => finish(img.naturalWidth > 0);
+      img.onerror = () => finish(false);
+      function finish(ok) {
+        clearTimeout(timeout);
+        img.onload = img.onerror = null;
+        if (ok) resolve(img);
+        else reject(new Error(`图片加载失败: ${url}`));
+      }
       img.src = url;
     });
     imageCache.set(url, p);
+    p.catch(() => { if (imageCache.get(url) === p) imageCache.delete(url); });
   }
   return p;
 }
@@ -289,10 +297,8 @@ export async function buildCharArtAsync(img) {
       const pixels = prepareImage(img);
       const art = await new Promise(resolve => {
         const id = ++serial;
-        if (globalThis.__PK_MOBILE_LANDSCAPE) {
-          const timer = setTimeout(stopWorker, 3500);
-          jobs.set(id, value => { clearTimeout(timer); resolve(value); });
-        } else jobs.set(id, resolve);
+        const timer = setTimeout(stopWorker, 5000);
+        jobs.set(id, value => { clearTimeout(timer); resolve(value); });
         worker.postMessage({ id, pixels }, [pixels.data.buffer]);
       });
       if (art) return art;

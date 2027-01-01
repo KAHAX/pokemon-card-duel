@@ -1,9 +1,9 @@
 // 卡牌视图：网格、材质、纹理调度
 import * as THREE from 'three';
-import { buildCharArtAsync, makeCharTextures, loadImage, ART_SIZE } from './art.js?v=44';
+import { buildCharArtAsync, makeCharTextures, loadImage, ART_SIZE } from './art.js?v=49';
 import { buildFrameBase, makeFrameTextures, buildCardBack, drawCardTextLayers, makeTextTexture, JOKER_BOX, FRAME_W, FRAME_H } from './frames.js?v=44';
 import { defaultRank } from './data.js';
-import { CARD_VERT, CARD_FRAG } from './cardgl.js?v=44';
+import { CARD_VERT, CARD_FRAG } from './cardgl.js?v=49';
 import { lerp, clamp } from './util.js?v=43';
 
 export const CARD_W = 2.5;

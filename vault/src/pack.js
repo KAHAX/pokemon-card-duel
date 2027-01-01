@@ -9,8 +9,9 @@ import {
   SHINY_RING_VERT, SHINY_RING_FRAG,
 } from './shaders.js?v=7';
 import { drawPackArt, drawPackBackArt } from './frames.js?v=44';
-import { loadImage } from './art.js?v=44';
-import { CardView } from './card.js?v=46';
+import { retryAsset } from './readiness.js';
+import { loadImage } from '../../src/lib/art.js?v=49';
+import { CardView } from './card.js?v=49';
 import { rollPack, PACK_FEATURED, RARITY } from './data.js?v=2';
 import { rarityBadgeSvg } from './ui.js?v=47';
 import { clamp, lerp, damp, wrapDiff, mod, ease, hexToRgb, smoothstep } from './util.js?v=43';
@@ -352,6 +353,7 @@ export class PackScene {
   exit() {
     const { app } = this;
     this._sessionToken++;
+    app.galleryWindow.reset();
     this.drag = null;
     app.tweens.cancelAll();
     this.state = 'idle';
@@ -363,7 +365,6 @@ export class PackScene {
     for (const v of app.views) {
       if (!v.card) continue;
       v.setVisible(false);
-      v.setRarity(app.rarityOf(v.card), true, app.rankOf(v.card));
       v.holder.rotation.set(0, 0, 0);
       v.tilt.rotation.set(0, 0, 0);
     }
@@ -395,6 +396,7 @@ export class PackScene {
   restart() {
     if (this.state === 'idle' || !this.nodes.length) return;
     const { app } = this;
+    app.galleryWindow.reset();
     this._sessionToken++;
     this.drag = null;
     app.tweens.cancelAll();
@@ -421,7 +423,7 @@ export class PackScene {
     app.ui.packHint('正在准备卡包…');
     const featured = PACK_FEATURED.map((id) => app.cards.find((c) => c.id === id)).filter(Boolean);
     const list = featured.length >= PACK_COUNT ? featured.slice(0, PACK_COUNT) : app.cards.slice(0, PACK_COUNT);
-    const imgs = await Promise.all(list.map((c) => loadImage(c.image).catch(() => null)));
+    const imgs = await Promise.all(list.map(c => retryAsset(() => loadImage(c.image), () => true)));
     for (const [i, card] of list.entries()) {
       if (globalThis.__PK_MOBILE_LANDSCAPE && i > 0) await new Promise(r => setTimeout(r, 0));
       const mkTex = (cv) => {
@@ -1210,7 +1212,7 @@ export class PackScene {
     this._pendingDraws = preDraws;
     // The draw is fixed as soon as the seal breaks. Let the art worker use
     // the tear animation to prepare these exact cards, including duplicates.
-    if (app.phone) for (const draw of preDraws) app.assets.ensureArt(draw.card, 0).catch(() => {});
+    for (const draw of preDraws) app.assets.ensureArt(draw.card, 0).catch(() => {});
     const hasShiny = preDraws.some((d) => d.rarity === 3 && d.shiny);
     const hasUr = hasShiny || preDraws.some((d) => d.rarity === 3);
     this.packHasShiny = hasShiny;
@@ -1346,13 +1348,32 @@ export class PackScene {
       v.ready = false;
       v.readyFade = 0;
     }
+    const current = () => token === this._sessionToken && this.state === 'loading' && app.mode === 'pack';
+    const { bar, label, retry, meter } = app.galleryWindow;
+    app.assets.reserved = new Set(this.cards.map(card => card.id));
+    let done = 0;
+    meter.value = 0;
+    label.textContent = '准备卡牌…';
+    retry.hidden = true;
+    const show = setTimeout(() => { if (current()) bar.hidden = false; }, 120);
     try {
-      await Promise.race([
-        Promise.all(this.cards.map((c) => app.assets.ensureArt(c, 0).catch(() => null))),
-        new Promise((resolve) => setTimeout(resolve, 6000)),
-      ]);
-    } catch { /* 某张立绘失败时仍然继续，卡牌会保持隐藏 */ }
-    if (token !== this._sessionToken || this.state !== 'loading') return;
+      await Promise.all(this.cards.map(async card => {
+        await retryAsset(() => app.assets.ensureArt(card, 0), current, app.phone ? 0 : 1);
+        if (current()) meter.value = ++done * 100 / this.cards.length;
+      }));
+    } catch {
+      if (!current()) return;
+      label.textContent = '卡牌加载失败';
+      bar.hidden = retry.hidden = false;
+      retry.onclick = () => {
+        if (!current()) return;
+        this._pendingDraws = draws; // never roll a second pack on retry
+        this._startReveal(token);
+      };
+      return;
+    } finally { clearTimeout(show); }
+    if (!current()) return;
+    bar.hidden = true;
     // 先把 8 张卡的文字层备好、把贴图全部送上显存：切卡时不再「卡一下」
     if (app.phone) {
       // Upload the first face, then work one card ahead while it is displayed.

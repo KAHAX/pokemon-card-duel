@@ -8,7 +8,8 @@ const modelRuntime = () => globalThis.__PK_MOBILE_LANDSCAPE
   : import('../../mobile/runtime.js?v=45');
 const seatPan = side => side === 'left' ? -.5 : side === 'right' ? .5 : 0;
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { PostFX } from '../lib/post.js?v=44';
+import { PostFX } from '../lib/post.js?v=49';
+import { createRenderQuality, touchRenderer } from '../lib/render-quality.js?v=49';
 import { COMMON } from '../lib/shaders.js';
 import { clamp, lerp, damp, ease } from '../lib/util.js?v=43';
 import {
@@ -939,17 +940,9 @@ class BaseGameScene {
     this.destroyed = false;
     this.width = window.innerWidth;
     this.height = window.innerHeight;
-    const isMobile = typeof window !== 'undefined' && (
-      !!window.__PK_MOBILE_LANDSCAPE ||
-      window.matchMedia?.('(pointer: coarse)').matches ||
-      Math.min(window.innerWidth, window.innerHeight) <= 768
-    );
-    this.isMobile = isMobile;
-    this.pixelRatio = Math.min(window.devicePixelRatio || 1, isMobile ? 1.1 : 1.6);
-    if (globalThis.__PK_MOBILE_LANDSCAPE) {
-      this.pixelRatio = globalThis.__PK_PHONE_RATIO(1.16, 820000);
-      this.phoneFrames = this.phoneSeconds = 0;
-    }
+    this.isMobile = touchRenderer;
+    this.quality = createRenderQuality('table');
+    this.pixelRatio = this.quality.ratio(this.width, this.height, globalThis.__PK_PHONE_RATIO?.(1.16, 820000));
     this.tweens = [];
     this.seats = { left: null, right: null };
     this.poseCache = new Map();
@@ -987,20 +980,10 @@ class BaseGameScene {
   }
 
   // ------------------------------------------------------------------ 基础
-  tunePhone(dt) {
-    if (dt <= 0 || dt > 0.16) return;
-    this.phoneSeconds += dt;
-    if (++this.phoneFrames < 80) return;
-    const avg = this.phoneSeconds / this.phoneFrames;
-    const max = globalThis.__PK_PHONE_RATIO(1.16, 820000);
-    const min = Math.min(max, 1);
-    const next = avg > .038 ? Math.max(min, this.pixelRatio - .125)
-      : avg < .020 ? Math.min(max, this.pixelRatio + .125) : this.pixelRatio;
-    if (Math.abs(next - this.pixelRatio) > .01) {
-      this.pixelRatio = next;
-      this.resize(this.width, this.height);
-    }
-    this.phoneFrames = this.phoneSeconds = 0;
+  tuneQuality(dt) {
+    if (this.reflLocked) return;
+    if (this.quality.sample(dt)) this._sizeBuffers();
+    if (globalThis.__PK_MOBILE_LANDSCAPE && this.quality.mode === 'auto') this.tunePhone(dt);
   }
 
   _initRenderer() {
@@ -1290,14 +1273,20 @@ class BaseGameScene {
     trim.position.y = 0.868;
     table.add(trim);
     const studGeo = new THREE.SphereGeometry(0.033, 12, 8);
+    // The phone renderer already combines these meshes when caching the table.
+    const studs = globalThis.__PK_MOBILE_LANDSCAPE ? null : new THREE.InstancedMesh(studGeo, this.matGold, 28);
     for (let i = 0; i < 28; i++) {
       const a = (i / 28) * Math.PI * 2;
       const stud = new THREE.Mesh(studGeo, this.matGold);
       stud.position.set(Math.cos(a) * 2.158, 0.878, Math.sin(a) * 2.158);
       stud.scale.set(1, 1, 1.25);
       stud.rotation.y = -a;
-      table.add(stud);
+      if (studs) {
+        stud.updateMatrix();
+        studs.setMatrixAt(i, stud.matrix);
+      } else table.add(stud);
     }
+    if (studs) table.add(studs);
 
     // 桌底暖光带
     const underGlow = new THREE.Mesh(new THREE.TorusGeometry(2.062, 0.026, 10, 128), this.matGoldGlow);
@@ -1438,9 +1427,7 @@ class BaseGameScene {
     this.reflOn = !this.isMobile;
     this.reflQuality = this.reflOn ? 0 : 2;        // 0 = 半分辨率，1 = 1/3 分辨率，2 = 关掉倒影
     this.reflLocked = false;     // 探针 / 截图时锁定画质，不让自动降级改变画面
-    this._reflAcc = 0;
-    this._reflN = 0;
-    this._reflLast = null;
+    this._nextReflection = this._nextShadow = 0;
   }
 
   _resizeReflection() {
@@ -1453,7 +1440,8 @@ class BaseGameScene {
 
   // 在主画面渲染完之后调用：倒影比主画面晚一帧（镜头摆动很慢，看不出来），阴影贴图直接复用这一帧的
   _renderReflection() {
-    if (!this.reflOn || !this.reflRT) return;
+    if (!this.reflOn || !this.reflRT || this.time < this._nextReflection) return;
+    this._nextReflection = this.time + (this.quality.level === 1 ? .032 : 0);
     const r = this.renderer;
     const cam = this.camera;
     const v = this.reflCam;
@@ -1492,28 +1480,26 @@ class BaseGameScene {
     for (const o of hidden) o.visible = true;
   }
 
-  // 倒影要把场景再画一遍。帧率不够时自动降级：先降到 1/3 分辨率，再关掉倒影（只降不升，避免来回跳）
-  _reflAutoTune() {
-    if (this.reflLocked || this.reflQuality >= 2) return;
-    const now = performance.now();
-    if (this._reflLast == null) { this._reflLast = now; return; }
-    const ms = now - this._reflLast;
-    this._reflLast = now;
-    if (ms > 250) return;               // 切后台 / 卡顿的那一帧不算
-    this._reflAcc += ms;
-    this._reflN++;
-    if (this._reflN < 90) return;
-    const avg = this._reflAcc / this._reflN;
-    this._reflAcc = 0;
-    this._reflN = 0;
-    if (avg <= 30) return;
-    this.reflQuality++;
-    if (this.reflQuality === 1) {
-      this.reflScale = 0.34;
-      this._resizeReflection();
-    } else {
-      this.reflOn = false;              // 倒影强度在 update() 里平滑收到 0
+  // Only resize render targets on a change in frame budget. Relaying out the
+  // seats during a skill zoom would snap the camera back to its resting pose.
+  _sizeBuffers() {
+    const { width: w, height: h, quality } = this;
+    this.pixelRatio = quality.ratio(w, h, globalThis.__PK_PHONE_RATIO?.(1.16, 820000));
+    const ratio = this.pixelRatio;
+    if (this.canvas.width !== Math.floor(w * ratio) || this.canvas.height !== Math.floor(h * ratio)
+        || this.renderer.getPixelRatio() !== ratio) {
+      this.renderer.setDrawingBufferSize(w, h, ratio);
     }
+    this.post.setQuality(quality.level);
+    this.post.setSize(w, h, ratio);
+    if (!this.reflLocked) {
+      this.reflOn = !this.isMobile && quality.level > 0;
+      this.reflScale = this.reflOn ? [0, .3, .5, .6][quality.level] : 0;
+      this.reflQuality = this.reflOn ? (quality.level === 1 ? 1 : 0) : 2;
+      this._nextReflection = this._nextShadow = 0;
+    }
+    this._resizeReflection();
+    this.motes.material.uniforms.uPixels.value = ratio * clamp(h/970, .86, 1.5);
   }
 
   // ------------------------------------------------------------------ 尺寸 / 相机 / 座位
@@ -1521,15 +1507,7 @@ class BaseGameScene {
     this.width = Math.max(2, w);
     this.height = Math.max(2, h);
     const aspect = this.width / this.height;
-    if (globalThis.__PK_MOBILE_LANDSCAPE) {
-      if (!globalThis.__PK_IOS || this.canvas.width !== Math.floor(this.width*this.pixelRatio)
-          || this.canvas.height !== Math.floor(this.height*this.pixelRatio)) {
-        this.renderer.setDrawingBufferSize(this.width, this.height, this.pixelRatio);
-      }
-    } else {
-      this.renderer.setPixelRatio(this.pixelRatio);
-      this.renderer.setSize(this.width, this.height, false);
-    }
+    this._sizeBuffers();
     this.camera.aspect = aspect;
     const narrow = Math.max(0, 1.62 - aspect);
     this.camera.fov = aspect < 1.42 ? 49 : 44;
@@ -1539,10 +1517,7 @@ class BaseGameScene {
     this.camera.lookAt(this.camTarget);
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld(true);
-    this.post.setSize(this.width, this.height, this.pixelRatio);
     this.bg.material.uniforms.uRes.value.set(this.width, this.height);
-    this._resizeReflection();
-    this.motes.material.uniforms.uPixels.value = this.pixelRatio * clamp(this.height/970, .86, 1.5);
     // 越窄的窗口，两位对手越往中间靠，避免被裁出画面
     const deg = aspect < 1.35 ? 31.5 : aspect < 1.52 ? 34 : aspect < 1.85 ? 37.5 : 38.5;
     this.seatAngle = THREE.MathUtils.degToRad(deg);
@@ -4010,10 +3985,18 @@ class BaseGameScene {
       _v.applyMatrix4(this.camera.projectionMatrix);
       focus.set(.5 + .5 * _v.x, .5 + .5 * _v.y, radius);
     }
+    if (!this.isMobile) {
+      // Reuse the lights' shadow maps between updates on lower presets.
+      const shadow = this.renderer.shadowMap;
+      shadow.autoUpdate = this.quality.level >= 2;
+      if (!shadow.autoUpdate && time >= this._nextShadow) {
+        shadow.needsUpdate = true;
+        this._nextShadow = time + (this.quality.level === 0 ? .064 : .032);
+      }
+    }
     this.post.render(this.scene, this.camera, time);
     this.phoneTable?.update(this);
     this._renderReflection();
-    this._reflAutoTune();
   }
 
   // 安全叠加变体动作（baseAction 恒定权重 1，绝不调用 crossFadeTo，彻底杜绝回退 T-Pose 摆大字）
